@@ -1,0 +1,39 @@
+test_bound_context (test_harness.Tests.test_bound_context) ... ok
+test_budget_includes_failed_attempts (test_harness.Tests.test_budget_includes_failed_attempts) ... ok
+test_budget_resume_cache_tamper (test_harness.Tests.test_budget_resume_cache_tamper) ... ok
+test_cache_skips_real_experiments (test_harness.Tests.test_cache_skips_real_experiments) ... ok
+test_cached_inputs_explicit (test_harness.Tests.test_cached_inputs_explicit) ... ok
+test_checker_veto (test_harness.Tests.test_checker_veto) ... ok
+test_cli_meter_and_tools (test_harness.Tests.test_cli_meter_and_tools) ... ok
+test_concurrent_claims_and_token_guard (test_harness.Tests.test_concurrent_claims_and_token_guard) ... ok
+test_continuous_stop (test_harness.Tests.test_continuous_stop) ... ok
+test_custom_adapter (test_harness.Tests.test_custom_adapter) ... ok
+test_cycle_rejected (test_harness.Tests.test_cycle_rejected) ... ok
+test_decomposition_recursive (test_harness.Tests.test_decomposition_recursive) ... ok
+test_dependency_failure (test_harness.Tests.test_dependency_failure) ... ok
+test_duplicate_stops_before_paid_audit (test_harness.Tests.test_duplicate_stops_before_paid_audit) ... ok
+test_early_veto_and_repair (test_harness.Tests.test_early_veto_and_repair) ... ok
+test_fixed_recipes (test_harness.Tests.test_fixed_recipes) ... ok
+test_formal_upgrade_reuses_math (test_harness.Tests.test_formal_upgrade_reuses_math) ... ok
+test_frozen_synthesis_decision (test_harness.Tests.test_frozen_synthesis_decision) ... ok
+test_gate (test_harness.Tests.test_gate) ... ok
+test_hold (test_harness.Tests.test_hold) ... ok
+test_late_prior (test_harness.Tests.test_late_prior) ... ok
+test_lean_guards (test_harness.Tests.test_lean_guards) ... ok
+test_learning_holdout_and_cache (test_harness.Tests.test_learning_holdout_and_cache) ... ok
+test_memory_retrieval_integrity (test_harness.Tests.test_memory_retrieval_integrity) ... ok
+test_missing_usage_pauses (test_harness.Tests.test_missing_usage_pauses) ... ok
+test_no_duplicate_experiment (test_harness.Tests.test_no_duplicate_experiment) ... ok
+test_parallel_blind_and_synthesis (test_harness.Tests.test_parallel_blind_and_synthesis) ... ok
+test_prior_log_required (test_harness.Tests.test_prior_log_required) ... ok
+test_queue_shares_cap_and_stops (test_harness.Tests.test_queue_shares_cap_and_stops) ... ok
+test_real_lean (test_harness.Tests.test_real_lean) ... ok
+test_replay (test_harness.Tests.test_replay) ... ok
+test_semantic_mismatch (test_harness.Tests.test_semantic_mismatch) ... ok
+test_stale (test_harness.Tests.test_stale) ... ok
+test_stalls_terminate (test_harness.Tests.test_stalls_terminate) ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 3.080s
+
+OK

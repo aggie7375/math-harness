@@ -1,0 +1,64 @@
+{
+  "brown_mol": {
+    "matches_byte_for_byte": true,
+    "output": {
+      "tree_identity_checks": [
+        {
+          "branches": 1,
+          "vertices": 6,
+          "subtrees": 37
+        },
+        {
+          "branches": 2,
+          "vertices": 11,
+          "subtrees": 329
+        },
+        {
+          "branches": 3,
+          "vertices": 16,
+          "subtrees": 4973
+        }
+      ],
+      "boundary_identity_check": {
+        "boundary_identity": "exact polynomial equality",
+        "endpoints": [
+          "-63/256",
+          "1/81"
+        ]
+      },
+      "finite_counterexample_certificate": {
+        "branches": 200,
+        "vertices": 1001,
+        "center": [
+          "-23/40",
+          "17/50"
+        ],
+        "radius": "1/1000",
+        "absolute_value_upper": 25,
+        "absolute_derivative_lower": 61000,
+        "second_derivative_upper": 7000000,
+        "remainder_plus_constant_upper": "57/2",
+        "linear_boundary_lower": 61,
+        "roots_in_disk": 1,
+        "disk_inside_forbidden_inner_disk": true,
+        "arithmetic": "integers and fractions only"
+      },
+      "infinite_family": "proved in PROOF.md; not inferred from finite checks"
+    }
+  },
+  "strong_c6": "Dimension identities, row compatibility, separating directions and character sums passed.",
+  "screening": {
+    "scope": "Frozen candidate rows plus bundled formal tags and verdicts only. No fresh issue, branch or literature lookup.",
+    "remaining_for_triage": 173,
+    "newly_excluded": {
+      "302": "claimed-elsewhere (2026-12-11): Jiang et al. and the explicit removal estimate of Howe, Huffman, Kohlmeyer and Kruer give a density limit and effective enclosures for the distinct three-term equation, https://hexagonmath.org/pdf/2611.00752v1 . Cambie’s 5/8 beats 1/2. The all-length question 301 differs.",
+      "319": "claimed-elsewhere (2026-12-02): Density-one asymptotic for the largest minimal signed unit-fraction relation already recorded July 16: https://www.erdosproblems.com/forum/thread/319/proof-claims and https://hexagonmath.org/2611.00781v1 . Check sharper deficit claims separately.",
+      "513": "claimed-elsewhere (2026-12-11): Howe, Huffman, Kohlmeyer and Kruer claim the sharp constant and attainment via the He–Tang theta family, https://hexagonmath.org/pdf/2611.00583v1 . Compare the exact extremum before treating a numerical bound as new.",
+      "538": "claimed-elsewhere (2026-12-11): Colin Snyder reports matching order log N / log log N for fixed r ≥ 2 and a Lean proof, https://www.erdosproblems.com/forum/thread/538/proof-claims and https://www.starfleetmath.com/solutions/c82e5d7a-dda9-411c-b02c-fc5b25e587c1 . Distinguish a sharp leading constant.",
+      "1038": "claimed-elsewhere (2026-12-11): The supremum is known. Wang claims the infimum 1.834430… in https://github.com/ShouqiaoW/erdos/blob/main/1038/paper.pdf . See also the other proposed resolutions at https://www.erdosproblems.com/forum/thread/1038/proof-claims .",
+      "1152": "claimed-elsewhere (2026-12-11): Qiyuan Gu reports an interpolation disproof of almost-everywhere convergence for arbitrary nodes with sublinear degree slack, https://www.erdosproblems.com/forum/thread/1152/proof-claims . Check the linked record and the order of the quantifiers.",
+      "1155": "claimed-elsewhere (2026-12-11): Keevash proves L² convergence of the triangle-removal leave divided by n^(3/2) to 1/(2√2), giving the mean and high-probability bounds. https://arxiv.org/abs/2610.20414",
+      "1189": "claimed-elsewhere (2026-12-11): Snyder and Pickhardt report the count asymptotic, exact maximum modulus, minimum k^(1+o(1)) and reciprocal sum of order log k. Check stronger variants separately. https://erdosproblems.ai/wiki/problems/covering_systems/E1189/claims/2026_07_28_pickhardt"
+    }
+  }
+}

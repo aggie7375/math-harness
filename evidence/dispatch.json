@@ -1,0 +1,86 @@
+{
+  "prior": {
+    "status": "prior",
+    "launches": 2,
+    "cache_hits": 0,
+    "new_prompt_bytes": 4610,
+    "steps": [
+      "before",
+      "screen"
+    ]
+  },
+  "clean": {
+    "status": "human_review",
+    "launches": 10,
+    "cache_hits": 0,
+    "new_prompt_bytes": 24534,
+    "steps": [
+      "before",
+      "branch0-1",
+      "branch0L0-1",
+      "branch1-1",
+      "branch1-2",
+      "check-0",
+      "referee-0",
+      "refresh",
+      "root",
+      "screen"
+    ]
+  },
+  "repair": {
+    "status": "human_review",
+    "launches": 12,
+    "cache_hits": 0,
+    "new_prompt_bytes": 29029,
+    "steps": [
+      "before",
+      "branch0-1",
+      "branch0L0-1",
+      "branch1-1",
+      "branch1-2",
+      "check-1",
+      "referee-0",
+      "referee-1",
+      "refresh",
+      "repair-0",
+      "root",
+      "screen"
+    ]
+  },
+  "full_venues": {
+    "status": "human_review",
+    "launches": 12,
+    "cache_hits": 0,
+    "new_prompt_bytes": 46327,
+    "steps": [
+      "before",
+      "branch0-1",
+      "branch0L0-1",
+      "branch1-1",
+      "branch1-2",
+      "check-1",
+      "referee-0",
+      "referee-1",
+      "refresh",
+      "repair-0",
+      "root",
+      "screen"
+    ]
+  },
+  "cached": {
+    "status": "human_review",
+    "launches": 0,
+    "cache_hits": 12,
+    "new_prompt_bytes": 0,
+    "steps": []
+  },
+  "duplicate": {
+    "status": "duplicate",
+    "launches": 1,
+    "cache_hits": 0,
+    "new_prompt_bytes": 1878,
+    "steps": [
+      "screen"
+    ]
+  }
+}

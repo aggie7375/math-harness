@@ -1,0 +1,243 @@
+"""Bounded mathematical research with resumable, credit-aware subagents."""
+
+import argparse
+import json
+import subprocess
+import time
+from pathlib import Path
+
+import fixture
+import lab
+from director import Config, Run, new_budget
+from learning import analytics
+from replay import rescreen
+from runtime import Pause, Store, encode, lock, write
+
+
+def shortlist(index):
+    pool, _ = rescreen()
+    return {
+        "task": "Select at most one question from this historical slice. Verify current status first.",
+        "rows": pool[index::13],
+    }
+
+
+def campaign(
+    cfg, name, topics, cycles=1, continuous=False, wait=10, suite=None, provider=None
+):
+    budget = new_budget(cfg, name)
+    manifest = cfg.home / (name + ".campaign.json")
+    unique = list({encode(v): v for v in topics}.values())
+    if not unique:
+        raise ValueError("Empty queue")
+    data = dict(topics=unique, cycles=cycles, continuous=continuous)
+    statuses = []
+    with lock(cfg.home / (name + ".campaign.lock")):
+        if manifest.exists() and json.loads(manifest.read_text()) != data:
+            raise ValueError("Campaign queue changed. Use a new campaign name.")
+        write(manifest, data)
+        index = 0
+        while continuous or index < len(unique) * cycles:
+            budget.remaining()
+            if (cfg.home / (name + ".stop")).exists():
+                break
+            job = name if index == 0 else name + "-" + str(index + 1)
+            topic = unique[index % len(unique)]
+            if index >= len(unique):
+                topic = {
+                    "request": topic,
+                    "avoid": statuses[-16:],
+                    "task": "Select a distinct unresolved question only.",
+                }
+            run = Run(cfg, job, topic, budget, provider)
+            completed = run.dir / "status.json"
+            if completed.exists() and (continuous or len(unique) * cycles > 1):
+                # Validate completed jobs' fingerprints before skipping. No old literature is reused for a new job.
+                existing = json.loads((run.dir / "run.json").read_text())
+                if existing["campaign"] != name:
+                    raise ValueError("Job name already used")
+                result = json.loads(completed.read_text())["status"]
+            else:
+                result = run.run(suite)
+            screen = run.dir / "screen.json"
+            identity = (
+                json.loads(screen.read_text())["output"]["identity"]
+                if screen.exists()
+                else "benchmark"
+            )
+            statuses.append(dict(job=job, identity=identity, status=result))
+            print(job, result, run.dir / "dossier.md")
+            index += 1
+            if continuous or index < len(unique) * cycles:
+                minimum = 2 + max(1, int(cfg.blind) * 2) + 4 + 2 * int(cfg.lean)
+                if (
+                    budget.capacity(cfg.reserve) < minimum
+                    and not (
+                        cfg.home / (name + "-" + str(index + 1)) / "run.json"
+                    ).exists()
+                ):
+                    print("Stopping before another target. Review capacity reserved.")
+                    break
+                if len(statuses) >= 3 and all(
+                    s["status"] in ("duplicate", "skipped", "uncertain")
+                    for s in statuses[-3:]
+                ):
+                    break
+                if run.calls:
+                    time.sleep(min(wait, budget.remaining()))
+        write(cfg.home / (name + ".summary.json"), statuses)
+    return statuses
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    choice = p.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--demo", action="store_true")
+    choice.add_argument("--topic")
+    choice.add_argument("--slice", type=int, choices=range(13))
+    choice.add_argument("--queue", type=Path, help="JSON list of public topics")
+    choice.add_argument("--benchmark", type=Path)
+    choice.add_argument("--stats", action="store_true")
+    choice.add_argument("--tools", action="store_true")
+    p.add_argument(
+        "--plan",
+        action="store_true",
+        help="Show maximum role calls and limits without running agents",
+    )
+    p.add_argument("--live", action="store_true", help="Allow metered model calls")
+    p.add_argument("--name", default="example")
+    p.add_argument("--root", type=Path, default=Path("runs"))
+    p.add_argument("--area", default="general")
+    p.add_argument("--routes", type=Path)
+    p.add_argument("--model")
+    p.add_argument("--blind", action="store_true")
+    p.add_argument("--full-venues", action="store_true")
+    p.add_argument("--lean", action="store_true")
+    p.add_argument("--lean-bin")
+    p.add_argument("--project", help="Trusted prebuilt Mathlib project")
+    p.add_argument(
+        "--profile", choices=["economy", "balanced", "intensive"], default="economy"
+    )
+    p.add_argument(
+        "--continuous",
+        action="store_true",
+        help="Repeat until stop, stagnation or campaign budget",
+    )
+    p.add_argument("--cycles", type=int, default=1)
+    p.add_argument("--wait", type=int, default=10)
+    for key in (
+        "workers",
+        "depth",
+        "search",
+        "strategies",
+        "repairs",
+        "experiments",
+        "lean_repairs",
+        "cap",
+        "reserve",
+        "tokens",
+        "timeout",
+        "seconds",
+        "context",
+    ):
+        p.add_argument("--" + key.replace("_", "-"), type=int)
+    args = p.parse_args()
+    if args.tools:
+        print(json.dumps(lab.available(), indent=2))
+        return
+    if args.stats:
+        print(json.dumps(analytics(Store(args.root / "live")), indent=2))
+        return
+    if (args.demo == args.live and not args.plan) or args.cycles < 1 or args.wait < 0:
+        p.error("Use --demo alone or --live with research input and positive limits.")
+    if (args.demo or args.benchmark) and (args.continuous or args.cycles != 1):
+        p.error("Use one cycle for demo and calibration.")
+    if args.profile == "economy":
+        opts = {}
+    elif args.profile == "balanced":
+        opts = dict(workers=3, strategies=3, search=8, cap=18, tokens=160000)
+    else:
+        opts = dict(
+            workers=4,
+            strategies=4,
+            search=14,
+            depth=3,
+            repairs=2,
+            cap=27,
+            tokens=260000,
+        )
+    if args.demo:
+        opts.update(cap=18, tokens=160000)
+    routes = json.loads(args.routes.read_text()) if args.routes else {}
+    opts.update(
+        {
+            k: v
+            for k, v in vars(args).items()
+            if k in Config.__dataclass_fields__ and k != "routes" and v is not None
+        }
+    )
+    cfg = Config(**opts, routes=routes)
+    if args.plan:
+        worst = (
+            2
+            + cfg.search
+            + 1
+            + 2
+            + cfg.repairs * 3
+            + 2
+            + (2 + cfg.lean_repairs if cfg.lean else 0)
+        )
+        print(
+            json.dumps(
+                dict(
+                    max_calls_per_target=worst,
+                    campaign_call_limit=cfg.cap,
+                    max_simultaneous_calls=cfg.workers,
+                    token_allowance=cfg.tokens,
+                    reservation_floor=cfg.reserve,
+                    wall_seconds=cfg.seconds,
+                    warning="Some paths pause before completion."
+                    if cfg.cap < worst
+                    else "Token and time limits also apply.",
+                ),
+                indent=2,
+            )
+        )
+        return
+    if args.blind and not args.demo:
+
+        def endpoint(k):
+            r = {
+                **routes.get("default", {}),
+                **routes.get("worker", {}),
+                **routes.get(k, {}),
+            }
+            return (r.get("model", args.model), r.get("command"))
+
+        if endpoint("blind") == endpoint("direct"):
+            p.error("Configure a different model or adapter for the blind route.")
+    suite = json.loads(args.benchmark.read_text()) if args.benchmark else None
+    if args.queue:
+        topics = json.loads(args.queue.read_text())
+        if type(topics) is not list or not all(
+            type(v) is str and v.strip() for v in topics
+        ):
+            p.error("Supply a JSON list of topic strings.")
+    elif args.benchmark:
+        if not suite:
+            p.error("Empty benchmark")
+        topics = ["held-out calibration"]
+    else:
+        topics = [
+            fixture.TOPIC
+            if args.demo
+            else (shortlist(args.slice) if args.slice is not None else args.topic)
+        ]
+    campaign(cfg, args.name, topics, args.cycles, args.continuous, args.wait, suite)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (Pause, ValueError, OSError, subprocess.SubprocessError, KeyError) as exc:
+        raise SystemExit(str(exc))

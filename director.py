@@ -1,0 +1,565 @@
+"""Research lifecycle, cache and credit controls shared by all workers."""
+
+import json
+import re
+import subprocess
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import fixture
+import lab
+from formal import Lean, formalize
+from learning import benchmark, policy
+from roles import BASE, ROLES, VENUES, schema, validate
+from runtime import Budget, Pause, Store, agent, digest, encode, lock, stamp, write
+from search import Search, compact
+
+
+@dataclass
+class Config:
+    root: Path = Path("runs")
+    demo: bool = False
+    workers: int = 2
+    depth: int = 2
+    search: int = 5
+    strategies: int = 2
+    repairs: int = 1
+    experiments: int = 3
+    lean: bool = False
+    lean_repairs: int = 1
+    lean_bin: str | None = None
+    project: str | None = None
+    blind: bool = False
+    area: str = "general"
+    routes: dict = field(default_factory=dict)
+    context: int = 30000
+    reserve: int = 8000
+    cap: int = 12
+    tokens: int = 90000
+    seconds: int = 3600
+    timeout: int = 480
+    full_venues: bool = False
+    model: str | None = None
+
+    def __post_init__(self):
+        if not (
+            1 <= self.workers <= 16
+            and 0 <= self.depth <= 5
+            and 1 <= self.strategies <= 4
+            and self.strategies <= self.search <= 100
+            and 0 <= self.repairs <= 5
+            and 0 <= self.lean_repairs <= 5
+            and 0 <= self.experiments <= 30
+            and min(
+                self.cap,
+                self.reserve,
+                self.context,
+                self.tokens,
+                self.seconds,
+                self.timeout,
+            )
+            > 0
+        ):
+            raise ValueError("Invalid worker, search or budget limits")
+        if self.blind and self.strategies < 2:
+            raise ValueError("Blind attempts require two strategies")
+        for r in self.routes.values():
+            if not isinstance(r, dict) or set(r) - {"model", "command", "effort"}:
+                raise ValueError("Invalid route")
+            if "command" in r and (
+                not isinstance(r["command"], list)
+                or not r["command"]
+                or not all(isinstance(s, str) for s in r["command"])
+                or not Path(r["command"][0]).is_absolute()
+            ):
+                raise ValueError("Adapter commands must start with an absolute path")
+
+    @property
+    def home(self):
+        return Path(self.root) / ("demo" if self.demo else "live")
+
+
+def valid_name(s):
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,80}", s):
+        raise ValueError("Invalid name")
+    return s
+
+
+def new_budget(cfg, name):
+    return Budget(
+        Store(cfg.home),
+        valid_name(name),
+        cfg.cap,
+        cfg.tokens,
+        cfg.seconds,
+        cfg.workers,
+        cfg.timeout,
+    )
+
+
+class Run:
+    def __init__(self, cfg, name, topic, budget=None, provider=None):
+        self.cfg = cfg
+        self.name = valid_name(name)
+        if cfg.blind and not cfg.demo and not provider:
+            routes = policy(Store(cfg.home), cfg.area, cfg.strategies)
+            a, b = self.route("worker", routes[0][0]), self.route("worker", "blind")
+            if all(a.get(k) == b.get(k) for k in ["model", "command"]):
+                raise ValueError(
+                    "Blind route must have a different model or executable"
+                )
+        self.dir = cfg.home / name
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.budget = budget or new_budget(cfg, name)
+        self.store = self.budget.store
+        self.provider = provider
+        self.topic = topic
+        self.mode = "SIMULATION ONLY" if cfg.demo else "UNVERIFIED RESEARCH"
+        self.records = {}
+        self.cache_hits = 0
+        self.calls = 0
+        self.guard = threading.Lock()
+        self.formal_receipt = {}
+        self.tree = None
+        self.target = None
+        self.lean = None
+        self.plan = {}
+        self.unmetered = False
+        self.events = []
+
+    def event(self, sender, recipient, kind, body):
+        self.store.send(self.name, sender, recipient, kind, body)
+        self.events.append(
+            dict(sender=sender, recipient=recipient, event=kind, body=body)
+        )
+
+    def route(self, role, key):
+        routes = self.cfg.routes
+        return {
+            "model": self.cfg.model,
+            **routes.get("default", {}),
+            **routes.get(role, {}),
+            **routes.get(key, {}),
+        }
+
+    def ask(self, step, role, route=None, **inputs):
+        valid_name(step)
+        cfg = self.cfg
+        contract = schema(role)
+        web = role in ("scout", "priority", "referee")
+        instr = ROLES[role][2]
+        if role == "priority":
+            from replay import ORIG
+
+            instr += "\n" + (
+                (ORIG / "prior-art-venues.md").read_text()
+                if cfg.full_venues
+                else VENUES
+            )
+        model = self.route(role, route)
+        if inputs.get("notes"):
+            keep = (
+                cfg.context
+                - len(BASE)
+                - len(instr)
+                - len(encode({k: v for k, v in inputs.items() if k != "notes"}))
+                - 240
+            )
+            inputs["notes"] = compact(inputs["notes"], min(2600, keep))
+        message = (
+            BASE
+            + "\n"
+            + instr
+            + "\nUse 'none' for inapplicable text fields. Keep responses concise. Input data\n"
+            + encode(inputs)
+        )
+        # No lossy clipping of necessary mathematical input.
+        if len(message) > cfg.context:
+            raise Pause(
+                f"{step} exceeds context ceiling. Exact inputs preserved in preceding receipts."
+            )
+        key = digest(encode([self.mode, step, message, contract, model]))
+        path = self.dir / (step + ".json")
+        if path.exists():
+            packet = json.loads(path.read_text())
+            if packet["input_hash"] != key or packet["output_hash"] != digest(
+                encode(packet["output"])
+            ):
+                raise ValueError(f"Changed evidence for {step}. Use a fresh name.")
+            if (
+                not cfg.demo
+                and role in ("scout", "priority")
+                and time.time() - packet["epoch"] > 14400
+            ):
+                raise Pause("Source audit expired. Use a new name to rescreen.")
+            validate(role, packet["output"])
+            with self.guard:
+                self.cache_hits += 1
+        else:
+            if (self.cfg.home / (self.budget.name + ".stop")).exists():
+                raise Pause("Campaign stopped")
+            if self.unmetered:
+                raise Pause("Missing token telemetry")
+            start = time.monotonic()
+            usage = {}
+            reserve = max(cfg.reserve, len(message.encode()) // 3 + 2000)
+            ticket = self.budget.begin(
+                self.name, step, role, model.get("model") or "default", message, reserve
+            )
+            with self.guard:
+                self.calls += 1
+            try:
+                print(self.name, step, flush=True)
+                write(self.dir / (step + ".prompt.txt"), message)
+                if self.provider or cfg.demo:
+                    result = (self.provider or fixture.respond)(step, role)
+                    usage.update(
+                        input_tokens=max(1, len(message.encode()) // 3),
+                        output_tokens=max(1, len(encode(result).encode()) // 3),
+                    )
+                else:
+                    result = agent(
+                        message, contract, model, self.budget.remaining(), web, usage
+                    )
+                validate(role, result)
+            finally:
+                measured = self.budget.end(ticket, start, usage)
+                if not measured:
+                    self.unmetered = True
+            if not measured:
+                raise Pause(
+                    "Missing usage. Reservation retained. Check the adapter before resuming."
+                )
+            packet = dict(
+                step=step,
+                mode=self.mode,
+                role=role,
+                route=route,
+                model=model.get("model"),
+                utc=stamp(),
+                epoch=time.time(),
+                input_hash=key,
+                output_hash=digest(encode(result)),
+                output=result,
+                usage=usage,
+                expense=usage["input_tokens"] + usage["output_tokens"],
+                ticket=ticket,
+            )
+            write(path, packet)
+        with self.guard:
+            self.records[step] = packet
+        return packet["output"]
+
+    def finish(self, status, note):
+        summary = dict(
+            mode=self.mode,
+            status=status,
+            note=note,
+            utc=stamp(),
+            published=False,
+            lean=self.formal_receipt or "not verified",
+            external_review="not established",
+            evidence={k: p["output_hash"] for k, p in self.records.items()},
+        )
+        lines = [
+            "# " + self.mode,
+            "**" + status + "**",
+            note,
+            "No publication. Check sources and internal reviews independently.",
+            "Lean evidence\n\n" + encode(summary["lean"]),
+        ]
+        for step, record in sorted(self.records.items(), key=lambda x: x[1]["ticket"]):
+            lines.extend(["## " + step, "SHA-256 " + record["output_hash"]])
+            for k, v in record["output"].items():
+                lines.extend(
+                    [
+                        "### " + k.replace("_", " "),
+                        v if isinstance(v, str) else encode(v),
+                    ]
+                )
+        write(self.dir / "dossier.md", "\n\n".join(lines) + "\n")
+        outcomes = {
+            "review_objections": [
+                p["output"]["decision"]
+                for p in self.records.values()
+                if p["role"] in ("referee", "check")
+            ],
+            "branches": {},
+        }
+        if self.tree:
+            notes = []
+            for k, n in self.tree.nodes.items():
+                outcomes["branches"][k] = dict(
+                    strategy=n["strategy"],
+                    state=n["status"],
+                    difficulty=n.get("difficulty"),
+                    steps=len(n["history"]),
+                    tokens=sum(x["expense"] for x in n["history"]),
+                    obstacles=n["obstacles"],
+                )
+                if "answer" not in n:
+                    continue
+                o = n["answer"]
+                link = self.name + "/" + n["history"][-1]["step"] + ".json"
+                notes.append(("unverified " + n["strategy"], encode(o), link))
+                if n["status"] != "candidate":
+                    notes.append(
+                        (
+                            "obstacle",
+                            encode([n["task"], o["boundary"], o["next_step"]]),
+                            link,
+                        )
+                    )
+            notes.append(
+                (
+                    "literature",
+                    encode(self.records["before"]["output"]),
+                    self.name + "/before.json",
+                )
+            )
+            if self.formal_receipt:
+                formal = [p for p in self.records.values() if p["role"] == "formal"][-1]
+                notes.append(
+                    (
+                        "Lean (" + status + ")",
+                        encode(formal["output"]),
+                        self.name + "/" + formal["step"] + ".json",
+                    )
+                )
+            if (self.dir / "draft.json").exists():
+                notes.append(
+                    (
+                        "final draft (" + status + ")",
+                        (self.dir / "draft.json").read_text(),
+                        self.name + "/draft.json",
+                    )
+                )
+            notes.extend(
+                ("experiment", encode(rec), self.name + "/experiment-" + k + ".json")
+                for k, rec in self.tree.experiments.items()
+            )
+            self.store.remember(self.name, self.target["statement"], notes)
+        with self.store.db() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO results VALUES(?,?,?,?,?,?)",
+                (
+                    self.name,
+                    self.cfg.area,
+                    "shortlist" if isinstance(self.topic, dict) else "topic",
+                    encode(self.plan.get("routes", [])),
+                    status,
+                    encode(outcomes),
+                ),
+            )
+        write(self.dir / "status.json", summary)
+        pause = self.dir / "pause.json"
+        if pause.exists():
+            pause.replace(self.dir / "previous-pause.json")
+        return status
+
+    def run(self, suite=None):
+        with lock(self.dir / ".lock"):
+            conf = {
+                k: v
+                for k, v in vars(self.cfg).items()
+                if k
+                not in (
+                    "root",
+                    "cap",
+                    "tokens",
+                    "seconds",
+                    "timeout",
+                    "context",
+                    "reserve",
+                    "lean_bin",
+                )
+            }
+            conf.update(
+                topic=self.topic, campaign=self.budget.name, suite=digest(encode(suite))
+            )
+            f = self.dir / "run.json"
+            if f.exists() and f.read_text() != encode(conf):
+                previous = json.loads(f.read_text())
+                adding_lean = not previous.get("lean") and self.cfg.lean
+                if adding_lean:
+                    previous.update(
+                        lean=True,
+                        lean_repairs=self.cfg.lean_repairs,
+                        project=self.cfg.project,
+                    )
+                if encode(previous) != encode(conf):
+                    raise ValueError("Changed configuration. Use a fresh name.")
+            write(f, conf)
+            try:
+                if suite:
+                    return benchmark(self, suite)
+                if self.cfg.lean:
+                    self.lean = Lean(self.cfg.lean_bin, self.cfg.project)
+                return self.discover()
+            except (
+                Pause,
+                ValueError,
+                OSError,
+                TimeoutError,
+                subprocess.SubprocessError,
+            ) as exc:
+                write(self.dir / "pause.json", dict(utc=stamp(), reason=str(exc)))
+                raise
+            finally:
+                report = self.store.report(self.budget.name)
+                report.update(
+                    cache_hits=self.cache_hits,
+                    fresh_calls=self.calls,
+                    synthetic=self.cfg.demo,
+                    token_allowance=self.budget.tokens,
+                    call_limit=self.budget.cap,
+                )
+                write(self.dir / "usage.json", report)
+                write(self.dir / "messages.json", self.events)
+
+    def discover(self):
+        target = self.ask("screen", "scout", request=self.topic)
+        if target["decision"] != "select":
+            return self.finish("skipped", target["comparison"])
+        self.target = target
+        frozen = {k: target[k] for k in ("identity", "statement", "primary")}
+        key = digest("".join(target["identity"].casefold().split()))
+        ledger = self.cfg.home / (key + ".json")
+        with lock(ledger.with_suffix(".lock")):
+            if ledger.exists():
+                old = json.loads(ledger.read_text())
+                if old["job"] != self.name and old["status"] in (
+                    "human_review",
+                    "prior",
+                    "duplicate",
+                    "lean_blocked",
+                    "lean_mismatch",
+                ):
+                    return self.finish("duplicate", "Inspect " + old["job"])
+            self.event("director", "*", "reserved", frozen)
+            try:
+                first = self.ask(
+                    "before", "priority", target=frozen, phase="before investigation"
+                )
+                if first["decision"] != "clear":
+                    status = self.finish(first["decision"], first["closest"])
+                else:
+                    status = self.investigate(frozen, first)
+                write(
+                    ledger,
+                    dict(job=self.name, status=status, target=frozen, utc=stamp()),
+                )
+                return status
+            finally:
+                self.event("director", "*", "released", key)
+
+    def investigate(self, frozen, first):
+        cfg = self.cfg
+        f = self.dir / "plan.json"
+        if not f.exists():
+            routes = policy(self.store, cfg.area, cfg.strategies)
+            memory = self.store.recall(frozen["statement"], self.name)
+            write(f, dict(routes=routes, memory=memory, tools=lab.available()))
+        self.plan = json.loads(f.read_text())
+        if cfg.blind and not cfg.demo and not self.provider:
+            primary = self.route("worker", self.plan["routes"][0][0])
+            second = self.route("worker", "blind")
+            if all(primary.get(k) == second.get(k) for k in ["model", "command"]):
+                raise ValueError(
+                    "Blind route must have a different model or executable"
+                )
+        self.tree = Search(self, frozen, self.plan)
+        draft = self.tree.run()
+        if cfg.blind and not self.tree.nodes["blind"]["history"]:
+            raise Pause("Blind attempt not completed")
+        if not draft or draft["decision"] != "candidate":
+            return self.finish(
+                "partial",
+                "No complete branch. See the proof tree for open obligations and failed routes.",
+            )
+        seen = set()
+        for n in range(cfg.repairs + 1):
+            h = digest(encode(draft))
+            if draft["proof"].strip() in seen:
+                return self.finish("blocked", "Repair repeated an unchanged proof.")
+            seen.add(draft["proof"].strip())
+            context = dict(target=frozen, draft=draft, draft_sha256=h)
+            ref = self.ask(f"referee-{n}", "referee", **context)
+            check = None
+            if ref["decision"] == "pass":
+                check = self.ask(
+                    f"check-{n}", "check", **context, experiments=self.tree.experiments
+                )
+                if check["decision"] == "pass":
+                    break
+            self.event(
+                "review", "director", "objection", dict(referee=ref, checker=check)
+            )
+            if n == cfg.repairs:
+                return self.finish("blocked", "Repair allowance exhausted.")
+            minimum = 5 + 2 * int(cfg.lean)
+            if (
+                not (self.dir / f"repair-{n}.json").exists()
+                and self.budget.capacity(cfg.reserve) < minimum
+            ):
+                raise Pause(
+                    "Preserving incomplete draft. Insufficient room for repair and independent checks."
+                )
+            alternates = compact(
+                [
+                    node["answer"]
+                    for node in self.tree.nodes.values()
+                    if node["status"] == "candidate"
+                    and node["answer"]["proof"] != draft["proof"]
+                ],
+                2400,
+            )
+            draft = self.ask(
+                f"repair-{n}",
+                "solve",
+                **context,
+                referee=ref,
+                checker=check,
+                alternative_lemmas=alternates,
+            )
+            if draft["decision"] != "candidate":
+                return self.finish(draft["decision"], draft["next_step"])
+        write(self.dir / "draft.json", draft)
+        last = self.ask(
+            "refresh",
+            "priority",
+            target=frozen,
+            phase="fresh before handoff",
+            claim=draft["claim"],
+            scope=draft["boundary"],
+            draft_sha256=h,
+        )
+        if last["decision"] != "clear":
+            return self.finish(last["decision"], last["closest"])
+        root = self.ask(
+            "root",
+            "integrate",
+            before=first,
+            refresh=last,
+            referee=ref,
+            check=check,
+            **context,
+        )
+        if root["decision"] != "ready":
+            return self.finish("hold", root["handoff"])
+        if cfg.lean:
+            if (
+                not (self.dir / "lean-0.json").exists()
+                and self.budget.capacity(cfg.reserve) < 2
+            ):
+                raise Pause(
+                    "Written review complete. Reserve two calls for Lean and statement comparison."
+                )
+            outcome, note = formalize(self, frozen, draft)
+            if outcome != "human_review":
+                return self.finish(outcome, note)
+        return self.finish(
+            "demo_complete" if cfg.demo else "human_review", root["handoff"]
+        )

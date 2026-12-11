@@ -1,0 +1,8 @@
+{
+  "policies": ["direct/forward", "counter/reverse"],
+  "tasks": [
+    {"question": "How many edges are in a complete bipartite graph with parts of size 13 and 19? Give one integer.", "answer": "247"},
+    {"question": "What is the smallest number of vertices of a simple 5-regular graph? Give one integer.", "answer": "6"},
+    {"question": "What is the maximum possible number of edges in a triangle-free graph on 17 vertices? Give one integer.", "answer": "72"}
+  ]
+}

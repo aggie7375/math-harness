@@ -1,0 +1,383 @@
+number	forum_posts	proof_claims	prize	tags	link	reason
+5	3	0	no	number theory, primes	https://www.erdosproblems.com/5	linked in research:research/bounty-lean-2026-11-21
+9	2	0	no	number theory, additive basis, primes	https://www.erdosproblems.com/9	linked in research:research/bounty-lean-2026-11-21
+12	13	2	no	number theory	https://www.erdosproblems.com/12	claimed-elsewhere (2026-11-28): Q1 and Q2 settled (DeepMind, Apr 2026); Q3 needs an inverse theorem (Tao)
+20	13	0	$1000	combinatorics	https://www.erdosproblems.com/20	hard (2026-11-28): Erdős–Rado sunflower conjecture
+25	7	0	no	number theory	https://www.erdosproblems.com/25	repo #934 (open); linked in research:research/bounty-continuation-2026-11-21, research:research/erdos-25-delayed-congruences
+28	5	0	$500	number theory, additive basis	https://www.erdosproblems.com/28	hard (2026-11-28): Erdős–Turán conjecture on additive bases ($500)
+32	1	0	$50	number theory, additive basis	https://www.erdosproblems.com/32	linked in research:research/erdos-32-prime-complements
+33	6	0	no	number theory, additive basis	https://www.erdosproblems.com/33	hard (2026-11-28): yes/no part answered (liminf>1: Moser 1.06, Cilleruelo, Habsieger, Balasubramanian–Ramana >=4/pi); remaining exact constant between 4/pi and 2phi^{5/2}
+36	7	2	no	number theory, additive combinatorics	https://www.erdosproblems.com/36	repo #1278 (open); linked in research:research/erdos-36-minimum-overlap
+39	0	0	$500	number theory, sidon sets, additive combinatorics	https://www.erdosproblems.com/39	hard (2026-11-28): Sidon-set density at the frontier: infinite Sidon set with N^{1/2-ε} elements ($500)
+40	0	0	$500	number theory, additive basis	https://www.erdosproblems.com/40	hard (2026-11-28): stronger than #28 (Erdős–Turán): any single g->infinity already implies #28
+41	0	0	$500	number theory, sidon sets, additive combinatorics	https://www.erdosproblems.com/41	hard (2026-11-28): B_3-set (distinct triple sums) liminf version of the Sidon frontier ($500)
+44	6	0	no	number theory, sidon sets, additive combinatorics	https://www.erdosproblems.com/44	repo #1122 (open); linked in research:research/erdos-44-sidon-extension
+50	0	0	$250	number theory	https://www.erdosproblems.com/50	linked in research:research/bounty-continuation-2026-11-21, research:research/bounty-lean-2026-11-21
+51	9	0	no	number theory	https://www.erdosproblems.com/51	linked in research:research/bounty-lean-2026-11-21
+52	23	0	$250	number theory, additive combinatorics	https://www.erdosproblems.com/52	linked in research:research/bounty-lean-2026-11-21
+60	0	0	no	graph theory, cycles	https://www.erdosproblems.com/60	linked in research:research/bounty-lean-2026-11-21
+61	7	0	no	graph theory	https://www.erdosproblems.com/61	linked in research:research/bounty-lean-2026-11-21
+62	0	0	no	graph theory	https://www.erdosproblems.com/62	hard (2026-11-28): judged very hard on first screen
+65	4	0	no	graph theory, cycles	https://www.erdosproblems.com/65	linked in research:research/bounty-lean-2026-11-21, research:research/bounty-session-2026-11-21
+66	2	0	$500	number theory, additive basis	https://www.erdosproblems.com/66	linked in research:research/bounty-lean-2026-11-21
+68	1	0	no	number theory, irrationality	https://www.erdosproblems.com/68	linked in research:research/bounty-lean-2026-11-21
+70	0	0	no	graph theory, ramsey theory, set theory	https://www.erdosproblems.com/70	repo #1096 (open); linked in research:research/bounty-lean-2026-11-21, research:research/erdos-real-line-triples
+75	3	0	no	graph theory, chromatic number	https://www.erdosproblems.com/75	repo #836 (open); linked in main:results/erdos-hajnal-szemeredi-independence, research:research/erdos-hajnal-szemeredi-independence
+78	5	0	$100	graph theory, ramsey theory	https://www.erdosproblems.com/78	linked in research:research/bounty-lean-2026-11-21
+80	1	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/80	linked in research:research/bounty-lean-2026-11-21
+82	24	0	no	graph theory	https://www.erdosproblems.com/82	linked in research:research/bounty-lean-2026-11-21
+84	0	1	no	graph theory, cycles	https://www.erdosproblems.com/84	repo #820 (open); linked in research:research/erdos-84-cycle-sets
+85	2	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/85	repo #835 (open); linked in main:results/erdos-85-four-cycle-threshold, research:research/bounty-lean-2026-11-21, research:research/erdos-85-four-cycle-threshold
+86	3	0	$100	graph theory	https://www.erdosproblems.com/86	linked in research:research/bounty-lean-2026-11-21
+87	0	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/87	linked in research:research/bounty-lean-2026-11-21
+89	0	0	$500	geometry, distances	https://www.erdosproblems.com/89	linked in research:research/bounty-lean-2026-11-21
+91	7	0	no	geometry, distances	https://www.erdosproblems.com/91	linked in research:research/bounty-lean-2026-11-21
+98	5	0	no	geometry, distances	https://www.erdosproblems.com/98	linked in research:research/bounty-lean-2026-11-21
+99	0	0	$100	geometry, distances	https://www.erdosproblems.com/99	linked in research:research/bounty-lean-2026-11-21
+100	2	0	no	geometry, distances	https://www.erdosproblems.com/100	repo #885 (open); linked in research:research/erdos-separated-distance-diameter
+101	0	0	$100	geometry	https://www.erdosproblems.com/101	linked in research:research/bounty-lean-2026-11-21
+104	4	0	$100	geometry	https://www.erdosproblems.com/104	linked in research:research/bounty-lean-2026-11-21
+111	0	0	no	graph theory, chromatic number, set theory	https://www.erdosproblems.com/111	repo #1014 (closed); linked in research:work/1077-lambie-hanson-chromatic-growth
+117	1	2	no	group theory	https://www.erdosproblems.com/117	claimed-elsewhere (2026-11-28): h(n)^{1/n} → √2 claimed, arXiv 2608.20507 and Zenodo
+120	3	0	$100	combinatorics	https://www.erdosproblems.com/120	linked in research:research/bounty-lean-2026-11-21
+122	5	0	no	number theory	https://www.erdosproblems.com/122	ruled-out (2026-11-28): open-ended "for which f" question with unsettled wording; literal form fails even for omega (F free on a density-zero set)
+124	15	0	no	number theory, base representations, complete sequences	https://www.erdosproblems.com/124	hard (2026-11-28): second question is active; Fan 2026 covers reciprocal sum > 2
+129	3	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/129	resolved-elsewhere (2026-11-28): disproved as written, Girao: R(n;3,2) >= C^n (problem page)
+130	1	2	no	graph theory, chromatic number	https://www.erdosproblems.com/130	formal-conjectures tags every formalized statement solved: erdos_130; claimed-elsewhere (2026-11-28): Lean-verified solution (Star Fleet); Tomon arXiv 2610.03517
+138	8	0	$500	additive combinatorics	https://www.erdosproblems.com/138	resolved-elsewhere (2026-11-28): lim W(k)^{1/k} = infinity, OpenAI internal model Sep 2026 [OAI26] (formal-conjectures 138.lean)
+141	4	0	no	additive combinatorics, primes, arithmetic progressions	https://www.erdosproblems.com/141	hard (2026-11-28): consecutive primes in AP known only for k<=10; follows from Hypothesis H
+142	1	0	$10000	additive combinatorics, arithmetic progressions	https://www.erdosproblems.com/142	hard (2026-11-28): second part r_k(N)=o(N/log N) proved by OpenAI quasipolynomial AP bounds (2026-09-23, also Erdos #3); asymptotic formula part remains, Szemeredi-type
+148	3	0	no	number theory, unit fractions	https://www.erdosproblems.com/148	resolved-elsewhere (2026-11-28): log log F(k) ≍ k proved (OpenAI proof; Bloom–van Doorn exposition); rest open-ended
+153	7	1	no	sidon sets	https://www.erdosproblems.com/153	repo #783 (open); linked in research:research/erdos-153-sidon-gaps
+156	1	0	no	sidon sets	https://www.erdosproblems.com/156	linked in main:docs/research-results, research:research/2026-11-26-named-conjecture-screen
+158	1	0	no	sidon sets	https://www.erdosproblems.com/158	repo #1136 (open); linked in research:research/erdos-158-b22-liminf
+159	0	0	$100	graph theory, ramsey theory	https://www.erdosproblems.com/159	linked in research:research/bounty-lean-2026-11-21
+161	3	0	$500	combinatorics, ramsey theory, discrepancy, hypergraphs	https://www.erdosproblems.com/161	hard (2026-11-28): t=3 settled (Conlon–Fox–Sudakov 2011); t>=4 open, needs new hypergraph Ramsey ideas
+162	4	0	no	combinatorics, ramsey theory, discrepancy	https://www.erdosproblems.com/162	hard (2026-11-28): at alpha=0 it contains existence of lim R(k)^{1/k}; as written false at alpha=1/2 (formal-conjectures variant half)
+168	9	0	no	additive combinatorics	https://www.erdosproblems.com/168	hard (2026-11-28): limit computed (0.8009657550..., OEIS A386439); irrationality needs control of a 3-smooth optimisation sum
+172	0	0	no	additive combinatorics, ramsey theory	https://www.erdosproblems.com/172	formal-conjectures tags every formalized statement solved: erdos_172; claimed-elsewhere (2026-11-28): page notes a positive answer "claimed here"; OpenAI preprint (23 Sep 2026), listed solved by Epoch; resolved-elsewhere (2026-11-28): yes (Hindman finite sums and products): OpenAI Math Release, Monochromatic finite sums and products in the positive integers (2026-09-23); https://github.com/openai/math/tree/main/preprints/Monochromatic-finite-sums-and-products-in-the-positive-integers-September-23-2026
+173	1	0	no	geometry, ramsey theory	https://www.erdosproblems.com/173	claimed-elsewhere (2026-11-28): Plasma AI / Jacob Parish Lean proof (only the equilateral triangle can be missed), PALOMAR-2026-10-19-000008, repo plasma-ai/erdos-173
+174	5	0	no	geometry, ramsey theory	https://www.erdosproblems.com/174	claimed-elsewhere (2026-11-28): ChatGPT-6 counterexample to Graham's conjecture posted Sep 2026; characterisation part open-ended; resolved-elsewhere (2026-11-28): Ramsey sets classified by a tensor criterion; Leader-Russell-Walters necessity disproved: OpenAI Math Release (2026-09-23); https://github.com/openai/math/tree/main/preprints/A-classification-of-finite-Euclidean-Ramsey-configurations-September-23-2026
+176	13	0	no	additive combinatorics, arithmetic progressions, discrepancy	https://www.erdosproblems.com/176	hard (2026-11-28): N(k,2) and N(k,sqrt k) polynomial (Kitamura Lean Jun 2026; Hunter O(k^3)); N(k,ck)<=C^k for all c>0 open (Fox–Hunter arXiv:2606.02541 context)
+181	1	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/181	formal-conjectures tags every formalized statement solved: erdos_181; claimed-elsewhere (2026-11-28): page links a PDF claiming R(Q_n) ≪ 2^n; resolved-elsewhere (2026-11-28): R(Q_n) <= C 2^n: OpenAI Math Release, The hypercube Ramsey number has linear order (2026-09-23); https://github.com/openai/math/tree/main/preprints/The-hypercube-Ramsey-number-has-linear-order-September-23-2026
+188	4	0	no	geometry, ramsey theory	https://www.erdosproblems.com/188	hard (2026-11-28): exact minimal k; known k>=6 (Tsaturian 2017), k<=10^7 unpublished
+195	0	0	no	arithmetic progressions	https://www.erdosproblems.com/195	repo #810 (open); linked in research:research/erdos-195-signed-monotone-progressions
+197	1	0	no	arithmetic progressions	https://www.erdosproblems.com/197	repo #926 (open); linked in research:research/erdos-197-two-set-permutations
+201	0	0	no	additive combinatorics, arithmetic progressions	https://www.erdosproblems.com/201	linked in research:research/bounty-lean-2026-11-21
+212	0	0	no	geometry, distances	https://www.erdosproblems.com/212	hard (2026-11-28): Erdős–Ulam rational-distance problem
+213	1	0	no	geometry, distances	https://www.erdosproblems.com/213	hard (2026-11-28): integral point sets in general position; explicit examples known only for small n (Kreisel–Kurz)
+217	3	0	no	geometry, distances	https://www.erdosproblems.com/217	linked in research:research/erdos-separated-distance-diameter
+244	2	0	no	number theory, primes	https://www.erdosproblems.com/244	hard (2026-11-28): Romanoff second-moment method needs the residues of floor(C^k) mod small primes for every real C>1 (e.g. C=3/2, Mahler-type); proved only for integer C
+254	3	3	no	number theory	https://www.erdosproblems.com/254	formal-conjectures tags every formalized statement solved: erdos_254, erdos_254.variants.cassels
+256	10	0	no	analysis	https://www.erdosproblems.com/256	resolved-elsewhere (2026-11-28): yes/no part answered no by Belov–Konyagin [BeKo96], log f(n) << (log n)^4; estimating f(n) remains (Tang arXiv:2509.14182)
+260	9	2	no	irrationality	https://www.erdosproblems.com/260	linked in research:research/erdos-261-binary-representations; formal-conjectures tags every formalized statement solved: erdos_260
+261	3	0	no	number theory	https://www.erdosproblems.com/261	repo #1124 (open); linked in research:research/erdos-261-binary-representations
+264	15	0	no	irrationality	https://www.erdosproblems.com/264	hard (2026-11-28): a_n=2^n settled (Kovač–Tao arXiv:2406.17593, Aristotle Lean); n! case needs irrationality of sum 1/(n!+t), itself open
+265	3	1	no	irrationality	https://www.erdosproblems.com/265	claimed-elsewhere (2026-11-28): Lean claim (Sep 2026, GPT-6 assisted) answers the remaining limsup question negatively; rest done by Kovač–Tao
+269	8	0	no	irrationality	https://www.erdosproblems.com/269	repo #1130 (open); linked in research:research/erdos-269-smooth-lcm
+271	8	0	no	additive combinatorics, arithmetic progressions	https://www.erdosproblems.com/271	ruled-out (2026-11-28): not a yes/no question (explicit form and growth of Stanley sequences); Sothanaphan arXiv:2512.11983 numerics
+272	7	0	no	additive combinatorics, arithmetic progressions	https://www.erdosproblems.com/272	linked in main:docs/research-results, research:research/2026-11-26-named-conjecture-screen
+273	4	1	no	number theory, covering systems	https://www.erdosproblems.com/273	repo #1125 (open); linked in research:research/erdos-273-shifted-prime-cover
+274	3	1	no	group theory, covering systems	https://www.erdosproblems.com/274	linked in main:results/ma-tang-random-subset-sums
+276	3	0	no	number theory, covering systems	https://www.erdosproblems.com/276	linked in research:research/bounty-lean-2026-11-21
+279	12	0	no	number theory, covering systems, primes	https://www.erdosproblems.com/279	resolved-elsewhere (2026-11-28): yes, unconditional Lean 4 proof by Wanfang Chen, github.com/WanfangChen/Erdos (Jul 2026); Johan Land on the forum (Sep 2026)
+282	4	0	no	number theory, unit fractions	https://www.erdosproblems.com/282	hard (2026-11-28): contains Stein's odd greedy expansion problem
+288	7	0	no	number theory, unit fractions	https://www.erdosproblems.com/288	repo #1132 (open); linked in research:research/erdos-288-harmonic-intervals
+289	4	5	no	number theory, unit fractions	https://www.erdosproblems.com/289	formal-conjectures tags every formalized statement solved: erdos_289; claimed-elsewhere (2026-11-28): two proof claims (D. Budden, Sep 2026; Yuren Tang, GPT-5.6 Sol) for intervals of length 2 or 3, forum proof-claims
+295	0	2	no	number theory, unit fractions	https://www.erdosproblems.com/295	repo #237 (open), #811 (open); linked in research:research/erdos-295-unit-fraction-length
+301	6	2	no	number theory, unit fractions	https://www.erdosproblems.com/301	claimed-elsewhere (2026-11-28): active, two public claims
+306	10	2	no	number theory, unit fractions	https://www.erdosproblems.com/306	formal-conjectures tags every formalized statement solved: erdos_306, erdos_306.variants.integer_three_primes; claimed-elsewhere (2026-11-28): Lean-verified affirmative solution claimed (Y. Tang, Zenodo, Jun 2026)
+312	8	0	no	number theory, unit fractions	https://www.erdosproblems.com/312	hard (2026-11-28): active: Korsky arXiv:2607.04157 proves exp(-c sqrt(K log K)); improving to exp(-cK) is the open part
+324	3	0	no	number theory, powers, sidon sets	https://www.erdosproblems.com/324	repo #1202 (open)
+326	12	0	no	number theory, additive basis	https://www.erdosproblems.com/326	claimed-elsewhere (2026-11-28): Bhalla forum claim 2026-05-20 (minimal basis with A(x)=C sqrt(x)+O(1)), ~15k-line Lean 2026-06-14; Bloom asked for a rewrite
+327	11	3	no	number theory, unit fractions	https://www.erdosproblems.com/327	claimed-elsewhere (2026-11-28): Q2 answered by Sawin (arXiv 2607.15419); Q1 positive answer claimed with Lean by D. Della Pietra (GPT 5.6 Sol), forum proof-claims page, 29 Jul 2026
+332	1	0	no	number theory	https://www.erdosproblems.com/332	claimed-elsewhere (2026-11-28): positive upper Banach density suffices (forum, GPT-5.5 Pro); Ghuffy1/erdos-332 Lean criterion (JSP-000276)
+341	1	1	no	number theory	https://www.erdosproblems.com/341	formal-conjectures tags every formalized statement solved: erdos_341; resolved-elsewhere (2026-11-28): answer no, Li [Li26] with GPT-5.6 Sol (formal-conjectures 341.lean)
+342	19	0	no	number theory	https://www.erdosproblems.com/342	repo #913 (open); linked in research:research/ulam-sequence-density
+345	4	0	no	number theory, complete sequences	https://www.erdosproblems.com/345	hard (2026-11-28): T(n^k) between 2^{k log k} and 2^{(3+o(1))k^2}; comparing consecutive k needs bounds beyond Weyl sums
+348	2	2	no	number theory, complete sequences	https://www.erdosproblems.com/348	formal-conjectures tags every formalized statement solved: erdos_348; claimed-elsewhere (2026-11-28): Geneson proof claim (Sep 2026)
+349	12	2	no	number theory, complete sequences	https://www.erdosproblems.com/349	repo #1134 (open); linked in research:research/erdos-349-geometric-completeness
+352	17	0	no	geometry	https://www.erdosproblems.com/352	repo #1117 (open); linked in research:research/erdos-352-unit-area-triangles
+354	11	1	no	number theory, complete sequences	https://www.erdosproblems.com/354	linked in main:results/hegyvari-floor-doubling
+367	7	0	no	number theory, powerful	https://www.erdosproblems.com/367	hard (2026-11-28): <<_k n^2 disproved for k>=3 (van Doorn, Tao, Nov 2025; Hughes forum Jun 2026); n^{2+o(1)} follows from abc, unconditional needs abc-strength input
+371	5	0	no	number theory	https://www.erdosproblems.com/371	formal-conjectures tags every formalized statement solved: erdos_371; resolved-elsewhere (2026-11-28): density 1/2 proved, OpenAI internal model Sep 2026 [OAI26a] (formal-conjectures 371.lean)
+374	1	5	no	number theory	https://www.erdosproblems.com/374	claimed-elsewhere (2026-11-28): Yudin, arXiv 2610.01899
+376	3	0	no	number theory, binomial coefficients, base representations	https://www.erdosproblems.com/376	hard (2026-11-28): binomial(2n,n) coprime to 105 needs simultaneous digit control in bases 3, 5, 7
+377	1	0	no	number theory, binomial coefficients	https://www.erdosproblems.com/377	hard (2026-11-28): needs control of the digits of n in many small bases at once (cf. #376)
+382	1	0	no	number theory	https://www.erdosproblems.com/382	hard (2026-11-28): reduces to the heuristics behind #383
+385	2	0	no	number theory	https://www.erdosproblems.com/385	hard (2026-11-28): parity problem; Tao blog 2024-08-19 shows even RH-strength semiprime gaps fall short; computations to 1e12 find no bad n beyond 267680
+389	11	0	no	number theory	https://www.erdosproblems.com/389	repo #232 (open); linked in research:research/bounty-continuation-2026-11-21
+394	9	2	no	number theory	https://www.erdosproblems.com/394	claimed-elsewhere (2026-11-28): both parts claimed with Lean (C. Snyder, GPT 5.6, c=1/2048, forum proof-claims 15 Jul 2026); Pickhardt shows c ≤ 1/2, so the c<log 2 strengthening fails
+400	11	0	no	number theory, factorials	https://www.erdosproblems.com/400	hard (2026-11-28): active: Li arXiv:2606.23661 density-one lower bound (3(k-1)/log 12) log n, Korsky; existence of c_k open; digit large-deviation heuristic supports (k-1)/log 2
+404	7	0	no	number theory, factorials	https://www.erdosproblems.com/404	repo #1143 (open); linked in research:research/erdos-404-factorial-sums
+408	1	0	no	number theory, iterated functions	https://www.erdosproblems.com/408	hard (2026-11-28): known only under a form of Elliott–Halberstam (EGPS90); needs level of distribution above 1/2 for p-1
+409	8	0	no	number theory, iterated functions	https://www.erdosproblems.com/409	hard (2026-11-28): questions 2-3 are Collatz-type branching; ankit (forum Jul 2026) proved finite basins for almost all p=3 mod 4; sieve sketch extends to almost all p
+415	5	0	no	number theory	https://www.erdosproblems.com/415	claimed-elsewhere (2026-11-28): Q1 no by Pollack–Pomerance–Treviño 2013; other parts claimed by Chojecki (ulam.ai erdos415-sol.pdf, Jul 2026), mismatch flagged by Sothanaphan
+416	0	2	no	number theory	https://www.erdosproblems.com/416	resolved-elsewhere (2026-11-28): V(2x)/V(x)->2 and an asymptotic formula, OpenAI Math Release Sep 2026 [OAI26a] (formal-conjectures 416.lean)
+417	5	0	no	number theory	https://www.erdosproblems.com/417	hard (2026-11-28): needs a joint limit law for (v/x, least preimage of v); even the asymptotic for V(x) (#416) is open
+420	1	0	no	number theory	https://www.erdosproblems.com/420	hard (2026-11-28): needs integers with large prime factors in intervals of length (log n)^C (best known F(n^{4/9},n), EGIP96)
+424	0	4	no	number theory	https://www.erdosproblems.com/424	resolved-elsewhere (2026-11-28): positive lower density, Korsky [Ko26] with ChatGPT 5.6 Pro (formal-conjectures 424.lean)
+425	7	0	no	number theory, sidon sets	https://www.erdosproblems.com/425	repo #1163 (open); linked in research:research/erdos-425-rfold-products
+431	0	0	no	number theory, primes	https://www.erdosproblems.com/431	formal-conjectures tags every formalized statement solved: erdos_431, erdos_431.variants.ostmann; resolved-elsewhere (2026-11-28): disproved, OpenAI internal model Sep 2026 [OAI26a] (formal-conjectures 431.lean)
+432	1	0	no	number theory	https://www.erdosproblems.com/432	repo #841 (open); linked in main:docs/research-results, research:research/straus-coprime-sumset
+436	3	0	no	number theory	https://www.erdosproblems.com/436	repo #1144 (open); linked in research:research/erdos-436-power-residue-triples
+450	0	2	no	number theory, divisors	https://www.erdosproblems.com/450	repo #464 (open); linked in research:research/erdos-450
+451	6	0	no	number theory	https://www.erdosproblems.com/451	resolved-elsewhere (2026-11-28): n_k > k^d proved (van Doorn–Tang 2026); rest is estimation
+452	2	0	no	number theory	https://www.erdosproblems.com/452	ruled-out (2026-11-28): estimate; forum bounds x^{(1+eps)/loglog x} (Artekh, 2026-09-28) and x^{O(1/sqrt(loglog x))} (Sawin)
+454	1	0	no	number theory, primes	https://www.erdosproblems.com/454	repo #1129 (open); linked in research:research/erdos-454-midpoint-primes
+455	0	1	no	number theory	https://www.erdosproblems.com/455	repo #1126 (open); linked in research:research/erdos-455-convex-primes
+456	4	1	no	number theory	https://www.erdosproblems.com/456	claimed-elsewhere (2026-11-28): 71-page AI-assisted claimed solution posted May 2026
+460	22	0	no	number theory	https://www.erdosproblems.com/460	repo #1164 (open); linked in research:research/erdos-460-restricted-sums
+461	8	0	no	number theory, primes	https://www.erdosproblems.com/461	repo #1114 (open); linked in research:research/bounty-session-2026-11-21
+462	2	0	no	number theory, primes	https://www.erdosproblems.com/462	linked in research:research/erdos-session-31900ac9; hard (2026-11-28): with primes included it follows from RH (Cramer prime gaps); composite-only reading needs a Cramer-type hypothesis per X. Zhang arXiv:2608.24930
+467	1	0	no	number theory	https://www.erdosproblems.com/467	repo #1119 (open); linked in research:research/erdos-467-two-prime-covers
+468	1	0	no	number theory, divisors	https://www.erdosproblems.com/468	linked in research:research/erdos-468
+470	2	0	$10	number theory, divisors	https://www.erdosproblems.com/470	linked in research:research/bounty-continuation-2026-11-21, research:research/bounty-lean-2026-11-21
+472	1	0	no	number theory	https://www.erdosproblems.com/472	linked in research:research/bounty-session-2026-11-21
+483	4	0	no	number theory, additive combinatorics, ramsey theory	https://www.erdosproblems.com/483	hard (2026-11-28): exponential upper bound for Schur numbers
+486	8	2	no	number theory, primitive sets	https://www.erdosproblems.com/486	formal-conjectures tags every formalized statement solved: erdos_486
+489	3	1	no	number theory	https://www.erdosproblems.com/489	formal-conjectures tags every formalized statement solved: erdos_489, erdos_489.variants.squarefree; claimed-elsewhere (2026-11-28): positive answer claimed with Lean (C. Snyder, GPT 5.6, forum proof-claims 15 Jul 2026)
+495	0	0	no	diophantine approximation, number theory	https://www.erdosproblems.com/495	linked in research:research/bounty-lean-2026-11-21
+500	2	0	$500	graph theory, hypergraphs, turan number	https://www.erdosproblems.com/500	hard (2026-11-28): Turán's (3,4) hypergraph conjecture
+503	16	0	no	geometry, distances	https://www.erdosproblems.com/503	claimed-elsewhere (2026-11-28): exact reduction to 2-distance problems claimed and vouched on the forum (May 2026)
+507	0	0	no	geometry	https://www.erdosproblems.com/507	hard (2026-11-28): Heilbronn's triangle problem
+508	1	0	no	geometry, ramsey theory	https://www.erdosproblems.com/508	hard (2026-11-28): chi(R^2) >= 6 proved by OpenAI Sep 2026 [OAI26]; 6 versus 7 is Hadwiger-Nelson (formal-conjectures 508.lean)
+509	2	1	no	analysis, polynomials	https://www.erdosproblems.com/509	repo #839 (open); linked in research:research/erdos-509-disk-covering
+510	3	0	no	analysis	https://www.erdosproblems.com/510	resolved-elsewhere (2026-11-28): answered no; a formal proof is linked on the page
+514	18	0	no	analysis	https://www.erdosproblems.com/514	resolved-elsewhere (2026-11-28): Q1-Q2 from Wu 1985 Thm B (Chojecki notes Apr 2026), Q3 negative by Hayman 1960 Thm 2 (Oriike note with Lean)
+517	1	0	no	analysis	https://www.erdosproblems.com/517	repo #1127 (open); linked in main:docs/fejer-polya-density-obstruction.md, research:docs/fejer-polya-density-obstruction.md, research:research/bounty-continuation-2026-11-21, research:research/bounty-lean-2026-11-21 ...
+520	1	2	no	number theory, probability	https://www.erdosproblems.com/520	formal-conjectures tags every formalized statement solved: erdos_520; resolved-elsewhere (2026-11-28): answer no, Hoystad [Ho26] with GPT-5.6 Pro and Claude (formal-conjectures 520.lean)
+521	20	2	no	analysis, polynomials, probability	https://www.erdosproblems.com/521	formal-conjectures tags every formalized statement solved: erdos_521; claimed-elsewhere (2026-11-28): negative answer claimed (Kovač writeup building on Letwin, Apr 2026)
+524	11	0	no	analysis, probability, polynomials	https://www.erdosproblems.com/524	resolved-elsewhere (2026-11-28): Letwin–Sawhney arXiv:2604.19294 (limsup law and liminf scale), confirmed on the forum
+529	2	0	no	geometry, probability	https://www.erdosproblems.com/529	hard (2026-11-28): self-avoiding walk: diffusive bounds unproved in d=2,3,4 (Madras 2014 gets N^{4/(3d)})
+530	1	0	no	number theory, sidon sets	https://www.erdosproblems.com/530	linked in research:research/bounty-lean-2026-11-21
+535	9	0	no	number theory	https://www.erdosproblems.com/535	linked in research:research/bounty-lean-2026-11-21
+536	11	2	no	number theory	https://www.erdosproblems.com/536	claimed-elsewhere (2026-11-28): forum comments cite Shouqiao Wang's proposed proof of f(N) = o(N)
+539	8	0	no	number theory, additive combinatorics	https://www.erdosproblems.com/539	resolved-elsewhere (2026-11-28): Theta(n^{2/3}) answered negatively, [Sc+26, Thm A.1] (formal-conjectures 539.lean)
+545	16	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/545	linked in research:research/bounty-lean-2026-11-21
+552	1	0	$100	graph theory, ramsey theory	https://www.erdosproblems.com/552	linked in research:research/bounty-lean-2026-11-21, research:research/bounty-session-2026-11-21
+554	4	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/554	hard (2026-11-28): n>=4 settled by OpenAI ten-proofs (R_k(K_3) lower bound, Lean) plus ACJMR arXiv:2510.17981; n=2,3 need new exponents
+561	5	2	no	graph theory, ramsey theory	https://www.erdosproblems.com/561	claimed-elsewhere (2026-11-28): reportedly confirmed by Fu–Luo–Ni [FLN26]
+567	1	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/567	hard (2026-11-28): needs R(K_{3,3},K_n)=O(n^2) or R(Q_3,K_n)=O(n^2), far from current bounds (arXiv:2409.05931, 2603.25453 checked)
+568	0	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/568	repo #1148 (open); linked in research:research/erdos-568-ramsey-size-linear; in-progress (2026-11-28): session 9d37ccc7 screening agents until about 12:30 CST, see issue 1138
+569	3	2	no	graph theory, ramsey theory	https://www.erdosproblems.com/569	claimed-elsewhere (2026-11-28): solution posted in [CF26]
+573	1	0	no	graph theory, turan number	https://www.erdosproblems.com/573	hard (2026-11-28): Erdős–Simonovits girth-5 conjecture; upper bound still trivial (1/2)n^{3/2}
+579	0	0	no	graph theory, turan number	https://www.erdosproblems.com/579	linked in research:research/bounty-lean-2026-11-21
+584	4	0	no	graph theory, cycles	https://www.erdosproblems.com/584	hard (2026-11-28): active: Eric Li arXiv:2606.06522 (C<=8 for rho>=n^{-1/3}, random-lift obstruction); strong C4 version for small density open
+585	0	0	no	graph theory, cycles	https://www.erdosproblems.com/585	repo #1110 (open); linked in research:research/erdos-same-vertex-set-cycles, research:research/hamburger-szegedy-chord-density
+588	0	0	$100	geometry	https://www.erdosproblems.com/588	hard (2026-11-28): k=4 is the $100 problem #101; no upper bound beyond trivial n^2/(k(k-1)); Solymosi–Stojaković n^{2-O(1/sqrt(log n))}
+592	1	0	$1000	set theory, ramsey theory	https://www.erdosproblems.com/592	hard (2026-11-28): remaining case: sums of exactly three indecomposables (Schipperus settles 1-2 and 4+; Darby target 4)
+593	1	4	$500	set theory, graph theory, hypergraphs, chromatic number	https://www.erdosproblems.com/593	claimed-elsewhere (2026-11-28): Eric Li, arXiv 2606.24882
+596	1	0	no	graph theory, ramsey theory, set theory	https://www.erdosproblems.com/596	repo #1085 (open); linked in research:research/erdos-596-edge-ramsey, research:research/erdos-hajnal-finite-countable-edge-ramsey
+598	8	0	no	set theory, ramsey theory	https://www.erdosproblems.com/598	resolved-elsewhere (2026-11-28): independent modulo large cardinals
+600	1	0	no	graph theory	https://www.erdosproblems.com/600	repo #892 (open); linked in research:research/bounty-continuation-2026-11-21, research:research/bounty-lean-2026-11-21, research:research/erdos-book-threshold
+602	1	1	no	combinatorics, set theory	https://www.erdosproblems.com/602	repo #846 (open); linked in main:results/komjath-property-b, research:research/komjath-property-b, research:work/846-komjath-property-b
+604	1	0	$500	geometry, distances	https://www.erdosproblems.com/604	hard (2026-11-28): weak form proved by OpenAI [OAI26]; n/sqrt(log n) form is the pinned-distance problem
+611	0	0	no	graph theory	https://www.erdosproblems.com/611	repo #830 (open); linked in main:CONTENTS.md, main:results/erdos-611-clique-transversals, research:research/erdos-611-clique-transversals
+612	6	0	no	graph theory	https://www.erdosproblems.com/612	repo #1147 (closed); linked in research:research/erdos-612-odd-clique-diameter; resolved-elsewhere (2026-11-28): settled in public before 2026-11-28, see issue 1147 (CSS21; H. Chen–Y. Chen 2026; Kitamura/Cambie Lean)
+614	1	0	no	graph theory	https://www.erdosproblems.com/614	hard (2026-11-28): equivalent to Turan numbers of minimum-degree-2 families
+616	6	0	no	graph theory	https://www.erdosproblems.com/616	repo #1019 (open); linked in research:research/erdos-hajnal-tuza-local-transversals
+620	2	0	no	graph theory	https://www.erdosproblems.com/620	resolved-elsewhere (2026-11-28): f(n)=Theta(sqrt(n log n)), Morris–Sahasrabudhe–Verstraete arXiv:2607.16118
+624	3	0	no	combinatorics	https://www.erdosproblems.com/624	repo #796 (open); linked in main:results/erdos-hajnal-set-mapping, research:research/bounty-lean-2026-11-21, research:research/erdos-hajnal-set-mapping
+626	0	0	no	graph theory, chromatic number, cycles	https://www.erdosproblems.com/626	hard (2026-11-28): existence of the limits is tied to the high-girth extremal problem; even m=4 open
+635	6	0	no	number theory	https://www.erdosproblems.com/635	resolved-elsewhere (2026-11-28): second question yes, ChatGPT-5.2 prompted by Leeham; Tao remark (problem page)
+638	8	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/638	claimed-elsewhere (2026-11-28): forum counterexample via sparse Ramsey and Berge cycles (Apr 2026)
+640	3	0	no	graph theory, chromatic number	https://www.erdosproblems.com/640	repo #1010 (open); linked in main:results/cameron-clow-twok2-free-path-perfect, research:research/cameron-clow-twok2-free-path-perfect
+642	4	0	no	graph theory, cycles	https://www.erdosproblems.com/642	repo #1121 (open); linked in research:research/hamburger-szegedy-chord-density
+643	3	0	no	graph theory, hypergraphs	https://www.erdosproblems.com/643	linked in research:research/erdos-session-31900ac9; resolved-elsewhere (2026-11-28): yes: Huang-Ma-Yang arXiv:2609.37744 (t>=4, exact for large n) and L. Zhang arXiv:2610.34038 (t=3, f_3(n) <= C(n,2)); forum post by Adenwalla 2026-10-03
+644	1	0	no	combinatorics	https://www.erdosproblems.com/644	repo #786 (open); linked in main:docs/research-results, research:research/erdos-fon-der-flaass-kostochka-tuza
+653	0	3	no	geometry, distances	https://www.erdosproblems.com/653	linked in research:research/bounty-lean-2026-11-21
+654	2	0	no	geometry, distances	https://www.erdosproblems.com/654	repo #1162 (open), #910 (closed), #922 (closed); linked in main:results/erdos-general-position-pinned-distances, research:research/erdos-654-arbitrary-collinearities, research:results/erdos-general-position-pinned-distances
+655	5	0	no	geometry, distances	https://www.erdosproblems.com/655	repo #1162 (open); resolved-elsewhere (2026-11-28): no: the regular n-gon is valid and has floor(n/2) distances (Zach Hunter; formal-conjectures 655.lean)
+657	7	0	no	geometry, distances	https://www.erdosproblems.com/657	hard (2026-11-28): line case solved (Dumitrescu; Kelley–Meka; Raghavan 2026); in the plane only ~n is known; needs an inverse theorem for distance energy
+661	1	0	$50	geometry, distances	https://www.erdosproblems.com/661	hard (2026-11-28): bipartite distinct distances between n/log n and n/sqrt(log n); either direction is a major distinct-distances result
+663	1	0	no	number theory	https://www.erdosproblems.com/663	hard (2026-11-28): even k=2 implies only finitely many primorials are a product of two consecutive integers (open since Nelson–Penney–Pomerance 1974; not known under abc); CRT data match Tao's random heuristic
+665	1	0	no	combinatorics	https://www.erdosproblems.com/665	hard (2026-11-28): Shrikhande-Singhi embedding: a yes needs projective planes of all orders with bounded gaps; a no needs non-existence of planes
+667	1	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/667	hard (2026-11-28): p=4 case is the exponent of the least independence number of girth-5 graphs (ho boon suan, forum 2026-04-18)
+670	8	0	no	geometry, distances	https://www.erdosproblems.com/670	hard (2026-11-28): Ho arXiv:2604.15305 disproves it only for d=n^2-n; fixed d open; distance-density arguments cap at 2/pi in the plane, so a proof needs Sidon-type rigidity
+671	5	3	$250	analysis	https://www.erdosproblems.com/671	linked in main:docs/research-results, research:research/2026-11-26-named-conjecture-screen
+675	7	2	no	number theory	https://www.erdosproblems.com/675	resolved-elsewhere (2026-11-28): yes, Ho [Ho26]: t_n > exp(n^c) for c < 25/72 (formal-conjectures 675.lean)
+680	0	0	no	number theory, primes	https://www.erdosproblems.com/680	linked in research:research/bounty-lean-2026-11-21
+681	5	0	no	number theory, primes	https://www.erdosproblems.com/681	linked in research:research/bounty-lean-2026-11-21
+683	6	0	no	number theory, primes, binomial coefficients	https://www.erdosproblems.com/683	hard (2026-11-28): same problem as #961 (Bloom); only about k log k known
+684	27	2	no	number theory, primes, binomial coefficients	https://www.erdosproblems.com/684	formal-conjectures tags every formalized statement solved: erdos_684.upper_bound, erdos_684.lower_bound
+685	4	0	no	number theory, primes, binomial coefficients	https://www.erdosproblems.com/685	linked in research:research/erdos-685
+686	37	0	no	number theory	https://www.erdosproblems.com/686	linked in research:research/bounty-lean-2026-11-21, research:research/bounty-session-2026-11-21
+687	1	0	$1000	number theory	https://www.erdosproblems.com/687	ruled-out (2026-11-28): Y(x) = o(x^2) follows from OpenAI h(k) << k^2 [OAI26a]; remainder is estimation
+688	0	0	no	number theory	https://www.erdosproblems.com/688	linked in research:research/bounty-lean-2026-11-21
+689	30	2	no	number theory	https://www.erdosproblems.com/689	linked in research:research/erdos-467-two-prime-covers; formal-conjectures tags every formalized statement solved: erdos_689
+691	4	0	no	number theory	https://www.erdosproblems.com/691	claimed-elsewhere (2026-11-28): characterisation question; Ghuffy1/erdos691 Lean "divisor-closed criterion" (JSP-000563, Nov 2026)
+693	0	0	no	number theory, divisors	https://www.erdosproblems.com/693	claimed-elsewhere (2026-11-28): S. Roy, ResearchGate DOI 10.13140/RG.2.2.31922.57287 (29 Sep 2026), unverified; Tenenbaum (arXiv 1908.00488) calls it deep
+695	1	0	no	number theory	https://www.erdosproblems.com/695	linked in research:research/bounty-lean-2026-11-21
+708	1	2	$100	number theory	https://www.erdosproblems.com/708	linked in research:research/erdos-708-product-cover
+711	8	0	₹1000	number theory	https://www.erdosproblems.com/711	hard (2026-11-28): part 2 solved (van Doorn, Integers 26 (2026) #A7; Kominers); part 1 max f<=n^{1+o(1)} open, Tao: morally implies Kakeya
+712	0	0	$500	graph theory, turan number, hypergraphs	https://www.erdosproblems.com/712	hard (2026-11-28): hypergraph Turán densities
+714	0	0	no	graph theory, turan number	https://www.erdosproblems.com/714	hard (2026-11-28): Kővári–Sós–Turán lower bound for K_{r,r}
+719	1	1	no	graph theory, hypergraphs	https://www.erdosproblems.com/719	repo #72 (open); linked in main:docs/erdos-sauer-research.md, research:docs/erdos-sauer-research.md, research:research/erdos-719-clique-decomposition
+726	6	2	no	number theory	https://www.erdosproblems.com/726	linked in research:research/bounty-lean-2026-11-21
+731	9	1	no	number theory, binomial coefficients	https://www.erdosproblems.com/731	claimed-elsewhere (2026-11-28): full solution claimed by E. Li [Li26]
+734	3	0	no	combinatorics	https://www.erdosproblems.com/734	repo #780 (open); linked in main:results/erdos-block-size-multiplicity, research:research/erdos-block-size-multiplicity
+738	1	0	no	graph theory, chromatic number	https://www.erdosproblems.com/738	hard (2026-11-28): equivalent to the triangle-free Gyarfas-Sumner conjecture
+749	12	0	no	additive combinatorics	https://www.erdosproblems.com/749	linked in research:research/bounty-continuation-2026-11-21, research:research/bounty-lean-2026-11-21
+761	1	0	no	graph theory, chromatic number	https://www.erdosproblems.com/761	hard (2026-11-28): Erdős–Neumann-Lara conjecture; forum notes the two questions are equivalent, no proof
+766	0	0	no	graph theory, turan number	https://www.erdosproblems.com/766	ruled-out (2026-11-28): reading ambiguity: for the least edge count forcing some (k,l)-subgraph strictness is a one-line argument; the site's min ex(n;G) reading needs unknown Turán constants (k=6: domino vs K_{2,4}, K_{3,3}-e)
+768	6	2	no	number theory	https://www.erdosproblems.com/768	resolved-elsewhere (2026-11-28): E. Li, arXiv 2606.24872, with two independent Lean formalisations
+770	6	1	no	number theory	https://www.erdosproblems.com/770	linked in research:research/bounty-lean-2026-11-21
+774	2	0	no	number theory	https://www.erdosproblems.com/774	linked in research:research/bounty-lean-2026-11-21
+776	9	3	no	combinatorics	https://www.erdosproblems.com/776	resolved-elsewhere (2026-11-28): n_0(r) ~ 2r proved (He–Tang); Bloom proposes marking it solved
+778	1	2	no	graph theory	https://www.erdosproblems.com/778	repo #893 (open); linked in research:research/erdos-biased-clique-building
+782	1	0	no	number theory	https://www.erdosproblems.com/782	hard (2026-11-28): answer no conditional on Bombieri–Lang (Cilleruelo–Granville); unconditional needs non-density of integral points on log-general-type surfaces
+786	10	2	no	number theory	https://www.erdosproblems.com/786	claimed-elsewhere (2026-11-28): distinct-factor version claimed negative with Lean, arXiv 2609.37471; repetition version settled in [ERS73]
+789	0	2	no	additive combinatorics	https://www.erdosproblems.com/789	linked in research:research/bounty-lean-2026-11-21
+791	2	0	no	additive combinatorics	https://www.erdosproblems.com/791	resolved-elsewhere (2026-11-28): g(n) ~ 2√n disproved by Mrose (1979); what remains is a constant
+796	4	2	no	number theory	https://www.erdosproblems.com/796	formal-conjectures tags every formalized statement solved: erdos_796
+802	1	0	no	graph theory	https://www.erdosproblems.com/802	hard (2026-11-28): Ajtai–Erdős–Komlós–Szemerédi conjecture; resolved-elsewhere (2026-11-28): proved: OpenAI Math Release, A logarithmic independence bound for clique-free graphs (2026-09-25), abstract names Erdos Problem 802; https://github.com/openai/math/tree/main/preprints/A-Logarithmic-Independence-Bound-for-Clique-Free-Graphs-September-25-2026
+805	0	0	no	graph theory	https://www.erdosproblems.com/805	hard (2026-11-28): needs a loglog improvement of Alon-Sudakov's c(log n)^3/loglog n bound
+810	9	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/810	repo #879 (open); linked in research:research/erdos-burr-graham-sos-rainbow-four-cycle
+811	2	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/811	repo #809 (open), #870 (open); linked in main:docs/research-results, research:research/erdos-pyber-tuza-rainbow-six-cycle, research:research/erdos-tuza-rainbow-triangles
+812	0	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/812	linked in research:research/bounty-lean-2026-11-21
+813	0	0	no	graph theory	https://www.erdosproblems.com/813	repo #925 (open); linked in research:research/erdos-813-local-triangle
+817	8	2	no	additive combinatorics	https://www.erdosproblems.com/817	formal-conjectures tags every formalized statement solved: erdos_817, erdos_817.variants.bdd_power; resolved-elsewhere (2026-11-28): no, Costa [Co26, Cor 1.2]: liminf g_3(n)/3^n = 0 (formal-conjectures 817.lean)
+821	2	0	no	number theory	https://www.erdosproblems.com/821	formal-conjectures tags every formalized statement solved: erdos_821, erdos_821.variants.pillai, erdos_821.variants.erdos, erdos_821.variants.lichtman; resolved-elsewhere (2026-11-28): proved in [OpenAI26] (formal-conjectures 821.lean)
+824	2	1	no	number theory	https://www.erdosproblems.com/824	resolved-elsewhere (2026-11-28): main question: Li-Zhuang Thm 1.3 (github daizisheng/erdos-824, Oct 2026) plus OpenAI smooth-predecessor preprint, Lean proof by cadamcat (FC PR 7315); squarefree variant covered by Li-Zhuang's addendum ("the pairs can be taken squarefree")
+826	2	0	no	number theory	https://www.erdosproblems.com/826	hard (2026-11-28): Lau arXiv:2604.15042 gives tau(n+k) << k^C; random model says exponent 1 is optimal, so the gap is the whole difficulty
+828	2	0	no	number theory	https://www.erdosproblems.com/828	linked in research:research/bounty-lean-2026-11-21
+829	2	0	no	number theory	https://www.erdosproblems.com/829	linked in research:research/bounty-lean-2026-11-21
+836	3	0	no	graph theory, hypergraphs, chromatic number	https://www.erdosproblems.com/836	repo #1150 (closed); linked in research:research/erdos-836-intersecting-3-chromatic; formal-conjectures tags every formalized statement solved: erdos_836.parts.i, erdos_836.parts.ii; resolved-elsewhere (2026-11-28): Q1 disproved by Alon; Q2 proved (GPT-5.5 Pro / L. Price, Lean), see issue 1150; Fano-of-Fano composition gives r=3^j examples with max intersection r-2
+838	3	0	no	geometry, convex	https://www.erdosproblems.com/838	repo #832 (open); linked in main:results/erdos-hammer-838, research:research/erdos-hammer-838
+839	2	0	no	number theory	https://www.erdosproblems.com/839	repo #1123 (open); linked in research:research/erdos-839-consecutive-sums
+849	0	0	no	number theory, binomial coefficients	https://www.erdosproblems.com/849	linked in research:research/bounty-lean-2026-11-21
+853	3	0	no	number theory, primes	https://www.erdosproblems.com/853	linked in research:research/bounty-lean-2026-11-21
+855	5	0	no	number theory, primes	https://www.erdosproblems.com/855	linked in research:research/bounty-lean-2026-11-21
+859	0	1	no	number theory, divisors	https://www.erdosproblems.com/859	linked in research:research/bounty-lean-2026-11-21
+864	2	0	no	number theory, sidon sets, additive combinatorics	https://www.erdosproblems.com/864	repo #1120 (open); linked in research:research/erdos-864-one-repeated-sum
+870	10	0	no	number theory, additive basis	https://www.erdosproblems.com/870	resolved-elsewhere (2026-11-28): disproved for all k>=3 by Turturean, Lean at github.com/davidturturean/erdos-870, checked on the forum by Johan Land (Sep 2026)
+873	10	0	no	number theory	https://www.erdosproblems.com/873	repo #828 (open); linked in research:research/bounty-continuation-2026-11-21, research:research/bounty-lean-2026-11-21, research:research/erdos-873-lcm-windows
+875	7	0	no	additive combinatorics	https://www.erdosproblems.com/875	ruled-out (2026-11-28): bounds question; Mazur GPT-5.5 Pro note with Lean (gaps o(n^{3+2 sqrt 2})), github.com/lechmazur/erdos_875
+878	10	0	no	number theory	https://www.erdosproblems.com/878	hard (2026-11-28): (i),(ii) Kitamura Lean; (iii) false (Barreto; Pauzner with Gemini); (iv),(v) Lipkovitz Lean (Palomar 2026-11-19); only (vi) left, needs simultaneous control of {log x/log p}
+879	2	0	no	number theory	https://www.erdosproblems.com/879	hard (2026-11-28): part II negative for k=3 (Kitamura Lean, formal-conjectures PR #5302); part I needs square-root equidistribution of primes in short intervals near sqrt(n); RH gives only H-n^{5/4+o(1)}
+881	3	0	no	number theory, additive basis	https://www.erdosproblems.com/881	claimed-elsewhere (2026-11-28): forum claim "no for k>=2" (May 2026)
+883	3	3	no	number theory, graph theory	https://www.erdosproblems.com/883	claimed-elsewhere (2026-11-28): Q1 claimed for all n with Lean (Yicheng Pan, building on D. Della Pietra's asymptotic proof), forum proof-claims; Q2 solved by Sárközy 1999
+885	4	0	no	number theory, divisors	https://www.erdosproblems.com/885	linked in research:research/bounty-lean-2026-11-21
+886	4	0	no	number theory, divisors	https://www.erdosproblems.com/886	linked in research:research/bounty-lean-2026-11-21
+887	4	0	no	number theory, divisors	https://www.erdosproblems.com/887	hard (2026-11-28): correction: m-czech forum post 7374 answers only the "is 4 best possible?" sub-question; the absolute-K main statement is still research open in formal-conjectures 887.lean and reduces to Bombieri–Lang-type finiteness (KoishiChan, forum Dec 2025)
+889	2	0	no	number theory	https://www.erdosproblems.com/889	linked in research:research/bounty-lean-2026-11-21, research:research/erdos-889-prime-divisors
+890	7	0	no	number theory, primes	https://www.erdosproblems.com/890	linked in research:research/bounty-lean-2026-11-21
+891	3	0	no	number theory	https://www.erdosproblems.com/891	linked in research:research/bounty-lean-2026-11-21
+892	2	0	no	number theory, primitive sets	https://www.erdosproblems.com/892	repo #821 (open); linked in main:docs/research-results, research:research/erdos-primitive-sequence
+893	0	0	no	number theory, divisors	https://www.erdosproblems.com/893	linked in main:docs/research-results, research:research/2026-11-26-named-conjecture-screen, research:research/bounty-lean-2026-11-21
+906	13	2	no	analysis, iterated functions	https://www.erdosproblems.com/906	claimed-elsewhere (2026-11-28): two full solutions posted on the forum (Apr 2026, Gaussian entire functions)
+911	3	0	no	graph theory, ramsey theory	https://www.erdosproblems.com/911	repo #1142 (open); linked in research:research/erdos-911-size-ramsey-density
+912	2	0	no	number theory, factorials	https://www.erdosproblems.com/912	linked in research:research/bounty-lean-2026-11-21
+913	3	0	no	number theory	https://www.erdosproblems.com/913	linked in research:research/bounty-lean-2026-11-21
+919	0	0	no	graph theory, chromatic number	https://www.erdosproblems.com/919	repo #971 (closed), #975 (open); linked in main:results/erdos-hajnal-ordinal-square-chromatic, research:research/erdos-hajnal-ordinal-square-chromatic
+928	2	0	no	number theory	https://www.erdosproblems.com/928	hard (2026-11-28): log-density version known (Teräväinen 2018; Tao–Teräväinen arXiv:2512.01739 Thm 1.8); natural density is the standard correlation barrier
+930	1	0	no	number theory	https://www.erdosproblems.com/930	linked in research:research/bounty-lean-2026-11-21, research:research/erdos-930-perfect-power-blocks
+931	9	0	no	number theory	https://www.erdosproblems.com/931	linked in research:research/bounty-lean-2026-11-21, research:research/erdos-931
+932	9	0	no	number theory	https://www.erdosproblems.com/932	linked in research:research/bounty-lean-2026-11-21
+933	5	0	no	number theory	https://www.erdosproblems.com/933	linked in research:research/bounty-lean-2026-11-21
+936	6	0	no	number theory, powerful	https://www.erdosproblems.com/936	linked in research:research/bounty-lean-2026-11-21
+939	9	0	no	number theory, powerful	https://www.erdosproblems.com/939	hard (2026-11-28): r>=6 solved (GPT-5.5 Pro / Price, Lean); r=4 strengthens Fermat for exponent 4; r=5 open, binary-form identities of the r>=6 shape provably impossible
+942	12	0	no	number theory, powerful	https://www.erdosproblems.com/942	linked in research:research/bounty-lean-2026-11-21
+943	5	0	no	number theory, powerful	https://www.erdosproblems.com/943	linked in research:research/bounty-lean-2026-11-21
+944	4	2	no	graph theory, chromatic number	https://www.erdosproblems.com/944	repo #907 (closed); linked in research:research/bounty-lean-2026-11-21
+945	3	0	no	number theory, divisors	https://www.erdosproblems.com/945	linked in research:research/bounty-lean-2026-11-21
+949	8	0	no	ramsey theory	https://www.erdosproblems.com/949	repo #950 (open); linked in research:research/bounty-continuation-2026-11-21, research:research/bounty-lean-2026-11-21, research:research/erdos-949-sum-free-avoidance
+950	3	0	no	number theory, primes	https://www.erdosproblems.com/950	linked in research:research/bounty-lean-2026-11-21
+951	22	0	no	number theory	https://www.erdosproblems.com/951	repo #1133 (open); linked in research:research/bounty-lean-2026-11-21, research:research/erdos-951-separated-generators
+952	5	0	no	number theory	https://www.erdosproblems.com/952	formal-conjectures tags every formalized statement solved: erdos_952; resolved-elsewhere (2026-11-28): disproved, OpenAI internal model Sep 2026 [OAI26a] (formal-conjectures 952.lean)
+953	17	0	no	geometry, distances	https://www.erdosproblems.com/953	resolved-elsewhere (2026-11-28): M(R)=R^{1/2+o(1)}: upper bound Chojecki with GPT-5.5 Pro (checked by Kovac, formalized by Hart), lower bound Sárközy; arXiv:2605.06621
+954	3	0	no	number theory	https://www.erdosproblems.com/954	repo #1152 (open); linked in research:research/erdos-954-rosen-sequence; in-progress (2026-11-28): reserved in issue 1152 by another session; session 9d37ccc7 numerics to 1e9 (posted there) show E(x)/sqrt(x) rising to 7.5, suggesting the answer is no
+955	2	0	no	number theory	https://www.erdosproblems.com/955	repo #47 (open); linked in main:results/erdos-granville-pomerance-spiro, research:results/erdos-granville-pomerance-spiro
+956	7	0	no	geometry, distances, convex	https://www.erdosproblems.com/956	resolved-elsewhere (2026-11-28): h(n)=Theta(n^{4/3}) (Valtr construction, Chojecki note), Linmiao Xu Lean PALOMAR-2026-10-04-000008
+962	5	0	no	number theory	https://www.erdosproblems.com/962	linked in research:research/bounty-lean-2026-11-21
+963	20	0	no	number theory	https://www.erdosproblems.com/963	repo #1101 (open); linked in research:research/erdos-dissociated-subsets
+968	2	0	no	number theory	https://www.erdosproblems.com/968	formal-conjectures tags every formalized statement solved: erdos_968, erdos_968.variants.sum_abs_diff_isTheta_log_sq, erdos_968.variants.decreasing_steps_pos_lower_density, erdos_968.variants.infinite_increasingTriples; resolved-elsewhere (2026-11-28): positive lower density, OpenAI internal model Sep 2026 [OAI26a] (formal-conjectures 968.lean)
+970	0	0	no	number theory	https://www.erdosproblems.com/970	formal-conjectures tags every formalized statement solved: erdos_970, erdos_970.variants.iterated_log; ruled-out (2026-11-28): h(k) << k^2 proved, OpenAI Sep 2026 [OAI26a]; remainder is order-of-magnitude estimation
+972	2	0	no	number theory	https://www.erdosproblems.com/972	linked in research:research/bounty-lean-2026-11-21
+975	4	0	no	number theory, divisors, polynomials	https://www.erdosproblems.com/975	linked in research:research/bounty-lean-2026-11-21
+978	16	0	no	number theory	https://www.erdosproblems.com/978	formal-conjectures tags every formalized statement solved: erdos_978.variants.sub_one, erdos_978.parts.i, erdos_978.variants.sub_two, erdos_978.variants.allow_fixed_divisors
+979	13	0	no	number theory	https://www.erdosproblems.com/979	linked in research:research/bounty-lean-2026-11-21
+983	7	0	no	number theory	https://www.erdosproblems.com/983	resolved-elsewhere (2026-11-28): first part no, Liam Price and GPT-5.5 Pro (forum post 6104)
+985	2	0	no	number theory	https://www.erdosproblems.com/985	formal-conjectures tags every formalized statement solved: erdos_985, erdos_985.variants.two_three_five_primitive_root; resolved-elsewhere (2026-11-28): yes: GRH result [MTT16] plus finite check; GRH counted as proved since Alpoge 2026-11-20 (formal-conjectures 985.lean)
+995	8	0	no	analysis, discrepancy	https://www.erdosproblems.com/995	resolved-elsewhere (2026-11-28): negative: B. S. Ho arXiv:2604.18535 (v3 Oct 2026); growth is N (log N)^{1/2+o(1)}
+996	1	2	no	analysis	https://www.erdosproblems.com/996	claimed-elsewhere (2026-11-28): forum comment points to a claimed proof in an arXiv preprint (Apr 2026)
+1002	2	4	no	analysis, diophantine approximation	https://www.erdosproblems.com/1002	claimed-elsewhere (2026-11-28): Kwon, with Lean (GitHub ronut01/erdos1002-lean); independent proof by S. Wang
+1003	5	0	no	number theory	https://www.erdosproblems.com/1003	hard (2026-11-28): infinitely many n with φ(n)=φ(n+1)
+1004	7	0	no	number theory	https://www.erdosproblems.com/1004	hard (2026-11-28): c<2 settled for almost all n (forum post 6051); structured (q,2q-1) collision families suggest yes for c<3 and no for c>3 (numerics to 3e8); both directions out of reach
+1016	1	2	no	graph theory, cycles	https://www.erdosproblems.com/1016	claimed-elsewhere (2026-11-28): public claim
+1029	1	0	$100	graph theory, ramsey theory	https://www.erdosproblems.com/1029	linked in research:research/bounty-lean-2026-11-21
+1032	3	0	no	graph theory, chromatic number	https://www.erdosproblems.com/1032	linked in research:research/bounty-lean-2026-11-21
+1033	9	0	no	graph theory	https://www.erdosproblems.com/1033	formal-conjectures tags every formalized statement solved: erdos_1033, erdos_1033.variants.three_halves, erdos_1033.variants.fan, erdos_1033.variants.erdos_laskar; resolved-elsewhere (2026-11-28): no, butterfly-graph blow-up (forum, June-July 2026; formal-conjectures 1033.lean)
+1035	6	0	no	graph theory	https://www.erdosproblems.com/1035	repo #1151 (open); linked in research:research/erdos-1035-spanning-hypercube
+1039	16	1	no	analysis, polynomials	https://www.erdosproblems.com/1039	claimed-elsewhere (2026-11-28): ρ(f) ≫ 1/n proved (Price/GPT-5.5 Pro, Lean-checked); rest open-ended
+1040	3	3	no	analysis	https://www.erdosproblems.com/1040	linked in main:docs/research-results, research:research/2026-11-26-named-conjecture-screen
+1052	0	0	$10	number theory	https://www.erdosproblems.com/1052	linked in research:research/bounty-lean-2026-11-21
+1054	36	0	no	number theory, divisors	https://www.erdosproblems.com/1054	formal-conjectures tags every formalized statement solved: erdos_1054.parts.i, erdos_1054.parts.ii, erdos_1054.parts.iii; resolved-elsewhere (2026-11-28): no, Tao and Tao-Kovac small-ratio bound (formal-conjectures 1054.lean)
+1055	0	0	no	number theory, primes	https://www.erdosproblems.com/1055	hard (2026-11-28): class-1 primes are primes 2^a3^b-1, infinitude open (Mersenne-like); every class nonempty is easy
+1056	9	0	no	number theory	https://www.erdosproblems.com/1056	hard (2026-11-28): forum: explicit witnesses for k<=14 (OEIS A060427) and an infinite family for four equal factorials (Lean); arbitrary k open
+1060	8	0	no	number theory	https://www.erdosproblems.com/1060	hard (2026-11-28): only constants improved (Kominers; Gyulev Sep 2026); needs a new idea on collisions of k sigma(k)
+1061	4	1	no	number theory	https://www.erdosproblems.com/1061	claimed-elsewhere (2026-11-28): reportedly resolved by E. Li [Li26]
+1062	14	1	no	number theory	https://www.erdosproblems.com/1062	claimed-elsewhere (2026-11-28): irrationality solved (Conjectures.io, Lean); transcendence also claimed
+1066	4	0	no	graph theory, planar graphs	https://www.erdosproblems.com/1066	ruled-out (2026-11-28): estimation of lim g(n)/n; AI-assisted lower bounds 7/27 and 6/23 by Tomodovodoo (forum, July 2026) against upper bound 5/16
+1068	2	0	no	graph theory, set theory, chromatic number	https://www.erdosproblems.com/1068	repo #1118 (closed); linked in research:research/erdos-1068-infinitely-connected
+1070	8	1	no	geometry	https://www.erdosproblems.com/1070	resolved-elsewhere (2026-11-28): second part no, Ducz-Varga [DuVa26, Thm 1] (formal-conjectures 1070.lean)
+1072	1	0	no	number theory	https://www.erdosproblems.com/1072	hard (2026-11-28): statements about k! mod p for k near p are out of reach; random model predicts Q2 answer no
+1073	0	0	no	number theory	https://www.erdosproblems.com/1073	hard (2026-11-28): heuristically false (about sqrt(x) such composite u), but a disproof needs many small prime factors of n!+1, for instance primes q dividing j!-(-1)^j with q-j prime
+1074	5	0	no	number theory	https://www.erdosproblems.com/1074	hard (2026-11-28): density 1 would imply m!+1 composite for almost all m (open folklore)
+1083	2	0	no	geometry, distances	https://www.erdosproblems.com/1083	claimed-elsewhere (2026-11-28): d=3 reportedly settled, Tidor–Yu–Zakharov arXiv 2608.14454; d≥4 at the frontier; resolved-elsewhere (2026-11-28): f_d(n) >= c_d n^{2/d} for d >= 3: OpenAI Math Release, The higher-dimensional Erdos distinct-distances conjecture (2026-09-23); https://github.com/openai/math/tree/main/preprints/The-higher-dimensional-Erdos-distinct-distances-conjecture-September-23-2026
+1084	5	0	no	geometry, distances	https://www.erdosproblems.com/1084	formal-conjectures tags every formalized statement solved: erdos_1084.variants.upper_d1, erdos_1084.variants.easy_upper_d2, erdos_1084.variants.upper_d2, erdos_1084.variants.triangular_optimal_d2; ruled-out (2026-11-28): estimate f_d(n); f_2 exact (Harborth), f_3 = 6n - Theta(n^{2/3}) (Bezdek-Reid); general d tied to kissing numbers
+1087	1	0	no	geometry, distances	https://www.erdosproblems.com/1087	linked in research:research/bounty-lean-2026-11-21
+1088	0	0	no	geometry	https://www.erdosproblems.com/1088	linked in main:docs/research-results, research:research/2026-11-26-named-conjecture-screen
+1093	3	0	no	number theory, binomial coefficients	https://www.erdosproblems.com/1093	hard (2026-11-28): no progress beyond ELS tables; BitterLemma extended search to k<=160 (github bitterlemma/erdos-1093, 2026-08-17); Barreto conditional proof of part 2
+1097	17	0	no	number theory, additive combinatorics	https://www.erdosproblems.com/1097	formal-conjectures tags every formalized statement solved: erdos_1097; resolved-elsewhere (2026-11-28): O(n^{3/2}) prediction disproved via Bourgain sums-differences equivalence (formal-conjectures 1097.lean)
+1100	7	3	no	number theory, divisors	https://www.erdosproblems.com/1100	resolved-elsewhere (2026-11-28): Q1 and Q2 settled by Erdős–Tenenbaum 1989 (per thread); g(k) growth is open-ended
+1101	3	0	no	number theory	https://www.erdosproblems.com/1101	repo #1149 (open); linked in research:research/erdos-1101-good-sieve-sequences; claimed-elsewhere (2026-11-28): Q2 (u_n <= e^{o(n)}) answered by Peter Li with GPT-5.5 Pro, forum 27 Apr 2026, u_n = exp((1+o(1))sqrt n), proof rechecked in issue 1149; Q1 (polynomial growth) open and contains the squarefree-gap constant problem (Jiang arXiv 2609.09221)
+1104	2	0	no	graph theory, chromatic number	https://www.erdosproblems.com/1104	formal-conjectures tags every formalized statement solved: erdos_1104.variants.lower, erdos_1104.variants.upper
+1106	1	0	no	number theory	https://www.erdosproblems.com/1106	linked in main:docs/research-results, research:research/2026-11-26-named-conjecture-screen
+1110	4	4	no	number theory	https://www.erdosproblems.com/1110	claimed-elsewhere (2026-11-28): coprime sub-question: certificate proofs for remaining pairs claimed (Ding–Li–Liu–Zhang for (2,5); Bécart for (7,2)), forum proof-claims; density part open-ended
+1111	2	0	no	graph theory	https://www.erdosproblems.com/1111	resolved-elsewhere (2026-11-28): false for (t,c)=(3,7): Liu and Meng, A disproof of the El-Zahar-Erdos conjecture, arXiv:2611.24735 (2026-11-18); proof checked line by line by a session 31900ac9 agent
+1113	1	0	no	number theory, covering systems	https://www.erdosproblems.com/1113	repo #1128 (open); linked in research:research/erdos-1113-sierpinski-covers
+1117	1	1	no	analysis	https://www.erdosproblems.com/1117	claimed-elsewhere (2026-11-28): negative answer claimed with Lean, Y. Li arXiv 2610.15067
+1120	4	0	no	analysis	https://www.erdosproblems.com/1120	resolved-elsewhere (2026-11-28): Pendyala, arXiv 2606.19178: c sqrt(log n) <= S(n) <= pi n
+1122	1	1	no	number theory	https://www.erdosproblems.com/1122	claimed-elsewhere (2026-11-28): anonymous Zenodo 10.5281/zenodo.22652136 (Sep 2026); arXiv 2610.08424 calls it an AI-assisted proof
+1131	6	0	no	analysis, polynomials	https://www.erdosproblems.com/1131	linked in main:docs/research-results, research:research/2026-11-26-named-conjecture-screen
+1132	2	2	no	analysis, polynomials	https://www.erdosproblems.com/1132	claimed-elsewhere (2026-11-28): anonymous Zenodo 10.5281/zenodo.22646508 (Sep 2026, Lean) claims both parts
+1133	3	1	no	analysis, polynomials	https://www.erdosproblems.com/1133	formal-conjectures tags every formalized statement solved: erdos_1133, erdos_1133.variants.weaker; claimed-elsewhere (2026-11-28): GPT-5.5 Pro proof via Beurling interpolation posted on the forum; a preprint refines it
+1135	6	0	$500	number theory, iterated functions	https://www.erdosproblems.com/1135	hard (2026-11-28): Collatz conjecture ($500)
+1137	4	0	no	number theory, primes	https://www.erdosproblems.com/1137	hard (2026-11-28): Cramer model predicts the ratio tends to 1/4, so the answer would be no; nothing is provable without the true size of the maximal prime gap
+1139	10	1	no	number theory, primes	https://www.erdosproblems.com/1139	formal-conjectures tags every formalized statement solved: erdos_1139; claimed-elsewhere (2026-11-28): GPT Pro proof posted by Price (Jun 2026)
+1143	6	0	no	number theory, primes	https://www.erdosproblems.com/1143	hard (2026-11-28): equivalent to the arithmetic Kakeya conjecture (Green–Ruzsa)
+1144	1	2	no	number theory, probability	https://www.erdosproblems.com/1144	claimed-elsewhere (2026-11-28): public claim
+1145	4	0	no	additive combinatorics, additive basis	https://www.erdosproblems.com/1145	hard (2026-11-28): implies Erdos-Turan (#28) when A=B; a counterexample needs A(x) and B(x) both of order sqrt(x) with matching quantiles, and no de Bruijn digit pair qualifies because the two sets grow in alternating phases
+1146	2	0	no	number theory	https://www.erdosproblems.com/1146	hard (2026-11-28): Ruzsa (1999): Erdős often asked, "I do not even have a plausible guess"; forum fixes the 0-in-sumset convention only
+1150	5	0	no	analysis, polynomials	https://www.erdosproblems.com/1150	formal-conjectures tags every formalized statement solved: erdos_1150; resolved-elsewhere (2026-11-28): disproved, OpenAI internal model Sep 2026 [OAI26a] (formal-conjectures 1150.lean)
+1151	7	0	no	analysis, polynomials	https://www.erdosproblems.com/1151	linked in main:docs/research-results, research:research/2026-11-26-named-conjecture-screen
+1156	1	0	no	graph theory, chromatic number	https://www.erdosproblems.com/1156	hard (2026-11-28): Heckel–Riordan exclude short consecutive intervals only for infinitely many n; finer concentration open
+1157	0	0	no	hypergraphs, turan number	https://www.erdosproblems.com/1157	hard (2026-11-28): the general Brown-Erdos-Sos problem for all (r,k,s); page calls it very difficult and general
+1158	1	0	no	hypergraphs, turan number	https://www.erdosproblems.com/1158	hard (2026-11-28): Erdős box problem, open even for t=3, r=2; Chen–Xu–Ye arXiv:2603.00715 blocks the natural route
+1159	1	0	no	combinatorics	https://www.erdosproblems.com/1159	repo #803 (open); linked in main:results/erdos-bounded-blocking-set, research:research/erdos-bounded-blocking-set
+1167	3	0	no	set theory, ramsey theory	https://www.erdosproblems.com/1167	repo #1091 (open); linked in research:research/erdos-hajnal-rado-negative-stepping-up
+1170	1	0	no	set theory, ramsey theory	https://www.erdosproblems.com/1170	hard (2026-11-28): best known Laver 1982 (w1*2+1) and Foreman-Hajnal 2003 (w1^2+1); full alpha<w2 consistency open
+1172	2	0	no	set theory, ramsey theory	https://www.erdosproblems.com/1172	linked in research:research/erdos-session-31900ac9; hard (2026-11-28): (a) as displayed is trivially true by Erdos-Rado; intended (a) GCH => w3 -> (w2+2)^2_w, (b) and (c) are open per Baumgartner-Hajnal-Todorcevic 1993 (arXiv math/9311207 p.2) and Hajnal-Larson 2010 Q4.5; (d) first half consistent via Foreman-Hajnal 2003 plus GCH forcing
+1173	1	0	no	set theory, combinatorics	https://www.erdosproblems.com/1173	repo #1145 (open); linked in research:research/erdos-1173-almost-disjoint-set-mappings
+1175	1	0	no	set theory, chromatic number	https://www.erdosproblems.com/1175	hard (2026-11-28): Komjath-Shelah (JSL 1988) settle the K4-free case with chi >= c+; general case open, asked even for inaccessible chi
+1177	2	1	no	set theory, chromatic number, hypergraphs	https://www.erdosproblems.com/1177	formal-conjectures tags every formalized statement solved: erdos_1177.parts.i, erdos_1177.parts.ii, erdos_1177.parts.iii; claimed-elsewhere (2026-11-28): Eric Li, arXiv 2606.24882
+1178	1	0	no	graph theory, hypergraphs	https://www.erdosproblems.com/1178	hard (2026-11-28): Brown–Erdős–Sós conjecture itself; (7,4) case open
+1181	0	0	no	number theory	https://www.erdosproblems.com/1181	hard (2026-11-28): beating (1+o(1))(log n)^2 by a constant needs a Pell/S-unit result with a growing prime set, even for two integers
+1182	4	2	no	graph theory, ramsey theory	https://www.erdosproblems.com/1182	resolved-elsewhere (2026-11-28): third part no, Brandt [Br96] F(n) <= 84n (formal-conjectures 1182.lean)
+1183	11	1	no	combinatorics, ramsey theory	https://www.erdosproblems.com/1183	claimed-elsewhere (2026-11-28): F(n) < (1+o(1))^n (Mar 2026) and F(n) ≥ n^{ω(n)} (arXiv 2610.02833)
+1184	1	0	no	number theory, primes	https://www.erdosproblems.com/1184	hard (2026-11-28): k-smooth numbers in intervals of length k=n^{1/alpha}; Hildebrand gives alpha <= 17/12, beyond needs new short-interval smooth-number input
+1188	6	1	no	number theory, covering systems	https://www.erdosproblems.com/1188	formal-conjectures tags every formalized statement solved: erdos_1188
+1192	0	0	no	additive combinatorics, additive basis	https://www.erdosproblems.com/1192	repo #802 (open); linked in research:research/erdos-1192-square-mean-bases
+1199	4	0	no	additive combinatorics, ramsey theory	https://www.erdosproblems.com/1199	claimed-elsewhere (2026-11-28): Huang–Lian–Shao–Xiao–Xu–Zhang, arXiv 2607.17333
+1200	1	0	no	number theory, primes	https://www.erdosproblems.com/1200	linked in main:docs/research-results, research:research/erdos-ruzsa-prime-covers
+1201	11	0	no	number theory, primes	https://www.erdosproblems.com/1201	resolved-elsewhere (2026-11-28): lower-density form follows from Matomäki–Radziwiłł (Chojecki note ulam.ai/research/erdos1201.pdf, forum 2026-04-30), reading accepted by Bloom and Sawin
+1203	0	0	no	number theory	https://www.erdosproblems.com/1203	linked in research:research/erdos-session-31900ac9; hard (2026-11-28): needs large prime factors of integers in intervals of polylog length; Lau arXiv:2604.15042 Conjecture 2 is the matching conjecture
+1207	1	0	no	geometry, distances	https://www.erdosproblems.com/1207	formal-conjectures tags every formalized statement solved: erdos_1207; resolved-elsewhere (2026-11-28): main question P₂(n) < n^{1−c} answered by Lee–Pohoata–Zhu [LPZ26]; rest is estimation
+1209	9	0	no	number theory	https://www.erdosproblems.com/1209	claimed-elsewhere (2026-11-28): full answer posted in the forum
+1210	3	0	no	number theory	https://www.erdosproblems.com/1210	hard (2026-11-28): needs a short-interval sieve beyond the parity barrier
+1212	3	1	no	number theory, primes	https://www.erdosproblems.com/1212	formal-conjectures tags every formalized statement solved: erdos_1212; claimed-elsewhere (2026-11-28): Lean-checked claim in the forum (Sep 2026)
+1218	1	2	no	ramsey theory, set theory	https://www.erdosproblems.com/1218	repo #1153 (open); linked in research:research/erdos-1218-singular-stepping-up
+1220	0	1	no	ramsey theory, set theory	https://www.erdosproblems.com/1220	claimed-elsewhere (2026-11-28): independence at ℵ_{𝔠⁺} claimed, Bae, Zenodo 10.5281/zenodo.22967785 (Sep 2026)
+1221	0	2	no	analysis, distribution	https://www.erdosproblems.com/1221	claimed-elsewhere (2026-11-28): all three parts claimed by Samuel Korsky with GPT Astra (proof-claims page, 2026-09-08): sqrt(log r) one-sided growth via Halasz, ratio via Larcher; arXiv preprint for the ratio part; claimed-elsewhere (2026-11-28): Korsky, arXiv 2609.07196, claims all three parts

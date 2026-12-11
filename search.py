@@ -1,0 +1,359 @@
+"""Best-first bounded search. The scheduler, not a worker, owns every dispatch."""
+
+import json
+import re
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from lab import experiment
+from roles import STRATEGIES, VARIANTS
+from runtime import Pause, digest, encode, write
+
+
+def identity(task):
+    # Preserve case, internal whitespace and mathematical punctuation.
+    return digest(task.strip())
+
+
+def proof(answer):
+    return {
+        k: answer[k]
+        for k in ("decision", "claim", "proof", "checks", "boundary", "next_step")
+    }
+
+
+def compact(items, limit):
+    """Pack only whole optional items. Mandatory facts never use this path."""
+    packed = []
+    for item in items:
+        cost = len(encode(item))
+        if cost <= limit:
+            packed.append(item)
+            limit -= cost
+    return packed
+
+
+def parallel(actions, width):
+    with ThreadPoolExecutor(max_workers=width) as pool:
+        jobs = [pool.submit(f) for f in actions]
+        return [f.result() for f in jobs]
+
+
+class Search:
+    def __init__(self, run, target, plan):
+        self.r, self.target, self.plan = run, target, plan
+        self.nodes = {}
+        self.experiments = {}
+        self.tools = plan["tools"]
+        self.limit = run.cfg.search
+        self.width = run.cfg.workers
+        self.total = 0
+        self.roots = []
+        self.schedule = []
+        self.started = time.monotonic()
+
+    def add(self, key, task, strategy, variant, parent=None, needs=()):
+        depth = 0 if parent is None else self.nodes[parent]["depth"] + 1
+        node = dict(
+            id=key,
+            task=task,
+            strategy=strategy,
+            variant=variant,
+            parent=parent,
+            needs=list(needs),
+            depth=depth,
+            children=[],
+            history=[],
+            status="ready",
+            experiments=[],
+            obstacles=[],
+        )
+        self.nodes[key] = node
+        if parent is None:
+            self.roots.append(key)
+        else:
+            self.nodes[parent]["children"].append(key)
+        self.r.event(
+            parent or "director", key, "assigned", dict(task=task, needs=needs)
+        )
+        return node
+
+    def settle(self, n, status, why):
+        n.update(status=status, reason=why)
+        recipient = n["parent"] or "director"
+        body = {"status": status, "why": why}
+        if n["history"]:
+            body["report"] = n["history"][-1]["step"]
+        self.r.event(n["id"], recipient, "result", body)
+
+    def refresh(self):
+        # Propagate failed prerequisites and schedule parents after all child tasks terminate.
+        while True:
+            changed = False
+            for n in reversed(list(self.nodes.values())):
+                if n["status"] not in ("ready", "waiting"):
+                    continue
+                deps = [self.nodes[k]["status"] for k in n["needs"]]
+                if any(s in ("stalled", "partial", "pruned") for s in deps):
+                    self.settle(n, "pruned", "failed prerequisite")
+                    changed = True
+                elif n["status"] == "waiting" and all(
+                    self.nodes[k]["status"] not in ("ready", "waiting")
+                    for k in n["children"]
+                ):
+                    n["status"] = "ready"
+                    changed = True
+            if not changed:
+                return
+
+    def priority(self, n):
+        if self.r.cfg.blind and n["id"] == "blind" and not n["history"]:
+            return 20
+        if n["parent"] is None and not n["history"]:
+            return 10
+        solved = sum(self.nodes[k]["status"] == "candidate" for k in n["children"])
+        diff = {"easy": 1, "medium": 0, "hard": -1}[n.get("difficulty", "medium")]
+        return (
+            4 * solved
+            + 2 * len(n["experiments"])
+            + diff
+            + int(n["parent"] is not None)
+            - 2 * len(n["obstacles"])
+            - len(n["history"])
+            - 0.25 * len(n["needs"])
+            - min(3, sum(h["expense"] for h in n["history"]) / self.r.cfg.reserve)
+        )
+
+    def work(self, n):
+        key = n["id"]
+        step = key + "-" + str(len(n["history"]) + 1)
+        deps = {
+            k: dict(
+                task=self.nodes[k]["task"],
+                status=self.nodes[k]["status"],
+                evidence=self.nodes[k].get("answer"),
+            )
+            for k in n["needs"] + n["children"]
+        }
+        strategy = n["strategy"]
+        instructions = STRATEGIES[strategy] + " " + VARIANTS[n["variant"]]
+        context = dict(
+            target=self.target,
+            assignment=n["task"] if n["parent"] else "Entire target",
+            approach=instructions,
+            dependencies=deps,
+            previous=n.get("answer"),
+            experiments=[self.experiments[k] for k in n["experiments"]],
+            remaining=dict(
+                depth=self.r.cfg.depth - n["depth"], steps=self.limit - self.total
+            ),
+            recipes=self.tools,
+            avoid=n["obstacles"],
+        )
+        if not key.startswith("blind"):
+            context["notes"] = self.plan["memory"]
+            if not n["parent"]:
+                context["attack_brief"] = self.r.target["attack"]
+        # If follow-ups differ from the initial question, retrieve related facts from other jobs.
+        if n["parent"] and not key.startswith("blind"):
+            local = self.r.dir / (key + ".notes.json")
+            if not local.exists():
+                write(local, self.r.store.recall(n["task"], self.r.name, 1200))
+            context["notes"] = json.loads(local.read_text()) + context["notes"]
+        response = self.r.ask(
+            step,
+            "worker",
+            route="blind"
+            if key.startswith("blind")
+            else ("lemma" if n["parent"] else strategy),
+            **context,
+        )
+        return step, response
+
+    def handle(self, n, step, a):
+        self.total += 1
+        n["history"].append(
+            dict(
+                step=step,
+                decision=a["decision"],
+                expense=self.r.records[step]["expense"],
+                claim=a["claim"],
+                boundary=a["boundary"],
+            )
+        )
+        n.update(answer=proof(a), difficulty=a["difficulty"])
+        state = a["decision"]
+        if state in ("candidate", "stalled"):
+            self.settle(n, state, a["boundary"])
+            return
+        if len(n["history"]) >= 4:
+            self.settle(n, "partial", "per-node iteration limit")
+            return
+        if state == "experiment":
+            try:
+                args = json.loads(a["arguments"])
+                key = digest(encode([a["experiment"], args]))
+                if key in n["experiments"]:
+                    self.settle(n, "stalled", "repeated experiment")
+                    return
+                if key not in self.experiments:
+                    if len(self.experiments) >= self.r.cfg.experiments:
+                        self.settle(n, "partial", "experiment limit")
+                        return
+                    receipt = dict(name=a["experiment"], arguments=args)
+                    cached = self.r.dir / ("experiment-" + key + ".json")
+                    if cached.exists():
+                        saved = json.loads(cached.read_text())
+                        if saved["hash"] != digest(encode(saved["data"])) or any(
+                            saved["data"].get(k) != v for k, v in receipt.items()
+                        ):
+                            raise Pause("Experiment receipt changed")
+                        receipt = saved["data"]
+                    try:
+                        if not cached.exists():
+                            receipt["output"] = experiment(
+                                a["experiment"],
+                                args,
+                                min(12, self.r.budget.remaining()),
+                            )
+                    except (ValueError, subprocess.TimeoutExpired, OSError) as exc:
+                        receipt["error"] = str(exc)[:400]
+                    if not cached.exists():
+                        write(cached, dict(data=receipt, hash=digest(encode(receipt))))
+                    self.experiments[key] = receipt
+                n["experiments"].append(key)
+                self.r.event("lab", n["id"], "experiment", self.experiments[key])
+            except (ValueError, RecursionError):
+                self.settle(n, "partial", "invalid experiment arguments")
+        elif state == "delegate":
+            if (
+                n["depth"] >= self.r.cfg.depth
+                or n["children"]
+                or len(a["lemmas"]) + 1 > self.limit - self.total
+            ):
+                self.settle(n, "partial", "depth or redelegation limit")
+                return
+            seen = set()
+            ancestor = n
+            while ancestor:
+                seen.add(identity(ancestor["task"]))
+                ancestor = self.nodes.get(ancestor["parent"])
+            for item in a["lemmas"]:
+                key = identity(item["task"])
+                if key in seen:
+                    self.settle(n, "stalled", "cyclic or duplicate task")
+                    return
+                seen.add(key)
+            n["status"] = "waiting"
+            for i, item in enumerate(a["lemmas"]):
+                prefix = n["id"] + "L"
+                self.add(
+                    prefix + str(i),
+                    item["task"],
+                    n["strategy"],
+                    n["variant"],
+                    n["id"],
+                    [prefix + str(j) for j in item["needs"]],
+                )
+        else:
+            marker = re.sub(r"\s+", " ", a["next_step"].strip())
+            if marker in n["obstacles"] or len(n["obstacles"]) >= 2:
+                self.settle(n, "partial", "no further progress")
+                return
+            n["obstacles"].append(marker)
+
+    def checkpoint(self):
+        write(
+            self.r.dir / "tree.json",
+            dict(
+                nodes=self.nodes,
+                experiments=self.experiments,
+                attempts=self.total,
+                elapsed=round(time.monotonic() - self.started, 3),
+                batches=self.schedule,
+            ),
+        )
+
+    def run(self):
+        routes = self.plan["routes"]
+        for i, (strategy, variant) in enumerate(routes):
+            self.add(
+                "blind" if self.r.cfg.blind and i == 1 else "branch" + str(i),
+                self.target["statement"],
+                strategy,
+                variant,
+            )
+        self.checkpoint()
+        while self.total < self.limit:
+            self.refresh()
+            ready = [
+                n
+                for n in self.nodes.values()
+                if n["status"] == "ready"
+                and all(self.nodes[k]["status"] == "candidate" for k in n["needs"])
+            ]
+            if not ready:
+                break
+            ready.sort(key=lambda n: -self.priority(n))
+            # Explore remaining independent approaches while no complete proof is available.
+            batch = ready[: min(self.width, self.limit - self.total)]
+            # Persist batch membership so a restart never changes context or dispatches siblings twice.
+            checkpoint = self.r.dir / ("batch-" + str(self.total) + ".json")
+            if checkpoint.exists():
+                batch = [self.nodes[k] for k in json.loads(checkpoint.read_text())]
+            else:
+                spare = self.r.budget.capacity(self.r.cfg.reserve) - (
+                    4 + 2 * int(self.r.cfg.lean)
+                )
+                if spare < 1:
+                    raise Pause(
+                        "Reserve capacity for a draft and its mandatory review steps"
+                    )
+                batch = batch[:spare]
+                write(checkpoint, [n["id"] for n in batch])
+            self.schedule.append([n["id"] for n in batch])
+            for n in batch:
+                n["priority"] = self.priority(n)
+            responses = parallel([lambda n=n: self.work(n) for n in batch], self.width)
+            for n, (step, ans) in zip(batch, responses):
+                self.handle(n, step, ans)
+            self.refresh()
+            self.checkpoint()
+            if any(self.nodes[k]["status"] == "candidate" for k in self.roots) and (
+                not self.r.cfg.blind
+                or (self.nodes["blind"]["history"] and self.nodes["branch0"]["history"])
+            ):
+                break
+        for n in self.nodes.values():
+            if n["status"] in ("ready", "waiting"):
+                self.settle(n, "pruned", "search bound or candidate found")
+        self.checkpoint()
+        roots = [self.nodes[k] for k in self.roots if self.nodes[k]["history"]]
+        candidates = [n for n in roots if n["status"] == "candidate"]
+        partials = [n for n in roots if n["status"] == "partial"]
+        if not candidates and len(partials) < 2:
+            return None
+        if len(candidates) == 1 and not partials:
+            return candidates[0]["answer"]
+        evidence = [n["answer"] for n in candidates + partials]
+        # A single complete branch is usable without a paid synthesis of identical answers.
+        if candidates and len({digest(a["proof"]) for a in evidence}) == 1:
+            return candidates[0]["answer"]
+        gate = self.r.dir / "synthesis-plan.json"
+        if not gate.exists():
+            room = self.r.budget.capacity(self.r.cfg.reserve) > 4 + 2 * int(
+                self.r.cfg.lean
+            )
+            if not room and not candidates:
+                raise Pause("Need capacity for synthesis and review")
+            write(gate, {"synthesize": room})
+        if not json.loads(gate.read_text())["synthesize"]:
+            return candidates[0]["answer"]
+        return self.r.ask(
+            "synthesis",
+            "synthesis",
+            target=self.target,
+            branches=evidence,
+            experiments=self.experiments,
+        )

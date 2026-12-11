@@ -1,0 +1,5 @@
+# Tested on macOS arm64, CPython 3.14. The base harness only uses the standard library.
+sympy==1.14.0
+networkx==3.7
+z3-solver==5.5.0.0
+python-sat==1.9.dev27

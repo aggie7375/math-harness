@@ -1,0 +1,7 @@
+{
+  "default": {"model": "REPLACE_WITH_SOLVER_MODEL"},
+  "scout": {"model": "REPLACE_WITH_SCOUT_MODEL"},
+  "blind": {"model": "REPLACE_WITH_INDEPENDENT_MODEL"},
+  "referee": {"model": "REPLACE_WITH_REVIEW_MODEL"},
+  "formal": {"model": "REPLACE_WITH_LEAN_MODEL"}
+}
