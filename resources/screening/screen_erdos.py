@@ -1,28 +1,17 @@
 #!/usr/bin/env python3
-"""Rebuild the shared list of open, not-yet-worked Erdős problems.
+"""Build a snapshot of candidate Erdős problems and their screening status.
 
-Usage (run from anywhere inside a clone of solved-conjectures with `gh` logged in):
+For an offline check, run python3 replay.py from the project root. The commands
+below refresh data in place and should run in a separate working copy.
 
-    python3 research/erdos-open-problem-screening/screen_erdos.py tables
-    python3 research/erdos-open-problem-screening/screen_erdos.py statements --out ~/erdos-open-problems/statements
+    python3 resources/screening/screen_erdos.py tables
+    python3 resources/screening/screen_erdos.py statements --out work/statements
+    python3 resources/screening/screen_erdos.py formal --repo PATH
 
-`tables` rewrites candidates.tsv and excluded.tsv next to this script from
-  * the public status database (teorth/erdosproblems, data/problems.yaml),
-  * every `erdosproblems.com/<n>` link on origin/main and origin/research,
-  * every such link in the title or body of an issue or pull request,
-  * verdicts.tsv next to this script (hand-maintained screening verdicts).
-
-`statements` downloads the statement page text of every candidate to a local
-directory, one request at a time with a pause. The statement text belongs to
-erdosproblems.com, so it is not committed here.
-
-`formal --repo <clone of google-deepmind/formal-conjectures>` rewrites
-formal_status.tsv: for every problem with a Lean file there, which formalized
-statements are tagged `research open` and which `research solved`. That repository
-records many 2026 resolutions that the status database still lists as open, so
-`tables` excludes a problem whose file has no open statement left.
-
-Needs Python 3.9+, PyYAML, git and the GitHub CLI.
+The tables command reads the public problem database, the main and research
+branches when available, issue and pull request records, and local verdicts.
+It requires Git, PyYAML and an authenticated GitHub CLI. The formal command
+reads theorem status tags from a local formal-conjectures checkout.
 """
 import argparse
 import collections
@@ -38,7 +27,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 YAML_URL = 'https://raw.githubusercontent.com/teorth/erdosproblems/main/data/problems.yaml'
 LINK = r'erdosproblems\.com/(?:latex/|forum/thread/|forum/discuss/)?(\d+)'
-SELF_DIR = 'research/erdos-open-problem-screening/'
+SELF_DIR = 'resources/screening/'
 GREP_LINK = r'erdosproblems\.com/(latex/|forum/thread/|forum/discuss/)?[0-9]+'  # same, as a POSIX ERE
 UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) research-script'}
 # Verdicts that take a problem off the candidate list.

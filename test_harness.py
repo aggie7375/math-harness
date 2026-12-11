@@ -45,6 +45,92 @@ class Tests(unittest.TestCase):
 
         return Run(replace(self.cfg, **opts), name, fixture.TOPIC, provider=worker)
 
+    def test_four_strategy_dispatch(self):
+        """A barrier will time out if the four approaches run sequentially."""
+        gate = threading.Barrier(4, timeout=5)
+
+        def reply(step, role):
+            if role == "worker":
+                gate.wait()
+                return fixture.worker("stalled")
+
+        r = self.job(custom=reply, workers=4, strategies=4, search=4)
+        self.assertEqual(r.run(), "partial")
+        self.assertEqual(
+            {a["route"] for a in r.records.values() if a["role"] == "worker"},
+            {"direct", "counter", "algebra", "experiment"},
+        )
+        self.assertEqual(len(r.tree.schedule), 1)
+
+    def test_return_to_parent_after_failure(self):
+        def reply(step, role):
+            if step == "branch0L0-1":
+                return fixture.worker("stalled", "Factorization route abandoned.")
+            if step == "branch0-2":
+                return fixture.worker("candidate", "Direct witness at n=40.")
+
+        r = self.job(custom=reply, strategies=1, workers=1)
+        self.assertEqual(r.run(), "human_review")
+        self.assertEqual(r.tree.nodes["branch0L1"]["status"], "pruned")
+        self.assertEqual(r.tree.schedule, [["branch0"], ["branch0L0"], ["branch0"]])
+        self.assertIn(
+            "Factorization route abandoned.",
+            (r.dir / "branch0-2.prompt.txt").read_text(),
+        )
+
+    def test_priority_allocates_last_solver_slot(self):
+        def reply(step, role):
+            if role == "worker" and step.endswith("-1"):
+                return dict(
+                    fixture.worker("partial"),
+                    difficulty="hard" if step == "branch0-1" else "easy",
+                )
+            if role == "worker":
+                return fixture.worker("stalled")
+
+        r = self.job(custom=reply, search=3)
+        r.run()
+        self.assertEqual(r.tree.schedule, [["branch0", "branch1"], ["branch1"]])
+        self.assertEqual(r.tree.total, 3)
+
+    def test_memory_in_next_investigation(self):
+        first = self.job(
+            "one", changes={"screen": {"statement": "Primality of Euler polynomials"}}
+        )
+        first.run()
+        second = self.job(
+            "two",
+            changes={
+                "screen": {
+                    "identity": "another#statement",
+                    "statement": "Factors of Euler polynomials",
+                }
+            },
+        )
+        second.run()
+        self.assertTrue(any(item["job"] == "one" for item in second.plan["memory"]))
+        self.assertIn('"job":"one"', (second.dir / "branch0-1.prompt.txt").read_text())
+
+    def test_calibration_changes_next_investigation(self):
+        def reply(step, role):
+            prompt = (self.cfg.home / "heldout" / (step + ".prompt.txt")).read_text()
+            correct = "negate the weakest" in prompt
+            return dict(
+                decision="answer", answer="8" if correct else "3", method="fixture"
+            )
+
+        suite = dict(
+            policies=["direct/forward", "counter/reverse"],
+            tasks=[dict(question=f"test {i}", answer="8") for i in range(3)],
+        )
+        self.job("heldout", custom=reply, area="graph").run(suite)
+        research = self.job("new", area="graph")
+        research.run()
+        self.assertEqual(research.records["branch0-1"]["route"], "counter")
+        self.assertIn(
+            "negate the weakest", (research.dir / "branch0-1.prompt.txt").read_text()
+        )
+
     def test_early_veto_and_repair(self):
         r = self.job()
         self.assertEqual(r.run(), "human_review")

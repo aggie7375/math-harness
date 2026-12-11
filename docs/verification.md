@@ -1,0 +1,66 @@
+# Verification and testing
+
+[Overview](../README.md) · [Run guide](running.md) · [Test results](../evidence/tests.txt)
+
+## What the tests establish
+
+The suite uses scripted model responses to exercise the director and scheduler without sending prompts to a paid provider. The computations and Lean checks use installed tools. The results establish how the software handles the test cases. They do not measure success on open conjectures.
+
+| Capability | Verified behavior | Regression test |
+|---|---|---|
+| Dynamic subagents | A worker delegates a lemma, its child delegates again, and dependent workers receive completed results. | `test_decomposition_recursive` |
+| Parallel exploration | Four simultaneous workers enter a synchronization barrier with distinct direct, counterexample, algebra and experiment assignments. | `test_four_strategy_dispatch` |
+| Lean verification | The compiler rejects an invalid proof. A scripted correction passes compilation, the axiom audit and both kernel checks. | `test_real_lean` |
+| Persistent memory | A later investigation retrieves a related note written by a previous run and includes it in a worker prompt. | `test_memory_in_next_investigation` |
+| Computational experiments | The standard library finds a composite witness. Optional tests cover factoring, graph properties, SAT and bounded integer equations. | `test_fixed_recipes` |
+| Proof search and backtracking | A failed prerequisite prunes a dependent lemma. The parent receives the failure and tries another argument. | `test_return_to_parent_after_failure` |
+| Adaptive allocation | When two partial branches compete for the final solver slot, the scheduler selects the higher-priority branch. | `test_priority_allocates_last_solver_slot` |
+| Strategy calibration | A labeled benchmark changes the strategy and prompt used in the next investigation in the same area. | `test_calibration_changes_next_investigation` |
+
+The [search scheduler](../search.py) uses a bounded best-first heuristic. It considers progress on child tasks, experiment history, estimated difficulty, previous attempts, outstanding dependencies and token use. Backtracking operates on tasks and their dependency states. The scheduler does not enumerate every possible proof.
+
+## Run the suite
+
+```sh
+python3 -m unittest -v
+python3 audit_costs.py
+python3 replay.py
+```
+
+The [regression suite](../test_harness.py) skips the real Lean test unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
+
+The dispatch audit measures worker launches and prompt sizes. The offline replay checks the packaged resource hashes, verifies the Brown–Mol example against its saved output, runs the strong six-cycle calculations and reapplies the screening rules. The snapshot contains 181 candidates. Eight conflict with recorded claims, leaving 173 for further review. This count says nothing about their current status. Compare [replay results](../evidence/replay.json) and [resource hashes](../evidence/inventory.json).
+
+## Verify a Lean proof
+
+Use a Lean 4 toolchain containing `lean`, `leanchecker`, `leanexport` and `lean4lean`. The recorded run used Lean 4.35.0 on macOS. The harness requires sandbox-exec on macOS or bubblewrap with working namespaces on Linux. Verification pauses if isolation is unavailable.
+
+```sh
+export LEAN_BIN="/absolute/path/to/lean-toolchain/bin"
+python3 harness.py --demo --lean --name lean-demo
+python3 -m unittest -v
+```
+
+The demo uses the Lean standard library. For Mathlib, pass `--project /path/to/project` and a matching toolchain. The project and its dependencies must already be built and trusted. No project setup or dependency installation runs during verification.
+
+The [formalization workflow](../formal.py) accepts one closed proposition and a tactic proof. Multi-module developments require separate preparation.
+
+1. **Compile.** The controller creates a theorem named `HarnessResult` and treats warnings as errors. A failed compilation can trigger a repair. The proposition must remain unchanged.
+2. **Inspect dependencies.** A separate Lean file prints the theorem's type and transitive axioms. Only `propext`, `Classical.choice` and `Quot.sound` are allowed.
+3. **Replay.** The bundled Lean checker replays the compiled module. The exporter then serializes the declaration for a separate Lean4Lean check.
+4. **Compare statements.** A fresh worker compares the compiled type with the intended answer, including domains, quantifiers, encodings and the direction of implication. A mismatch stops the handoff.
+
+Inspect [the example declaration](../evidence/Candidate.lean) and [its verification record](../evidence/lean.json). The kernel checks concern the formal proposition. A human should still check whether it expresses the intended mathematics and whether the source and attribution are accurate.
+
+## Read the outcome
+
+| Status | Interpretation |
+|---|---|
+| `skipped`, `prior`, `duplicate`, `uncertain` | Selection or source review stopped the investigation. Check the recorded reason. |
+| `partial`, `stalled` | The investigation did not establish a complete answer. Inspect remaining obligations in the search tree. |
+| `blocked`, `hold` | A review objection or integration concern remains. |
+| `lean_blocked`, `lean_mismatch` | Formal verification could not finish or a reviewer found a statement mismatch. |
+| `human_review` | An internal candidate is ready for inspection. Check the Lean field separately because formalization is optional. |
+| `demo_complete`, `evaluated` | The offline exercise or calibration finished. |
+
+An interrupted run may have a `pause.json` file instead of a final outcome. Resolve the recorded cause before resuming.

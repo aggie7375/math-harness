@@ -1,88 +1,68 @@
 # Math Harness
 
-A local research director for exploring conjectures with parallel AI agents, computational experiments and optional Lean verification. It preserves rejected approaches and produces a dossier for human review. It never publishes a proof.
+Math Harness coordinates AI workers that investigate mathematical conjectures. It searches for earlier results, explores proofs and counterexamples in parallel, and records each argument, experiment and review in a local research dossier. An optional Lean 4 workflow checks a formal statement and its proof.
 
-[Architecture and evidence](RECONSTRUCTION.md) · [Credit audit](CREDITS.md) · [Sample dossier](evidence/demo.md) · [Standalone prompt](PLAYBOOK.md)
+[Run guide](docs/running.md) · [Verification](docs/verification.md) · [Budgets](CREDITS.md) · [Research playbook](PLAYBOOK.md)
 
-## Start offline
+## Try the offline example
 
-Use Python 3.10+ on macOS or Linux with SQLite FTS5. Run these commands in the repository root. The default Python dependency set is empty.
+Use Python 3.10 or later on macOS or Linux with SQLite FTS5. Run these commands from the project root. The demo needs no account or additional Python packages.
 
 ```sh
 python3 harness.py --demo
-python3 harness.py --tools
-python3 harness.py --plan --topic "Subtree polynomials"
-python3 audit_costs.py
-python3 -m unittest -v
 ```
 
-The demo uses scripted model replies and a real arithmetic search. Its two workers attempt a decomposition and a counterexample. A deliberately skeptical referee sends the draft back for a repair. Inspect `runs/demo/example/dossier.md`, `tree.json`, `messages.json` and `usage.json`. The exercise is already known. No model account is needed for the demo.
+The example asks whether $n^2+n+41$ is prime for every nonnegative integer $n$. One worker decomposes the question into lemmas. A second requests a numerical search and finds $n=40$, where the polynomial equals $41^2$. The referee asks the author to show explicitly that 41 is a proper divisor.
 
-For additional fixed math operations, install [the optional packages](requirements-optional.txt) in a virtual environment. The pinned versions were tested with CPython 3.14 on Apple Silicon.
+The demo uses scripted worker responses and runs the arithmetic locally. Read [the worked example](evidence/demo.md) or open `runs/demo/example/dossier.md` for the full record.
+
+## Plan an investigation
+
+Preview the limits before spending model credits.
 
 ```sh
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements-optional.txt
-python harness.py --tools
+python3 harness.py --plan --topic "Open problems on roots of graph polynomials"
 ```
 
-The [lab](lab.py) runs bounded, typed recipes in a short-lived Python subprocess with a temporary home, restricted environment and CPU, file-size and time limits. No worker-supplied source code runs here. Built-ins cover polynomial counterexamples, SymPy factorization, NetworkX graph invariants, Z3 integer polynomial equations and PySAT satisfiability. If installed separately, Sage, PARI/GP and Wolfram Engine can perform integer factorization. These fixed recipes provide limited access to each system. They are not general-purpose programming environments. Mathematica licensing and installation are external.
-
-## Start a metered run
-
-By default, live workers use a signed-in Codex CLI. The adapter expects ephemeral execution, JSONL usage reporting and structured output. The options were inspected against CLI 0.149.1. A paid end-to-end run has not been performed. Model providers receive prompts and research material. Use public inputs. Run a plan first.
+Live investigations require a signed-in Codex CLI or a configured provider adapter. The following command permits up to ten worker launches. A single launch may include several requests. **The token allowance controls dispatch and cannot guarantee a maximum bill.**
 
 ```sh
-python3 harness.py --plan --topic "Open problems on roots of graph polynomials" --cap 10
-python3 harness.py --live --name graph01 --area graphs --topic "Open problems on roots of graph polynomials" --cap 10 --tokens 75000
+python3 harness.py --live --name graph01 --area graphs \
+  --topic "Open problems on roots of graph polynomials" \
+  --cap 10 --tokens 75000
 ```
 
-Use an exact source URL and statement number in the topic to constrain selection. Alternatively `--slice 0` through `--slice 12` selects one historical Erdős shortlist assembled from the [public screener](original/screening/screen_erdos.py). Every candidate requires a current literature check. Search findings and semantic reviews are model reports. Read the primary sources yourself before relying on them.
+To investigate one specific conjecture, include a primary source, version, statement number and exact question in `--topic`. Use only material you are authorized to send to the selected model providers.
 
-**A cap counts worker launches. A single launch can consume multiple inference or search calls. Token reservations are estimates and cannot guarantee a hard credit ceiling.** Use provider spending controls where available. See [budget behavior](CREDITS.md).
+## Research workflow
 
-## How the director works
+| Stage | What happens |
+|---|---|
+| Selection | A scout proposes a precise target. A separate worker checks prior work, competing claims and the scope of the question. |
+| Search | Workers pursue direct proofs, counterexamples, algebraic reductions or computational experiments. A worker can delegate smaller lemmas and specify dependencies. |
+| Scheduling | The director ranks open branches, prunes failed dependencies and returns control to parent tasks. All descendants share the campaign budget. |
+| Review | A referee examines the argument. A separate checker receives the draft without the referee's opinion. Revisions require another review. |
+| Formal verification | With `--lean`, the harness compiles a theorem, audits its axioms, replays it and checks the exported proof with Lean4Lean. A worker compares the formal statement with the intended claim. |
+| Handoff | The director saves the argument, review history, limitations and remaining obligations. The strongest live outcome is `human_review`. Nothing is published automatically. |
 
-1. A scout identifies the exact statement, source, significance and attack. The director checks matching local reservations and past decisions before paying for a separate source audit.
-2. The scheduler launches different mathematical approaches in fresh processes. Workers can request typed experiments or smaller lemmas with ordered dependencies. The scheduler owns recursion, prioritizes branches with useful progress and prunes failed prerequisites, repeated requests and exhausted branches.
-3. Each worker gets the frozen target and necessary dependencies. SQLite full-text search retrieves whole related notes on constructions, obstacles, proofs, literature, computations and Lean statements. These are untrusted leads. Optional notes drop first under context pressure. Oversized mandatory arguments pause the run intact.
-4. The director passes genuinely different surviving branches to synthesis when affordable. Fresh referee and verification sessions examine each draft. A failed referee stops the checker for that revision. Repairs invalidate the prior review. Source checks refresh before final integration.
-5. With `--lean`, an additional worker writes a closed theorem and tactic proof. A build failure can trigger repair. The audit, kernel replay and separate statement comparison must pass. The strongest live status is `human_review`.
+Workers can retrieve relevant notes from earlier investigations. A separate calibration command uses labeled questions to reorder strategy and prompt combinations for a research area. The [verification guide](docs/verification.md) explains the scope and tests for all eight capabilities.
 
-The [director](director.py) handles ownership and handoffs. [Search](search.py) schedules subagents. [Runtime](runtime.py) tracks calls, message receipts and memory. [Roles](roles.py) defines editable prompts and output contracts. A worker cannot initiate further CLI agents directly. It asks the scheduler, which enforces the same campaign budget for children.
+## Inspect a run
 
-### Different models and independent attempts
+Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and use the other files to check how the result was obtained.
 
-Copy [routes.example.json](routes.example.json) to `routes.local.json` and replace the placeholders with model names available to your account. Pass `--routes routes.local.json --blind`. The blind route must differ from the primary model or executable. It receives the target without the scout's attack, prior drafts or memory. Model labels alone cannot establish independence.
+| File | Contents |
+|---|---|
+| `dossier.md` | Statements, proofs, source reports, objections and decisions |
+| `tree.json` | Branches, dependencies, experiments and scheduling decisions |
+| `messages.json` | Assignments, results and handoffs |
+| `usage.json` | Campaign launches, token accounting, durations and cache hits |
+| `status.json` or `pause.json` | Final outcome or reason the run paused |
 
-Routes resolve from `default` to role to specialty. Role names are `scout`, `priority`, `worker`, `synthesis`, `solve` (repair), `referee`, `check`, `integrate`, `formal`, `equivalence` and `benchmark`. Specialties include `direct`, `counter`, `algebra`, `experiment`, `lemma` and `blind`. Each route accepts a model and optional Codex reasoning effort.
+## Further reading
 
-For another provider, a route may specify a trusted local adapter, for example `{"model":"model-name","command":["/absolute/path/to/adapter"]}`. The adapter receives a JSON object containing `prompt`, `schema`, `model` and `web` on stdin. It must return one JSON object with `result` matching the schema and `usage` containing integer `input_tokens`, `output_tokens` and optionally `cached_input_tokens`. Install and review adapters yourself. They execute as your user. Keep credentials in the provider's normal authentication system, never in the route file.
-
-### Lean
-
-Use a real toolchain directory containing `lean`, `leanchecker`, `leanexport` and `lean4lean`. Tested with Lean 4.35.0. Linux also needs working bubblewrap namespaces. macOS uses sandbox-exec. Missing isolation stops verification.
-
-```sh
-export LEAN_BIN="/absolute/path/to/lean-toolchain/bin"
-python3 harness.py --demo --lean --name lean-demo
-python3 -m unittest -v
-```
-
-The standard library is sufficient for the demo. Add `--project /path/to/trusted/prebuilt/project` for Mathlib. Use a matching toolchain and existing compiled dependencies. The harness does not download or build arbitrary project dependencies. It accepts a restricted single theorem with an explicit proposition and a tactic body. Large multi-module formalizations require further work outside this interface.
-
-The [verification code](formal.py) rejects placeholders and disallowed commands, freezes the proposition during proof repair, checks transitive axioms against `propext`, `Classical.choice` and `Quot.sound`, replays the compiled module and passes the exported theorem to Lean4Lean. A different worker compares the formal type with the original mathematical question. Inspect [the demo theorem](evidence/Candidate.lean) and [actual verification receipt](evidence/lean.json). A compiled theorem can still formalize the wrong statement.
-
-### Queues, memory and learning
-
-* Supply a JSON list of topic strings with `--live --queue topics.json --name batch01`. The same call and token budget covers the whole queue. Add `--cycles 2` or `--continuous` to request new targets after a pass. Repeats run in the foreground with a delay of 10 seconds by default. Three consecutive duplicate, skipped or uncertain targets stop the loop. Set `--wait` to change the delay.
-* Create `runs/live/batch01.stop` to stop new dispatches. Running calls can finish. Remove the marker to resume. Repeat the same invocation to reuse receipts. Name a different campaign for a different objective. `--root` selects the shared state directory.
-* Run `python3 harness.py --stats` to inspect live role usage, branch outcomes, review decisions and calibration scores. Files and SQLite state stay under the run root. Matching target locks coordinate processes that use the same filesystem. They cannot identify every alias or lock a remote repository.
-* `python3 harness.py --live --benchmark calibration.example.json --area graphs --name eval01` spends six model launches on the supplied toy set. Replace it with representative held-out short-answer tasks. [Calibration](learning.py) compares strategy and prompt pairs on at least three shared questions. It ranks by exact answer accuracy, then fewer tokens, and reorders future strategies in that area. No answer key is sent to the model. This is limited policy selection, not training or a benchmark of novel proofs.
-
-## Provenance and tests
-
-The design builds on [public evidence from solved-conjectures](https://github.com/1337isnot1337/solved-conjectures). Files under [original/](original/) are unchanged public materials under the [upstream MIT license](original/LICENSE). The private controller was unavailable. This project's implementation and prompts are a reconstruction. The historical report describes the first version. The current controls are documented above.
-
-Run `python3 replay.py` for the offline historical screening and two upstream checkers. Run `python3 inventory.py /path/to/full/solved-conjectures` to compare the pinned sources and original file hashes. [Test results](evidence/tests.txt) include a real Lean build with scripted agent replies. Live providers, Linux isolation, prebuilt Mathlib, Sage, PARI/GP and Wolfram were not exercised in the recorded run.
+- [Running investigations](docs/running.md) covers model routing, local experiments, queues, memory and calibration.
+- [Verification and testing](docs/verification.md) explains the Lean toolchain, regression suite and evidence limits.
+- [Budgets and usage](CREDITS.md) describes spending controls, profiles and resumption.
+- [Research playbook](PLAYBOOK.md) gives a practical process for defining a target and reviewing a candidate proof.
+- [Resource license](resources/LICENSE) covers the bundled screening data and mathematical checkers.

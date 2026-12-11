@@ -151,10 +151,10 @@ class Run:
         web = role in ("scout", "priority", "referee")
         instr = ROLES[role][2]
         if role == "priority":
-            from replay import ORIG
+            from replay import RESOURCES
 
             instr += "\n" + (
-                (ORIG / "prior-art-venues.md").read_text()
+                (RESOURCES / "prior-art-venues.md").read_text()
                 if cfg.full_venues
                 else VENUES
             )

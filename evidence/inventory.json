@@ -1,45 +1,4 @@
 {
-  "refs": {
-    "main": "68cd93d755cb0263d3aaec2acce9d6334cb2c87e",
-    "research": "5ac27accb6e5d4d62689c51a9cbe6b74c8f7ee62",
-    "audit": "ea2862253a9290434c0b79a16826df3a6c364749"
-  },
-  "main": {
-    "files": 21218,
-    "commits": 2962,
-    "time": "2026-12-11T15:11:39-06:00",
-    "workflows": 168,
-    "lean_sources": 8382,
-    "python": 1029,
-    "result_folders": 251
-  },
-  "research": {
-    "files": 25480,
-    "commits": 8008,
-    "time": "2026-12-11T16:46:45-06:00",
-    "workflows": 162,
-    "lean_sources": 6853,
-    "python": 2210,
-    "result_folders": 97
-  },
-  "audit": {
-    "files": 19118,
-    "commits": 2528,
-    "time": "2026-11-26T13:13:09-06:00",
-    "workflows": 167,
-    "lean_sources": 7507,
-    "python": 881,
-    "result_folders": 196
-  },
-  "ranked": {
-    "entries": 204,
-    "status": {
-      "✅": 81,
-      "⬜": 88,
-      "🟡": 27,
-      "🟢": 8
-    }
-  },
   "screening": {
     "candidate_rows": 181,
     "excluded_rows": 382,
@@ -57,58 +16,36 @@
       "partial-prior-resolution": 4
     }
   },
-  "bss_sha256": {
-    "PROOF.md": "21ee3144e36d6fc1a6e3f6a0e7ac122b3d010ca9230dd126419dcb66362d3da4",
-    "SOURCES.md": "ba7e3203d7854965df4484c2b8fbcc9842f06fd93523dea845c5f4addb82ed1d"
-  },
   "bundled_files": {
     "LICENSE": {
-      "sha256": "cb38c999a9a8439eb206ba6cfc45f8ec7c54c53bf2037cd6343573772b3dd433",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/68cd93d755cb0263d3aaec2acce9d6334cb2c87e/LICENSE"
-    },
-    "policy-main.txt": {
-      "sha256": "854beadf5cd6e258fb197a515d2f851f714d72328e98b0ffa03ed9665d7bb92b",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/68cd93d755cb0263d3aaec2acce9d6334cb2c87e/AGENTS.md"
-    },
-    "policy-research.txt": {
-      "sha256": "25d031b8ee7da0ea351512e08436cd04cdb8b08e72be0737b971de7a6352aca1",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/5ac27accb6e5d4d62689c51a9cbe6b74c8f7ee62/AGENTS.md"
-    },
-    "prior-art-venues.md": {
-      "sha256": "51e093ba112f5a2770d25ff23196850d7485bae446e1d2f330b4b5a40d63d748",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/68cd93d755cb0263d3aaec2acce9d6334cb2c87e/docs/prior-art-venues.md"
-    },
-    "screening/screen_erdos.py": {
-      "sha256": "b8383c2e4f4472d59c70e1bd9fc969edb33a3c7dac4160d7e0bb436dd99e1949",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/5ac27accb6e5d4d62689c51a9cbe6b74c8f7ee62/research/erdos-open-problem-screening/screen_erdos.py"
-    },
-    "screening/verdicts.tsv": {
-      "sha256": "f5b7df973340333d0e22e5fa2cfcfc12c99f26161fea2ed60a10e28b28c461f2",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/5ac27accb6e5d4d62689c51a9cbe6b74c8f7ee62/research/erdos-open-problem-screening/verdicts.tsv"
-    },
-    "screening/candidates.tsv": {
-      "sha256": "8008b7ef731ad0d0c95feca01bef3bdaab6a9f75366301bc541f673402aef728",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/5ac27accb6e5d4d62689c51a9cbe6b74c8f7ee62/research/erdos-open-problem-screening/candidates.tsv"
-    },
-    "screening/excluded.tsv": {
-      "sha256": "3213c089545f37c4f8e6d2e4b3ae2f94accc3f188753069a50f00af2cff6fc2f",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/5ac27accb6e5d4d62689c51a9cbe6b74c8f7ee62/research/erdos-open-problem-screening/excluded.tsv"
-    },
-    "screening/formal_status.tsv": {
-      "sha256": "42c9fed6b6a9b6d0146b66e88adb774703ccd89637082eef351bb108afb518c7",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/5ac27accb6e5d4d62689c51a9cbe6b74c8f7ee62/research/erdos-open-problem-screening/formal_status.tsv"
-    },
-    "brown-mol/check.py": {
-      "sha256": "120b7623f6c566d68c32d4382810c54f4476932dddac9bb5f890f35be32be80d",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/68cd93d755cb0263d3aaec2acce9d6334cb2c87e/results/brown-mol/check.py"
+      "sha256": "cb38c999a9a8439eb206ba6cfc45f8ec7c54c53bf2037cd6343573772b3dd433"
     },
     "brown-mol/check-output.json": {
-      "sha256": "6a0b94f962ccefef8a4258500ff84aaacf81e50abfcebac51700d23725b07a80",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/68cd93d755cb0263d3aaec2acce9d6334cb2c87e/results/brown-mol/check-output.json"
+      "sha256": "6a0b94f962ccefef8a4258500ff84aaacf81e50abfcebac51700d23725b07a80"
+    },
+    "brown-mol/check.py": {
+      "sha256": "120b7623f6c566d68c32d4382810c54f4476932dddac9bb5f890f35be32be80d"
+    },
+    "prior-art-venues.md": {
+      "sha256": "6c8c4807201bc1d894a5792e3df246cf3f46c78077d3be3fe7039555135eb290"
+    },
+    "screening/candidates.tsv": {
+      "sha256": "8008b7ef731ad0d0c95feca01bef3bdaab6a9f75366301bc541f673402aef728"
+    },
+    "screening/excluded.tsv": {
+      "sha256": "3213c089545f37c4f8e6d2e4b3ae2f94accc3f188753069a50f00af2cff6fc2f"
+    },
+    "screening/formal_status.tsv": {
+      "sha256": "42c9fed6b6a9b6d0146b66e88adb774703ccd89637082eef351bb108afb518c7"
+    },
+    "screening/screen_erdos.py": {
+      "sha256": "da5ac9816600457c9f4726eaeb9aa6a9956e3d149e4642dc9ca7dd812c0e3ff9"
+    },
+    "screening/verdicts.tsv": {
+      "sha256": "f5b7df973340333d0e22e5fa2cfcfc12c99f26161fea2ed60a10e28b28c461f2"
     },
     "strong-c6/check.py": {
-      "sha256": "6c4fd4a45c316f4bfa67bfe1d1fdc087981cb6b2685e06b5b87503736d88c05c",
-      "url": "https://github.com/1337isnot1337/solved-conjectures/blob/68cd93d755cb0263d3aaec2acce9d6334cb2c87e/results/erdos-584-strong-c6/check.py"
+      "sha256": "6c4fd4a45c316f4bfa67bfe1d1fdc087981cb6b2685e06b5b87503736d88c05c"
     }
   }
 }

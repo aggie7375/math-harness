@@ -1,4 +1,4 @@
-"""Run the two published exact checks and replay only the offline portion of screening."""
+"""Check two mathematical examples and replay candidate screening offline."""
 
 import contextlib
 import csv
@@ -12,16 +12,19 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ORIG = HERE / "original"
-SCREEN = ORIG / "screening"
+RESOURCES = HERE / "resources"
+SCREEN = RESOURCES / "screening"
 
 
 def verify():
     for name, spec in json.loads((HERE / "evidence/inventory.json").read_text())[
         "bundled_files"
     ].items():
-        if hashlib.sha256((ORIG / name).read_bytes()).hexdigest() != spec["sha256"]:
-            raise ValueError("Changed original: " + name)
+        if (
+            hashlib.sha256((RESOURCES / name).read_bytes()).hexdigest()
+            != spec["sha256"]
+        ):
+            raise ValueError("Resource checksum mismatch: " + name)
 
 
 def table(path):
@@ -30,7 +33,7 @@ def table(path):
 
 
 def rescreen():
-    # Call upstream tables() in a temporary directory, replacing its network and Git inputs.
+    # Call tables() in a temporary directory, replacing its network and Git inputs.
     verify()
     env = runpy.run_path(str(SCREEN / "screen_erdos.py"))
     g = env["tables"].__globals__
@@ -45,7 +48,7 @@ def rescreen():
         )
         for r in rows
     ]
-    # The original readers iterate over open files without explicit closes.
+    # The input readers iterate over open files without explicit closes.
     with contextlib.ExitStack() as stack:
         g["open"] = lambda *a, **kw: stack.enter_context(open(*a, **kw))
         formal, verdicts = g["load_formal"](), g["load_verdicts"]()
@@ -69,11 +72,11 @@ def checks():
 
     def run(name):
         return subprocess.check_output(
-            [sys.executable, "-I", "-B", str(ORIG / name / "check.py")], timeout=60
+            [sys.executable, "-I", "-B", str(RESOURCES / name / "check.py")], timeout=60
         )
 
     output = run("brown-mol")
-    if output != (ORIG / "brown-mol/check-output.json").read_bytes():
+    if output != (RESOURCES / "brown-mol/check-output.json").read_bytes():
         raise ValueError("Brown–Mol checker output changed")
     strong = run("strong-c6").decode().strip()
     kept, removed = rescreen()
