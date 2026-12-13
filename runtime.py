@@ -201,6 +201,7 @@ class Budget:
         timeout,
         usage_cap=None,
         raw=False,
+        window_path=None,
     ):
         self.store, self.name, self.cap, self.tokens, self.parallel, self.timeout = (
             store,
@@ -210,7 +211,7 @@ class Budget:
             parallel,
             timeout,
         )
-        path = store.path.parent / (name + ".window.json")
+        path = window_path or store.path.parent / (name + ".window.json")
         if path.exists() and usage_cap is None:
             raise Pause("Resume with the original --usage-cap")
         self.window = None

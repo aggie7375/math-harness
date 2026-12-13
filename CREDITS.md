@@ -103,9 +103,21 @@ The tracker prefers a reported model, then the configured model. If neither is a
 
 ## Resume a campaign
 
-Repeat the original command with the same name, topic, root and configuration. Raise `--cap` or `--tokens` to extend a budget. For example, use `--cap 14` to allow two additional launches after twelve. The elapsed timer restarts. Call and token counts persist.
+For a campaign that has never been extended with `--continue`, repeat the original command with the same name, topic, root and configuration. Raise `--cap` or `--tokens` to extend a budget. For example, use `--cap 14` to allow two additional launches after twelve. The elapsed timer restarts. Call and token counts persist.
 
 The controller validates cached inputs and output hashes. Discovery and source reviews expire after four hours. Start a new campaign after expiry. To add formalization to a recent single investigation, repeat its command with `--lean` and a configured toolchain. Allow two additional launches for the formal proof and statement comparison, plus one per repair.
+
+## Continuation budgets
+
+When a [partial search continues](docs/running.md#continue-a-partial-search), the original launch ledger remains in force. For example, after five attempts, eight launches and 41,086 charged units, the following limits allow up to ten more attempts, sixteen more launches and 158,914 more units.
+
+```sh
+python3 harness.py --live --continue graph01 --search 15 --cap 24 --tokens 200000 --usage-cap 15
+```
+
+Choose a higher cumulative `--search` limit. Leave `--cap` and `--tokens` unchanged or raise them to accommodate the work and review reserves. Previously metered investigations require an explicit `--usage-cap`. Each new extension starts its own five-hour guard at the first new launch. A retry must keep the same limits and baseline. The account window itself continues normally.
+
+The `continuation` entry in `usage.json` gives incremental costs and charged units. The top-level ledger includes the entire investigation. Under `continuations/<search-limit>/`, the director archives the previous reports, records the extension's meter samples in `window.json` when enabled and writes per-worker estimates to `additional.md`.
 
 ## Offline dispatch audit
 

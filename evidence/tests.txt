@@ -9,6 +9,13 @@ test_raw_and_invalid (test_budgets.BudgetTests.test_raw_and_invalid) ... ok
 test_unmeterable_configs (test_budgets.BudgetTests.test_unmeterable_configs) ... ok
 test_window_absolute_limit (test_budgets.BudgetTests.test_window_absolute_limit) ... ok
 test_window_fails_closed (test_budgets.BudgetTests.test_window_fails_closed) ... ok
+test_candidate_still_requires_fresh_final_review (test_continuation.ContinuationTests.test_candidate_still_requires_fresh_final_review) ... ok
+test_meter_persists_on_interruption (test_continuation.ContinuationTests.test_meter_persists_on_interruption) ... ok
+test_missing_historical_batch_never_redispatched (test_continuation.ContinuationTests.test_missing_historical_batch_never_redispatched) ... ok
+test_refuse_changed_configuration_and_invalid_limits (test_continuation.ContinuationTests.test_refuse_changed_configuration_and_invalid_limits) ... ok
+test_replay_extension_and_repeated_limits (test_continuation.ContinuationTests.test_replay_extension_and_repeated_limits) ... ok
+test_require_fresh_intact_review (test_continuation.ContinuationTests.test_require_fresh_intact_review) ... ok
+test_resume_interrupted_search_preserves_charges (test_continuation.ContinuationTests.test_resume_interrupted_search_preserves_charges) ... ok
 test_adapter_search_count (test_costs.CostTests.test_adapter_search_count) ... ok
 test_astra_reference_and_model_rates (test_costs.CostTests.test_astra_reference_and_model_rates) ... ok
 test_campaign_reporting_and_historical_snapshots (test_costs.CostTests.test_campaign_reporting_and_historical_snapshots) ... ok
@@ -85,6 +92,6 @@ test_version_followup_is_bounded_and_ignores_unrelated_dois (test_novelty.Novelt
 test_zenodo_history_recovers_when_datacite_is_unavailable (test_novelty.NoveltyTests.test_zenodo_history_recovers_when_datacite_is_unavailable) ... ok
 
 ----------------------------------------------------------------------
-Ran 84 tests in 3.575s
+Ran 91 tests in 4.524s
 
 OK

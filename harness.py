@@ -96,6 +96,12 @@ def main():
     choice = p.add_mutually_exclusive_group(required=True)
     choice.add_argument("--demo", action="store_true")
     choice.add_argument("--topic")
+    choice.add_argument(
+        "--continue",
+        dest="continue_name",
+        metavar="NAME",
+        help="Extend a saved partial investigation with a higher cumulative --search limit",
+    )
     choice.add_argument("--slice", type=int, choices=range(13))
     choice.add_argument("--queue", type=Path, help="JSON list of public topics")
     choice.add_argument("--benchmark", type=Path)
@@ -204,6 +210,40 @@ def main():
         p.error("Use --demo alone or --live with research input and positive limits.")
     if (args.demo or args.benchmark) and (args.continuous or args.cycles != 1):
         p.error("Use one cycle for demo and calibration.")
+    if args.continue_name:
+        from continuation import extend
+
+        if (
+            args.live == args.plan
+            or args.continuous
+            or args.cycles != 1
+            or args.profile != "economy"
+            or args.name != "example"
+            or args.area != "general"
+            or args.raw_tokens
+            or args.lean
+            or args.blind
+            or args.full_venues
+            or any(
+                getattr(args, k) is not None
+                for k in (
+                    "workers",
+                    "strategies",
+                    "depth",
+                    "repairs",
+                    "experiments",
+                    "lean_repairs",
+                    "timeout",
+                    "context",
+                    "reserve",
+                    "seconds",
+                )
+            )
+        ):
+            p.error(
+                "Use --continue NAME with --live or --plan and the new limits. Research settings are inherited."
+            )
+        return extend(args)
     if args.profile == "economy":
         opts = {}
     elif args.profile == "balanced":

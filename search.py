@@ -51,6 +51,11 @@ class Search:
         self.total = 0
         self.roots = []
         self.schedule = []
+        self.stages = {s["start"]: s["search"] for s in run.stages}
+        self.replay_until = max(self.stages, default=0)
+        self.extension = False
+        self.prior_steps = {}
+        self.per_node = 4
         self.started = time.monotonic()
 
     def add(self, key, task, strategy, variant, parent=None, needs=()):
@@ -167,6 +172,17 @@ class Search:
             if not local.exists():
                 write(local, self.r.store.recall(n["task"], self.r.name, 1200))
             context["notes"] = json.loads(local.read_text()) + context["notes"]
+        if (
+            self.total < self.replay_until
+            and not (self.r.dir / (step + ".json")).is_file()
+        ):
+            raise Pause("Missing saved solver packet: " + step)
+        if self.extension and context["previous"]:
+            context["approach"] += (
+                " Continue from the saved argument. Check its weakest step before using it."
+                " Pursue the unresolved case or try a different construction."
+                " Give a concrete new deduction or report stalled. Do not repeat prior work."
+            )
         response = self.r.ask(
             step,
             "worker",
@@ -193,7 +209,7 @@ class Search:
         if state in ("candidate", "stalled"):
             self.settle(n, state, a["boundary"])
             return
-        if len(n["history"]) >= 4:
+        if len(n["history"]) - self.prior_steps.get(n["id"], 0) >= self.per_node:
             self.settle(n, "partial", "per-node iteration limit")
             return
         if state == "experiment":
@@ -264,12 +280,34 @@ class Search:
                 )
         else:
             marker = re.sub(r"\s+", " ", a["next_step"].strip())
-            if marker in n["obstacles"] or len(n["obstacles"]) >= 2:
+            if marker in n["obstacles"] or (
+                not self.extension and len(n["obstacles"]) >= 2
+            ):
                 self.settle(n, "partial", "no further progress")
                 return
             n["obstacles"].append(marker)
 
+    def extend(self):
+        # Keep old limits until the previous batches have replayed. They were
+        # part of each worker prompt, and changing them invalidates its hash.
+        self.limit = self.stages[self.total]
+        self.extension = True
+        self.prior_steps = {k: len(n["history"]) for k, n in self.nodes.items()}
+        self.per_node = max(
+            4, (self.limit - self.total + len(self.roots) - 1) // len(self.roots)
+        )
+        for key in self.roots:
+            n = self.nodes[key]
+            if n["status"] == "partial":
+                n["status"] = "ready"
+                n.pop("reason", None)
+        self.r.event(
+            "director", "*", "continuation", dict(start=self.total, limit=self.limit)
+        )
+
     def checkpoint(self):
+        if self.total < self.replay_until:
+            return
         write(
             self.r.dir / "tree.json",
             dict(
@@ -291,7 +329,9 @@ class Search:
                 variant,
             )
         self.checkpoint()
-        while self.total < self.limit:
+        while self.total < self.limit or self.total in self.stages:
+            if self.total in self.stages:
+                self.extend()
             self.refresh()
             ready = [
                 n
@@ -300,6 +340,8 @@ class Search:
                 and all(self.nodes[k]["status"] == "candidate" for k in n["needs"])
             ]
             if not ready:
+                if self.total < self.replay_until:
+                    raise Pause("Incomplete search replay")
                 break
             ready.sort(key=lambda n: -self.priority(n))
             # Explore remaining independent approaches while no complete proof is available.
@@ -307,8 +349,18 @@ class Search:
             # Persist batch membership so a restart never changes context or dispatches siblings twice.
             checkpoint = self.r.dir / ("batch-" + str(self.total) + ".json")
             if checkpoint.exists():
-                batch = [self.nodes[k] for k in json.loads(checkpoint.read_text())]
+                saved = json.loads(checkpoint.read_text())
+                if (
+                    not saved
+                    or len(saved) > len(batch)
+                    or len(set(saved)) != len(saved)
+                    or not set(saved) <= {n["id"] for n in ready}
+                ):
+                    raise Pause("Invalid batch membership")
+                batch = [self.nodes[k] for k in saved]
             else:
+                if self.total < self.replay_until:
+                    raise Pause("Missing historical batch")
                 spare = self.r.budget.capacity(self.r.cfg.reserve) - (
                     4 + 2 * int(self.r.cfg.lean)
                 )
@@ -346,7 +398,8 @@ class Search:
         # A single complete branch is usable without a paid synthesis of identical answers.
         if candidates and len({digest(a["proof"]) for a in evidence}) == 1:
             return candidates[0]["answer"]
-        gate = self.r.dir / "synthesis-plan.json"
+        suffix = f"-{self.limit}" if self.extension else ""
+        gate = self.r.dir / ("synthesis-plan" + suffix + ".json")
         if not gate.exists():
             room = self.r.budget.capacity(self.r.cfg.reserve) > 4 + 2 * int(
                 self.r.cfg.lean
@@ -357,7 +410,7 @@ class Search:
         if not json.loads(gate.read_text())["synthesize"]:
             return candidates[0]["answer"]
         return self.r.ask(
-            "synthesis",
+            "synthesis" + suffix,
             "synthesis",
             target=self.target,
             branches=evidence,

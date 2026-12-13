@@ -48,6 +48,16 @@ The [usage guard](CREDITS.md#monitor-the-five-hour-window) checks before and aft
 
 To investigate one specific conjecture, include a primary source, version, statement number and exact question in `--topic`. Use only material you are authorized to send to the selected model providers.
 
+## Continue a partial search
+
+If `graph01` finished with a partial proof search, [continue the investigation](docs/running.md#continue-a-partial-search) within four hours of the source checks. Preview the extension first.
+
+```sh
+python3 harness.py --plan --continue graph01 --search 15 --cap 24 --tokens 200000 --usage-cap 15
+```
+
+Replace `--plan` with `--live` to run it. After five attempts, a search limit of 15 allows up to ten more. Launch and token limits also include previous spending. The 15-point usage guard applies to the extension alone. The director reuses the saved literature review and solver results, then sends unresolved work to the next workers.
+
 ## Research workflow
 
 | Stage | What happens |

@@ -17,6 +17,21 @@ Use [`--preflight --topic`](novelty.md) to check public sources without calling 
 
 Choose one input and add `--plan` for a budget preview or `--live` to allow model calls. The problem lists are leads. Check the current literature before treating any question as open. The director uses a compact search checklist by default. Add `--full-venues` for the [full literature review protocol](../resources/prior-art-venues.md).
 
+## Continue a partial search
+
+Use `--continue NAME` for one live investigation that finished proof search with status `partial` before candidate review. Use the same storage root. The saved scout, initial literature review and public search receipts must still be valid within their four-hour lifetime. Expired evidence requires a fresh investigation.
+
+```sh
+python3 harness.py --plan --continue graph01 --search 15 --cap 24 --tokens 200000 --usage-cap 15
+python3 harness.py --live --continue graph01 --search 15 --cap 24 --tokens 200000 --usage-cap 15
+```
+
+The preview shows previous spending and remaining allowances without launching workers. The director inherits the question, model configuration, strategy assignments and verification settings. If the original run used an adapter routes file or a Mathlib project, supply the same `--routes` or `--project` again. Supply `--lean-bin` if needed.
+
+The director validates the saved responses, replays each batch locally and resumes eligible branches with their previous arguments, obstacles and experiments. Repeated obstacles, exhausted branches and review reserves can end the search early. A candidate still needs independent checks and a fresh literature review before handoff.
+
+Repeat the same continuation command after a transient interruption. It keeps the same meter baseline and skips completed work. Repeating a completed extension launches no workers. To extend a partial result again, increase `--search` and check the [cumulative budgets](../CREDITS.md#continuation-budgets).
+
 ## Configure workers
 
 The default adapter starts a fresh Codex CLI process for each worker. It expects ephemeral execution, a JSON output schema, JSONL usage events and web search for source work. Only the scout, literature reviewer and referee receive web access through this adapter. The director schedules child tasks and runs approved experiments.

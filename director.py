@@ -111,7 +111,7 @@ def valid_name(s):
     return s
 
 
-def new_budget(cfg, name):
+def new_budget(cfg, name, *, window_path=None):
     return Budget(
         Store(cfg.home),
         valid_name(name),
@@ -122,11 +122,13 @@ def new_budget(cfg, name):
         cfg.timeout,
         cfg.usage_cap,
         cfg.raw_tokens,
+        window_path=window_path,
     )
 
 
 class Run:
-    def __init__(self, cfg, name, topic, budget=None, provider=None):
+    def __init__(self, cfg, name, topic, budget=None, provider=None, *, stages=()):
+        self.stages = stages
         self.cfg = cfg
         self.name = valid_name(name)
         if cfg.blind and not cfg.demo and not provider:
@@ -322,6 +324,8 @@ class Run:
             external_review="not established",
             evidence={k: p["output_hash"] for k, p in self.records.items()},
         )
+        if self.stages:
+            summary["continuation"] = self.stages[-1]["search"]
         lines = [
             "# " + self.mode,
             "**" + status + "**",
@@ -436,6 +440,8 @@ class Run:
 
     def run(self, suite=None):
         with lock(self.dir / ".lock"):
+            if not self.stages and (self.dir / "continuations.json").exists():
+                raise Pause("Use --continue with the saved continuation limits")
             conf = {
                 k: v
                 for k, v in vars(self.cfg).items()
@@ -504,6 +510,22 @@ class Run:
                     self.dir / "costs.md",
                     costs.markdown(rows, "Investigation " + self.name),
                 )
+                if self.stages:
+                    stage = self.stages[-1]
+                    new = rows[stage["start_calls"] :]
+                    report["continuation"] = dict(
+                        **stage,
+                        api_cost=costs.summary(new),
+                        tokens_charged=report["tokens_charged"]
+                        - stage["start_charged"],
+                    )
+                    write(
+                        self.dir
+                        / "continuations"
+                        / str(stage["search"])
+                        / "additional.md",
+                        costs.markdown(new, "Additional costs for " + self.name),
+                    )
                 write(self.dir / "usage.json", report)
                 print(
                     self.name,
@@ -518,9 +540,10 @@ class Run:
     def screen_sources(self, stage, spec):
         if (self.cfg.home / (self.budget.name + ".stop")).exists():
             raise Pause("Campaign stopped")
-        report = novelty.screen(
-            self.dir / ("novelty-" + stage + ".json"), spec, self.budget.deadline
-        )
+        path = self.dir / ("novelty-" + stage + ".json")
+        if self.stages and stage != "refresh" and not path.exists():
+            raise Pause("Missing initial literature receipt")
+        report = novelty.screen(path, spec, self.budget.deadline)
         self.novelty[stage] = report
         self.event(
             "director",
