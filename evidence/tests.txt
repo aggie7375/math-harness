@@ -49,8 +49,18 @@ test_return_to_parent_after_failure (test_harness.Tests.test_return_to_parent_af
 test_semantic_mismatch (test_harness.Tests.test_semantic_mismatch) ... ok
 test_stale (test_harness.Tests.test_stale) ... ok
 test_stalls_terminate (test_harness.Tests.test_stalls_terminate) ... ok
+test_authenticated_x_and_off_domain_results (test_novelty.NoveltyTests.test_authenticated_x_and_off_domain_results) ... ok
+test_broad_topic_checks_selected_question_before_solver (test_novelty.NoveltyTests.test_broad_topic_checks_selected_question_before_solver) ... ok
+test_cache_integrity_and_expiration (test_novelty.NoveltyTests.test_cache_integrity_and_expiration) ... ok
+test_discovery_and_doi_followup (test_novelty.NoveltyTests.test_discovery_and_doi_followup) ... ok
+test_exact_claim_and_neighbors (test_novelty.NoveltyTests.test_exact_claim_and_neighbors) ... ok
+test_failure_is_not_absence (test_novelty.NoveltyTests.test_failure_is_not_absence) ... ok
+test_fallback_evidence_and_recheck (test_novelty.NoveltyTests.test_fallback_evidence_and_recheck) ... ok
+test_live_target_stops_before_any_model_or_meter (test_novelty.NoveltyTests.test_live_target_stops_before_any_model_or_meter) ... ok
+test_new_claim_blocks_final_handoff (test_novelty.NoveltyTests.test_new_claim_blocks_final_handoff) ... ok
+test_standalone_preflight (test_novelty.NoveltyTests.test_standalone_preflight) ... ok
 
 ----------------------------------------------------------------------
-Ran 50 tests in 3.238s
+Ran 60 tests in 3.766s
 
 OK

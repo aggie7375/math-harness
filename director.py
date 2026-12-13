@@ -10,6 +10,7 @@ from pathlib import Path
 
 import fixture
 import lab
+import novelty
 from formal import Lean, formalize
 from learning import benchmark, policy
 from roles import BASE, ROLES, VENUES, schema, validate
@@ -152,6 +153,7 @@ class Run:
         self.plan = {}
         self.unmetered = False
         self.events = []
+        self.novelty = {}
 
     def event(self, sender, recipient, kind, body):
         self.store.send(self.name, sender, recipient, kind, body)
@@ -177,6 +179,8 @@ class Run:
         if role == "priority":
             from replay import RESOURCES
 
+            if "public_search" in inputs:
+                instr += "\n" + novelty.REVIEW
             instr += "\n" + (
                 (RESOURCES / "prior-art-venues.md").read_text()
                 if cfg.full_venues
@@ -307,6 +311,21 @@ class Run:
             "No publication. Check sources and internal reviews independently.",
             "Lean evidence\n\n" + encode(summary["lean"]),
         ]
+        if self.novelty:
+            summary["novelty"] = {
+                stage: report["decision"] for stage, report in self.novelty.items()
+            }
+            for stage, report in self.novelty.items():
+                lines.extend(
+                    [
+                        "## Literature search · " + stage,
+                        "See `novelty-"
+                        + stage
+                        + ".json` for the dated queries and leads.",
+                        "Coverage gaps — "
+                        + (", ".join(report["gaps"]) or "none reported"),
+                    ]
+                )
         for step, record in sorted(self.records.items(), key=lambda x: x[1]["ticket"]):
             lines.extend(["## " + step, "SHA-256 " + record["output_hash"]])
             for k, v in record["output"].items():
@@ -463,7 +482,52 @@ class Run:
                 write(self.dir / "usage.json", report)
                 write(self.dir / "messages.json", self.events)
 
+    def screen_sources(self, stage, spec):
+        if (self.cfg.home / (self.budget.name + ".stop")).exists():
+            raise Pause("Campaign stopped")
+        report = novelty.screen(
+            self.dir / ("novelty-" + stage + ".json"), spec, self.budget.deadline
+        )
+        self.novelty[stage] = report
+        self.event(
+            "director",
+            "priority",
+            "novelty",
+            dict(stage=stage, decision=report["decision"], gaps=report["gaps"]),
+        )
+        return report
+
+    def literature_review(self, step, frozen, **context):
+        report = None
+        if not self.cfg.demo and not self.provider:
+            spec = novelty.plan(
+                " ".join([frozen["statement"], frozen["identity"], frozen["primary"]])
+            )
+            previous = self.novelty.get("topic")
+            if step == "before" and previous and previous["spec"] == spec:
+                report = previous
+            else:
+                report = self.screen_sources(step, spec)
+            if report["decision"] != "review":
+                return dict(decision="uncertain", closest=novelty.reason(report))
+            context["public_search"] = novelty.summary(report)
+        result = self.ask(step, "priority", target=frozen, **context)
+        if report and result["decision"] == "clear":
+            missing = novelty.missing_fallbacks(report, result["search_log"])
+            if missing:
+                return dict(
+                    decision="uncertain",
+                    closest="Missing fallback searches for " + ", ".join(missing),
+                )
+        return result
+
     def discover(self):
+        if not self.cfg.demo and not self.provider and isinstance(self.topic, str):
+            spec = novelty.plan(self.topic)
+            if spec["tag"] or spec["identifier"] or spec["named"]:
+                early = self.screen_sources("topic", spec)
+                if early["decision"] != "review":
+                    return self.finish("uncertain", novelty.reason(early))
         target = self.ask("screen", "scout", request=self.topic)
         if target["decision"] != "select":
             return self.finish("skipped", target["comparison"])
@@ -484,8 +548,8 @@ class Run:
                     return self.finish("duplicate", "Inspect " + old["job"])
             self.event("director", "*", "reserved", frozen)
             try:
-                first = self.ask(
-                    "before", "priority", target=frozen, phase="before investigation"
+                first = self.literature_review(
+                    "before", frozen, phase="before investigation"
                 )
                 if first["decision"] != "clear":
                     status = self.finish(first["decision"], first["closest"])
@@ -571,10 +635,9 @@ class Run:
             if draft["decision"] != "candidate":
                 return self.finish(draft["decision"], draft["next_step"])
         write(self.dir / "draft.json", draft)
-        last = self.ask(
+        last = self.literature_review(
             "refresh",
-            "priority",
-            target=frozen,
+            frozen,
             phase="fresh before handoff",
             claim=draft["claim"],
             scope=draft["boundary"],

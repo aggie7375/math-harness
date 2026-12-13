@@ -29,6 +29,8 @@ python3 replay.py
 
 The [regression suite](../test_harness.py) skips the real Lean test unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
 
+The [novelty tests](../test_novelty.py) simulate scholarly and social search responses. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).
+
 The [budget tests](../test_budgets.py) cover cache weighting, raw token accounting, concurrent launches, resumption, missing readings, resets and interruption of an active process. They use simulated account readings.
 
 The dispatch audit measures worker launches and prompt sizes. The offline replay checks the packaged resource hashes, verifies the Brown–Mol example against its saved output, runs the strong six-cycle calculations and reapplies the screening rules. The snapshot contains 181 candidates. Eight conflict with recorded claims, leaving 173 for further review. This count says nothing about their current status. Compare [replay results](../evidence/replay.json) and [resource hashes](../evidence/inventory.json).

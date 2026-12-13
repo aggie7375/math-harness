@@ -16,6 +16,18 @@ The example asks whether $n^2+n+41$ is prime for every nonnegative integer $n$. 
 
 The demo uses scripted worker responses and runs the arithmetic locally. Read [the worked example](evidence/demo.md) or open `runs/demo/example/dossier.md` for the full record.
 
+## Check for an earlier solution
+
+Search public sources without using model credits.
+
+```sh
+python3 harness.py --preflight --topic "Brown and Cameron, Conjecture 4.4, arXiv:1812.09775"
+```
+
+The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, public GitHub repositories, issues and pull requests, and indexed X posts. Live investigations automatically check recognized targets before the scout and screen the selected statement before proof search. A likely prior claim stops the run for inspection. An empty search cannot establish novelty.
+
+Use public topics only. Short search terms go to external services. Direct X API access is optional and may incur provider charges.
+
 ## Plan an investigation
 
 Preview the limits before spending model credits.
@@ -58,6 +70,7 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | `dossier.md` | Statements, proofs, source reports, objections and decisions |
 | `tree.json` | Branches, dependencies, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |
+| `novelty-*.json` | Public queries, coverage gaps and ranked prior claims |
 | `usage.json` | Campaign launches, raw tokens, weighted charges, durations, cache hits and optional five-hour readings |
 | `status.json` or `pause.json` | Final outcome or reason the run paused |
 

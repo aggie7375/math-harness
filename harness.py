@@ -8,6 +8,7 @@ from pathlib import Path
 
 import fixture
 import lab
+import novelty
 from director import Config, Run, new_budget
 from learning import analytics
 from replay import rescreen
@@ -63,7 +64,7 @@ def campaign(
             identity = (
                 json.loads(screen.read_text())["output"]["identity"]
                 if screen.exists()
-                else "benchmark"
+                else ("benchmark" if suite else "preflight")
             )
             statuses.append(dict(job=job, identity=identity, status=result))
             print(job, result, run.dir / "dossier.md")
@@ -103,6 +104,11 @@ def main():
         "--plan",
         action="store_true",
         help="Show maximum role calls and limits without running agents",
+    )
+    p.add_argument(
+        "--preflight",
+        action="store_true",
+        help="Search public sources for --topic without launching a model",
     )
     p.add_argument("--live", action="store_true", help="Allow metered model calls")
     p.add_argument("--name", default="example")
@@ -152,6 +158,17 @@ def main():
     ):
         p.add_argument("--" + key.replace("_", "-"), type=int)
     args = p.parse_args()
+    if args.preflight:
+        if not args.topic or args.live or args.plan:
+            p.error(
+                "--preflight requires --topic and cannot be combined with --live or --plan"
+            )
+        print(
+            json.dumps(
+                novelty.scan(novelty.plan(args.topic)), indent=2, ensure_ascii=False
+            )
+        )
+        return
     if args.tools:
         print(json.dumps(lab.available(), indent=2))
         return

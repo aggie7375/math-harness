@@ -13,6 +13,8 @@ Use a stable name for each campaign. The name identifies its checkpoints and spe
 | `--queue topics.json` | A JSON array of public topic strings |
 | `--benchmark calibration.example.json` | A labeled exercise set for comparing strategy and prompt combinations |
 
+Use [`--preflight --topic`](novelty.md) to check public sources without calling a model. Live runs send short terms from the public topic and selected target to external search services.
+
 Choose one input and add `--plan` for a budget preview or `--live` to allow model calls. The problem lists are leads. Check the current literature before treating any question as open. The director uses a compact search checklist by default. Add `--full-venues` for the [full literature review protocol](../resources/prior-art-venues.md).
 
 ## Configure workers
