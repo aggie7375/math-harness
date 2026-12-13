@@ -14,7 +14,7 @@ Use a stable name for each campaign. The name identifies its checkpoints and spe
 | `--queue topics.json` | A JSON array of public topic strings |
 | `--benchmark calibration.example.json` | A labeled exercise set for comparing strategy and prompt combinations |
 
-Use [`--preflight --topic`](novelty.md) to check public sources without calling a model. Live runs send short terms from the public topic and selected target to external search services.
+Use [`--preflight --topic`](novelty.md) to check public sources without calling a model. Live runs send short terms from the public topic and candidate questions to external search services.
 
 Choose one input and add `--plan` for a budget preview or `--live` to allow model calls. The problem lists are leads. Check the current literature before treating any question as open. The director uses a compact search checklist by default. Add `--full-venues` for the [full literature review protocol](../resources/prior-art-venues.md).
 
@@ -27,7 +27,7 @@ python3 harness.py --plan --profile balanced --area graphs
 python3 harness.py --live --profile balanced --area graphs --name graphs01 --model gpt-6.3-astra --cost-cap 5
 ```
 
-A preview reports the configured range and limits without scouting or billing. During live discovery, one scout supplies up to three candidates, sources, attack plans and ratings. A lower rating means a smaller obstacle. The director calculates the weighted mean of the eight integer ratings from 0 to 100, then rounds to the nearest integer.
+A preview reports the configured range and limits without scouting or billing. For a broad request the web-enabled scout supplies up to three source identities, plain primary URLs and exact statements. The director validates each lead, removes previous attempts and runs [public checks](novelty.md). One web-disabled `assessor` supplies attack plans and ratings for all surviving leads by index. Complete responses from compatible adapters already include ratings and need no additional assessment. A lower rating means a smaller obstacle. The director calculates the weighted mean of the eight integer ratings from 0 to 100, then rounds to the nearest integer.
 
 | Difficulty factor | Weight |
 |---|---:|
@@ -42,7 +42,33 @@ A preview reports the configured range and limits without scouting or billing. D
 
 The director applies any [review-based adjustments](#record-independent-reviews), filters by profile and ranks eligible targets by estimated difficulty with a small preference for historically productive problem families. It uses a stable identity to break ties. If no candidate qualifies, discovery ends as `skipped`. The director sends only the selected question to the literature reviewer. Choosing an easier question never bypasses the novelty check.
 
-For a recognized specific question or one the scout identifies as exact, the scout must assess that question alone. A score outside the profile range produces a notice. The requested search limits still apply. Inspect `selection.json` for the ranking, rationale and selected identity. Earlier investigations retain their original prompt format on resume.
+A recognized specific question goes directly to a single-question scout after the public check. Any exact response is limited to one question. A conflicting source identifier or statement number can block selection. Always compare the statement and all quantifiers with the primary source. A score outside the profile range produces a notice. The requested search limits still apply. Inspect `selection.json` for the ranking, rationale and selected identity. Earlier investigations retain their original prompt format on resume.
+
+## Inspect discovery
+
+Use a consistent root. The local SQLite ledger holds identities, profile, score when available and the reason each lead advanced or stopped. Broad discovery also reads earlier target reservations, including partial attempts. The scout sees up to 24 short exclusions. The director enforces the full saved list locally. Repeat `--exclude-id` for questions tracked in other roots. A deliberate specific request can revisit a partial attempt. Explicit exclusions and the final duplicate check still apply.
+
+```sh
+python3 harness.py --root runs --discovery-history
+python3 harness.py --plan --root runs --name graphs02 --profile economy \
+  --exclude-id 'arXiv:1234.56789#Conjecture-2' --measure-usage
+python3 harness.py --replay-scout runs/live/graphs01/attempts/1.json
+```
+
+Use the actual scout ticket from `usage.json`. Replay also accepts `screen.json` or a bare scout response. It validates locally without contacting a model, reading the account meter, writing evidence or scheduling a repair. Receipt output hashes are checked. A raw response lacks the original request context.
+
+The director saves these records for new profiled jobs.
+
+| Record | Purpose |
+|---|---|
+| `discovery-history.json` | Frozen exclusions for reproducible resume. Normalization ignores case, spacing and arXiv version suffixes while retaining the statement locator. |
+| `attempts/<ticket>.json` | Parsed discovery payload, model, usage, cost, prompt and schema hashes, and zero-based field diagnostics. Invalid envelopes have no candidate index. |
+| `screen.json` and `assess.json` | Accepted outputs only. A full skip needs no assessor. |
+| `discovery.json` | Decisions, rejected items, validation codes, launch counts, measured costs and query reuse. |
+
+The validator unwraps unambiguous Markdown links, requires plain HTTP(S) URLs with paths, collapses equivalent duplicates and quarantines conflicting claims. A valid sibling can continue. If no entry survives, one web-disabled `discovery_repair` may correct designated fields on one item. It cannot add a missing source or replace the identity or statement. A URL correction must match the only supplied literal link. The director revalidates the result. Missing evidence, unresolved conflicts or a failed repair pause the job. A valid skip, filtered batch or empty band ends it without another scout.
+
+Previous attempts and prior determinations remain excluded from broad discovery. Temporary rejections cool down for four hours. An out-of-band result affects only the same profile. Exclusions do not establish a mathematical result. Keep the run directory private, including rejected outputs and public-source extracts.
 
 ## When proof search stops
 
@@ -80,7 +106,7 @@ Use `--model` to select a single available model. For separate models, copy [rou
 | Route type | Keys |
 |---|---|
 | Default | `default` |
-| Research | `scout`, `priority`, `worker`, `synthesis`, `solve` |
+| Research | `scout`, `assessor`, `discovery_repair`, `priority`, `worker`, `synthesis`, `solve` |
 | Review | `referee`, `check`, `integrate` |
 | Formalization and evaluation | `formal`, `equivalence`, `benchmark` |
 | Specialties | `direct`, `counter`, `algebra`, `experiment`, `lemma`, `blind` |
@@ -108,7 +134,7 @@ A trusted local program can handle requests for another provider. The first elem
 }
 ```
 
-Profiled scouts return a candidate list with ratings. Profiled solvers include `progress`, `deduction` and `obstacle`. Read the schema on each request because legacy jobs and calibration use different contracts.
+Broad scouts return `candidates` and `exclusions`. Exact scouts supply ratings directly. The assessor returns `assessments` indexed to its input. Respect `web=false` for assessment and repair. Profiled solvers include `progress`, `deduction` and `obstacle`. Read the schema on each request because legacy jobs and calibration use different contracts.
 
 The adapter receives a JSON object on standard input with `prompt`, `schema`, `model` and `web`. Return one JSON object on standard output. Its `result` must satisfy the supplied schema. Its `usage` must contain positive integer `input_tokens` and `output_tokens`, with optional `cached_input_tokens`. Honor the web flag and send diagnostics to standard error.
 
@@ -184,6 +210,8 @@ python3 harness.py --stats
 ```
 
 The reference is stored as supplied. The harness cannot authenticate a reviewer or verify the contents of that reference. Only a completed profiled handoff can receive verification credit. Optional `--credit` names one attempted strategy. Optional `--difficulty` is a human rating from 0 to 100. Repeating the command replaces that job's assessment. A change to the evidence fingerprint invalidates the previous label.
+
+The `discovery` section in `--stats` groups staged investigations by scope and profile. Use `by_profile_and_scope` to compare like requests. Each job contributes one current record across retries. Costs count all discovery launches through the first literature decision, including skips, failed calls and repairs. `usd_per_clearance` divides total discovery spending by the number that cleared initial literature review. It is `null` when none cleared or any charge is incomplete. Candidate validity, duplicate and repair counts, retries per 100 scouts, observed query repetition and meter coverage help explain that ratio. Unknown telemetry and historical jobs without these records cannot establish savings.
 
 The `research` section in `--stats` covers completed profiled proof searches. It groups outcomes by field, profile, difficulty band, status and review verdict. The success rate uses reviewed searches only. Cost means include only fully priced investigations. Verified results per dollar use all searches in the group and require complete, nonzero combined cost. The broader API ledger also includes scouting, skips, pauses and older jobs.
 

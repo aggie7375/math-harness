@@ -9,12 +9,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import costs
+import discovery
 import fixture
 import lab
+import meter
 import novelty
 import outcomes
 import profiles
 import progress
+import scouting
 from formal import Lean, formalize
 from learning import benchmark, policy
 from roles import BASE, ROLES, VENUES, schema, validate
@@ -57,6 +60,8 @@ class Config:
     cost_cap: int | None = None
     profile: str | None = None
     usage_cap: int | None = None
+    measure_usage: bool = False
+    exclude_ids: list[str] = field(default_factory=list)
     raw_tokens: bool = False
     seconds: int = 3600
     timeout: int = 480
@@ -83,6 +88,13 @@ class Config:
             > 0
         ):
             raise ValueError("Invalid worker, search or budget limits")
+        if any(not isinstance(k, str) or not k.strip() for k in self.exclude_ids):
+            raise ValueError("Provide nonempty exclusions")
+        if self.measure_usage and (
+            self.demo
+            or any(isinstance(r, dict) and "command" in r for r in self.routes.values())
+        ):
+            raise ValueError("--measure-usage requires Codex CLI workers")
         if self.usage_cap is not None and (
             type(self.usage_cap) is not int
             or not 2 <= self.usage_cap <= 100
@@ -170,6 +182,20 @@ class Run:
         self.events = []
         self.novelty = {}
         self.selection = None
+        self.staged = bool(
+            cfg.profile
+            and not cfg.demo
+            and not provider
+            and (
+                not (self.dir / "run.json").exists()
+                or (self.dir / "discovery-v2.json").exists()
+            )
+        )
+        self.discovery = dict(
+            scope="unknown", leads=[], profile=cfg.profile, status="paused"
+        )
+        self.lead_reports = {}
+        self.baseline = None
 
     def event(self, sender, recipient, kind, body):
         self.store.send(self.name, sender, recipient, kind, body)
@@ -189,13 +215,23 @@ class Run:
     def ask(self, step, role, route=None, **inputs):
         valid_name(step)
         cfg = self.cfg
-        contract = schema(role)
-        instructions = ROLES[role][2]
-        if cfg.profile:
-            contract, instructions = profiles.contract(role, contract)
+        special = self.staged and role in discovery.ROLES
+        if special:
+            contract, instructions = scouting.contract(role, inputs)
+        else:
+            contract = schema(role)
+            instructions = ROLES[role][2]
+            if cfg.profile:
+                contract, instructions = profiles.contract(role, contract)
 
         def check(data):
-            if cfg.profile and role == "scout":
+            if special:
+                if (
+                    scouting.diagnose(role, data, inputs)["accepted"] != data
+                    or data is None
+                ):
+                    raise ValueError("Invalid cached discovery evidence")
+            elif cfg.profile and role == "scout":
                 profiles.validate_scout(data)
             else:
                 validate(
@@ -253,20 +289,40 @@ class Run:
                 raise ValueError(f"Changed evidence for {step}. Use a fresh name.")
             if (
                 not cfg.demo
-                and role in ("scout", "priority")
+                and role in (*discovery.ROLES, "priority")
                 and time.time() - packet["epoch"] > 14400
             ):
                 raise Pause("Source audit expired. Use a new name to rescreen.")
             check(packet["output"])
+            if special:
+                record = discovery.load_attempt(self, step, key, role)
+                if not record or discovery.resolve(self, record, inputs) != packet:
+                    raise Pause("Discovery evidence mismatch")
             with self.guard:
                 self.cache_hits += 1
+        elif special and (record := discovery.load_attempt(self, step, key, role)):
+            packet = discovery.resolve(self, record, inputs)
+            write(path, packet)
+            self.cache_hits += 1
         else:
+            if special and any(
+                r["job"] == self.name and r["step"] == step
+                for r in self.store.cost_rows(self.budget.name)
+            ):
+                raise Pause(
+                    "Discovery launch already recorded without a reusable response. Inspect costs before restarting."
+                )
             if (self.cfg.home / (self.budget.name + ".stop")).exists():
                 raise Pause("Campaign stopped")
             if self.unmetered:
                 raise Pause("Missing token telemetry")
+            if cfg.measure_usage and not self.budget.window:
+                with self.guard:
+                    if self.baseline is None:
+                        self.baseline = meter.sample()
             start = time.monotonic()
             usage = {}
+            failure = None
             reserve = max(cfg.reserve, len(message.encode()) // 3 + 2000)
             ticket = self.budget.begin(
                 self.name, step, role, model.get("model") or "default", message, reserve
@@ -292,22 +348,23 @@ class Run:
                         usage,
                         monitor=self.budget.window.poll if self.budget.window else None,
                     )
-                check(result)
+                if not special:
+                    check(result)
+            except BaseException as exc:
+                failure = type(exc).__name__
+                raise
             finally:
                 measured = self.budget.end(
                     ticket,
                     start,
                     usage,
                     "command" in model,
+                    failure=failure,
                     web=web,
                     synthetic=bool(self.provider or cfg.demo),
                 )
                 if not measured:
                     self.unmetered = True
-            if not measured:
-                raise Pause(
-                    "Missing usage. Reservation retained. Check the adapter before resuming."
-                )
             packet = dict(
                 step=step,
                 mode=self.mode,
@@ -331,9 +388,24 @@ class Run:
                     None
                     if cfg.raw_tokens or "command" in model
                     else model.get("model"),
-                ),
+                )
+                if measured
+                else reserve,
                 ticket=ticket,
             )
+            if special:
+                packet.update(
+                    prompt_hash=digest(message), schema_hash=digest(encode(contract))
+                )
+                record = discovery.capture(self, packet, inputs, measured)
+            if not measured:
+                raise Pause(
+                    "Missing usage. Reservation retained. Check the adapter before resuming."
+                )
+            if special:
+                if self.budget.window and self.budget.window.error:
+                    raise Pause(self.budget.window.error)
+                packet = discovery.resolve(self, record, inputs)
             write(path, packet)
             if self.budget.window and self.budget.window.error:
                 raise Pause(self.budget.window.error)
@@ -342,6 +414,10 @@ class Run:
         return packet["output"]
 
     def finish(self, status, note):
+        if self.staged:
+            self.discovery.update(status=status)
+            if self.target and status != "duplicate":
+                discovery.remember(self, self.target, status)
         summary = dict(
             mode=self.mode,
             status=status,
@@ -506,6 +582,7 @@ class Run:
                     "cap",
                     "tokens",
                     "usage_cap",
+                    "measure_usage",
                     "cost_cap",
                     "seconds",
                     "timeout",
@@ -514,6 +591,8 @@ class Run:
                     "lean_bin",
                 )
             }
+            if not self.cfg.exclude_ids:
+                conf.pop("exclude_ids")
             if self.cfg.profile is None:
                 conf.pop("profile")
             conf.update(
@@ -532,6 +611,8 @@ class Run:
                     )
                 if encode(previous) != encode(conf):
                     raise ValueError("Changed configuration. Use a fresh name.")
+            if self.staged:
+                write(self.dir / "discovery-v2.json", dict(version=2))
             write(f, conf)
             try:
                 if suite:
@@ -575,6 +656,28 @@ class Run:
                     report["five_hour"] = self.budget.window.data
                 rows = [r for r in report["records"] if r["job"] == self.name]
                 report["investigation_api_cost"] = costs.summary(rows)
+                report["observed"] = costs.observed(rows)
+                if self.budget.window:
+                    report["meter"] = meter.guarded(self.budget.window)
+                elif self.baseline is not None:
+                    report["meter"] = meter.measurement(self.baseline, meter.sample())
+                elif not self.calls and (self.dir / "usage.json").exists():
+                    previous = discovery.read(self.dir / "usage.json")
+                    if "meter" in previous:
+                        report["meter"] = previous["meter"]
+                if "meter" in report:
+                    self.discovery["meter"] = report["meter"]
+                if self.staged:
+                    report["discovery"] = discovery.summarize(self, rows)
+                if "meter" in report:
+                    reading = report["meter"]
+                    print(
+                        self.name,
+                        "Five-hour usage",
+                        ("unknown (" + reading["reason"] + ")")
+                        if reading["reason"]
+                        else f"{reading['used_points']} points",
+                    )
                 write(
                     self.dir / "costs.md",
                     costs.markdown(rows, "Investigation " + self.name),
@@ -612,7 +715,13 @@ class Run:
         path = self.dir / ("novelty-" + stage + ".json")
         if self.stages and stage != "refresh" and not path.exists():
             raise Pause("Missing initial literature receipt")
-        report = novelty.screen(path, spec, self.budget.deadline)
+        if self.staged and stage != "refresh":
+            key = digest(encode(spec))
+            if stage == "before" and key in self.lead_reports and not path.exists():
+                write(path, discovery.read(self.dir / ("lead-" + key + ".json")))
+            report = novelty.screen(path, spec, self.budget.deadline, store=self.store)
+        else:
+            report = novelty.screen(path, spec, self.budget.deadline)
         self.novelty[stage] = report
         self.event(
             "director",
@@ -648,6 +757,7 @@ class Run:
         if not self.cfg.demo and not self.provider and isinstance(self.topic, str):
             spec = novelty.plan(self.topic)
             if spec["tag"] or spec["identifier"] or spec["named"]:
+                self.discovery["scope"] = "exact"
                 early = self.screen_sources("topic", spec)
                 if early["decision"] != "review":
                     return self.finish("uncertain", novelty.reason(early))
@@ -671,11 +781,17 @@ class Run:
                 weights=profiles.WEIGHTS,
                 specific_request="topic" in self.novelty,
             )
-        report = self.ask("screen", "scout", **scout_input)
+        report = (
+            discovery.shortlist(self, scout_input)
+            if self.staged
+            else self.ask("screen", "scout", **scout_input)
+        )
         if profile:
             self.selection, target = profiles.choose(
                 report, profile, prior, "topic" in self.novelty
             )
+            if self.staged:
+                discovery.ranked(self, report, target)
             path = self.dir / "selection.json"
             if path.exists() and json.loads(path.read_text()) != self.selection:
                 raise ValueError("Selection changed. Inspect the original ranking.")
@@ -720,6 +836,9 @@ class Run:
                 if first["decision"] != "clear":
                     status = self.finish(first["decision"], first["closest"])
                 else:
+                    if self.staged:
+                        self.discovery["cleared"] = True
+                        discovery.remember(self, target, "attempted")
                     status = self.investigate(frozen, first)
                 write(
                     ledger,

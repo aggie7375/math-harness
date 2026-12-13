@@ -600,12 +600,27 @@ def evidence_rank(hit):
     )
 
 
-def scan(spec, deadline=None):
+def cached_rows(store, key):
+    if store:
+        with store.db() as db:
+            row = db.execute(
+                "SELECT epoch,body,checksum FROM public_cache WHERE key=?", (key,)
+            ).fetchone()
+        if (
+            row
+            and 0 <= time.time() - row[0] < 14400
+            and digest(encode([key, row[0], row[1]])) == row[2]
+        ):
+            return row[0], json.loads(row[1])
+
+
+def scan(spec, deadline=None, *, store=None):
     """Run bounded searches in parallel, with alternate terms and DOI follow-up."""
 
     def query_source(source):
         log = []
         hits = []
+        seen = set()
         for terms in spec["queries"][: (2 if source.startswith("GitHub") else 3)]:
             if deadline and time.monotonic() + 8 >= deadline:
                 log.append(dict(error="time budget"))
@@ -616,17 +631,48 @@ def scan(spec, deadline=None):
                 and re.fullmatch(r"\d{4}\.\d{4,5}", terms[0])
             ):
                 terms = terms + spec.get("followups", [])
-            attempt = dict(terms=terms)
+            key = digest(
+                encode(
+                    [
+                        "public-v2",
+                        source,
+                        [" ".join(t.casefold().split()) for t in terms],
+                    ]
+                )
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            attempt = dict(terms=terms, query_hash=key, cached=False)
             log.append(attempt)
             try:
-                rows = search(source, terms)
-                for row in rows:
-                    hits.append(
-                        classify(
-                            dict(row, scholarly=not source.startswith("GitHub")), spec
+                cached = cached_rows(store, key)
+                fetched, rows = (
+                    cached if cached else (time.time(), search(source, terms))
+                )
+                classified = [
+                    classify(dict(row, scholarly=not source.startswith("GitHub")), spec)
+                    for row in rows
+                ]
+                body = encode(rows)
+                attempt.update(
+                    count=len(rows),
+                    cached=bool(cached),
+                    fetched=fetched,
+                    result_bytes=len(body.encode()),
+                    source_ids=[digest(r["url"]) for r in rows if r.get("url")],
+                )
+                hits.extend(classified)
+                if store and not cached:
+                    with store.db() as db:
+                        db.execute(
+                            "DELETE FROM public_cache WHERE epoch<?",
+                            (time.time() - 14400,),
                         )
-                    )
-                attempt["count"] = len(rows)
+                        db.execute(
+                            "INSERT OR REPLACE INTO public_cache VALUES(?,?,?,?)",
+                            (key, fetched, body, digest(encode([key, fetched, body]))),
+                        )
             except HTTPError as e:
                 attempt["error"] = f"HTTP {e.code}"
                 e.close()
@@ -703,7 +749,7 @@ def scan(spec, deadline=None):
     )
 
 
-def screen(path, spec, deadline=None):
+def screen(path, spec, deadline=None, *, store=None):
     """Keep the evidence stable across replay. Use a separate file for the final refresh."""
     key = digest(encode(["abstract-review-v1", spec]))
     if path.exists():
@@ -712,13 +758,22 @@ def screen(path, spec, deadline=None):
             encode(receipt["result"])
         ):
             raise ValueError("Novelty evidence changed. Use a new campaign name.")
-        if time.time() - receipt["epoch"] > 14400:
+        if not 0 <= time.time() - receipt["epoch"] <= 14400:
             raise ValueError("Novelty search expired. Use a new campaign name.")
         return receipt["result"]
-    result = scan(spec, deadline)
+    result = scan(spec, deadline, store=store) if store else scan(spec, deadline)
+    epoch = min(
+        [time.time()]
+        + [
+            q["fetched"]
+            for group in result.get("queries", {}).values()
+            for q in group
+            if "fetched" in q
+        ]
+    )
     write(
         path,
-        dict(key=key, epoch=time.time(), digest=digest(encode(result)), result=result),
+        dict(key=key, epoch=epoch, digest=digest(encode(result)), result=result),
     )
     return result
 

@@ -1,4 +1,4 @@
-"""One-pass scouting, deterministic difficulty scoring and profile matching."""
+"""Scout contracts, deterministic difficulty scoring and profile matching."""
 
 import re
 

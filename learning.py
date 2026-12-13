@@ -3,6 +3,7 @@
 import json
 
 import costs as pricing
+import discovery
 import outcomes
 from roles import STRATEGIES, VARIANTS
 from runtime import digest, encode, write
@@ -125,6 +126,8 @@ def analytics(store):
         models=pricing.group(rows, lambda r: r["api_cost"]["model"]),
     )
     return dict(
+        discovery=discovery.analytics(store),
+        observed=pricing.observed(rows),
         research=outcomes.statistics(store, rows),
         status_by_area=counts,
         usage=costs,

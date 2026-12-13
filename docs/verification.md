@@ -15,7 +15,10 @@ The suite uses scripted model responses to exercise the director and scheduler w
 | Computational experiments | The standard library finds a composite witness. Optional tests cover factoring, graph properties, SAT and bounded integer equations. | `test_fixed_recipes` |
 | Proof search and backtracking | A failed prerequisite prunes a dependent lemma. The parent receives the failure and tries another argument. | `test_return_to_parent_after_failure` |
 | Adaptive allocation | When two partial branches compete for the final solver slot, the scheduler selects the higher-priority branch. | `test_priority_allocates_last_solver_slot` |
-| Difficulty selection | One scout ranks candidates for each profile, preserves an exact request and skips an empty band. | `test_ranking_and_boundaries`, `test_exact_question_preserved`, `test_no_match_stops_before_review` |
+| Difficulty selection | The director ranks candidates for each profile, preserves an exact request and skips an empty band. | `test_ranking_and_boundaries`, `test_exact_question_preserved`, `test_no_match_stops_before_review` |
+| Discovery recovery | A malformed sibling can be dropped. Conflicting identities are quarantined. A repair obeys the launch cap and cannot invent a new source. | `test_batch_assessment_salvages_good_sibling`, `test_no_fabricated_link_or_second_repair`, `test_repair_respects_cap` |
+| Query reuse | Expired or altered entries are bypassed, failed searches can be retried and the final screen fetches independently. | `test_query_cache_expiry_integrity_and_independent_refresh`, `test_no_cache_for_unavailable_services` |
+| Metering | Saturation is reported as unknown. Discovery cost per clearance includes skips. | `test_skip_included_in_clearance_cost_and_meter` |
 | Progress monitoring | Branches with common obstacles stop while an independent productive branch continues. | `test_productive_sibling_survives` |
 | Spending controls | Parallel attempts share dollar reservations, count search charges and retain guard settings on resume. | `test_concurrent_cost_reservations_and_missing_charges`, `test_tight_cost_guard_then_explicit_increase` |
 | Outcome learning | Independent labels calibrate new work in the same field. Replaying an old run preserves its ranking. | `test_only_human_labels_change_calibration` |
@@ -32,6 +35,8 @@ python3 replay.py
 ```
 
 The [regression suite](../test_harness.py) skips the real Lean test unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional computation libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
+
+The [discovery tests](../test_discovery.py) use simulated scout, assessor, repair and reviewer responses. They cover local replay, field diagnostics, duplicate conflicts, partial histories, explicit exclusions, query redaction and budgeted recovery. Compare matched live runs by profile and scope before estimating savings. Record invalid acceptances against independently checked cases, include all missed targets in costs and report the fraction of interpretable meter readings.
 
 The [novelty tests](../test_novelty.py) simulate scholarly and GitHub responses. They cover worker permissions, statement identifiers, abstract delivery, restricted results, version history, local document extraction and access failures. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).
 

@@ -104,6 +104,68 @@ def default_model():
         return None
 
 
+def sample():
+    """A measurement failure must never become an implicit spending guard."""
+    try:
+        r = read_window()
+        if type(r["resetsAt"]) is not int or r["resetsAt"] <= time.time():
+            return dict(utc=stamp())
+        return dict(
+            utc=stamp(),
+            used=r["usedPercent"],
+            reset=r["resetsAt"],
+            minutes=r["windowDurationMins"],
+        )
+    except (
+        Pause,
+        OSError,
+        KeyError,
+        AttributeError,
+        TypeError,
+        ValueError,
+        subprocess.SubprocessError,
+    ):
+        return dict(utc=stamp())
+
+
+def measurement(before, after):
+    readings = [before, after]
+    reason = None
+    if any(
+        r.get("minutes") != 300
+        or type(r.get("reset")) is not int
+        or type(r.get("used")) not in (int, float)
+        or not 0 <= r["used"] <= 100
+        for r in readings
+    ):
+        reason = "unavailable"
+    elif before["reset"] != after["reset"] or after["used"] < before["used"]:
+        reason = "window_changed"
+    elif after["used"] == 100:
+        reason = "saturated"
+    return dict(
+        before=before,
+        after=after,
+        reason=reason,
+        used_points=None if reason else round(after["used"] - before["used"], 4),
+    )
+
+
+def guarded(window):
+    data = window.data
+    samples = data["samples"]
+
+    def point(index):
+        if not samples:
+            return {}
+        return dict(**samples[index], minutes=300, reset=data["resets_at"])
+
+    result = measurement(point(0), point(-1))
+    if window.error and result["reason"] != "saturated":
+        result.update(reason="meter_error", used_points=None)
+    return result
+
+
 class Window:
     """Serialize samples across sibling workers. Persist the original baseline on resume."""
 
@@ -142,7 +204,10 @@ class Window:
                 raise Pause(
                     "Codex usage window changed or decreased. Start a new campaign"
                 )
-            d.update(latest=used, used_points=round(used - d["baseline"], 4))
+            d.update(
+                latest=used,
+                used_points=None if used == 100 else round(used - d["baseline"], 4),
+            )
             d["samples"].append(dict(utc=stamp(), event=event, used=used))
             write(self.path, d)
             self.last = time.monotonic()

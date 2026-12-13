@@ -27,6 +27,8 @@ Confirm the requested model and provider are available. For Codex workers, check
 
 Economy is the default. Specify a profile alone for automatic discovery, optionally narrowed with `--area`. Use consistent area labels across runs. For a specific conjecture add `--topic` with the authors, versioned source, locator, exact statement and quantifiers. Preserve the question even if its estimated difficulty differs from the profile. Never weaken the target to obtain a solution.
 
+For broad discovery with an established root, inspect `--discovery-history` there before choosing a topic. Supply repeatable `--exclude-id` values for additional known identities in other histories. Keep the same exclusions on a retry. For new work the harness screens up to three leads, batches the surviving assessments with web disabled and independently reviews the selected target. Let the director handle these steps. Do not commission a second scout or manually repeat its searches.
+
 Preview the exact configuration with `--plan`. This example uses shell variables for a new investigation. Replace them with the selected values.
 
 ```sh
@@ -51,13 +53,14 @@ python3 -B harness.py --root "$ROOT" --costs "$NAME"
 python3 -B harness.py --root "$ROOT" --stats
 ```
 
-For guarded runs read `five_hour` in `usage.json`. For a requested five-hour measurement **without a cap**, run the following read-only command immediately before and after the investigation. Do not add a cap solely for measurement.
+For a requested five-hour measurement, use `--measure-usage` on the plan and run if the user did not set a cap. A cap already enables measurement. Check `usage.json` → `meter` and report percentage points only when `used_points` is available. Report `reason` otherwise. A reading of 100% at both ends leaves incremental consumption unknown. Rounded account readings include concurrent activity and may lag. Never assign a share of subscription use to an individual worker.
 
-```sh
-python3 -B -c 'import json, meter; print(json.dumps(meter.read_window()))'
-```
+## Inspect discovery failures
 
-Record the readings and timestamps. Allow for reporting lag and recheck the end reading if needed. Subtract `usedPercent` only for comparable 300-minute windows with matching `resetsAt` and nondecreasing readings. Report percentage points and disclose that the rounded meter includes other account activity. If the window reset, the meter saturated or readings are unavailable, explain the limitation. Never infer exact per-worker subscription usage from token counts.
+- Read `discovery.json`, `pause.json` and `attempts/<ticket>.json`. Run `python3 -B harness.py --replay-scout "$ROOT/live/$NAME/attempts/1.json"` with the actual scout ticket. Replay validates locally and cannot launch a worker. A rejected receipt is diagnostic material. Keep it private and separate from accepted evidence.
+- Check candidate index, field, error code, conflicts, corrected fields, excluded identities and source gaps. One bad candidate can coexist with a valid shortlist. A valid skip, a filtered batch and an empty difficulty band are terminal results. Never replace a requested question.
+- The director may spend one guarded, web-disabled repair on existing data. Repeating a rejected submission under the same name will not launch another web scout for staged jobs. Do not start a new job to bypass this limit. A fresh investigation requires authorization.
+- For efficiency comparisons use `--stats` → `discovery`. Compare the same scope and profile. Include skips, failed launches and repair costs. Separate proof outcomes from discovery yield. Query overlap is evidence of repetition only. Missing events leave overlap unknown.
 
 ## Resume or continue
 
@@ -69,7 +72,7 @@ python3 -B harness.py --plan --root "$ROOT" --continue "$NAME" \
   --search 15 --cap 24 --tokens 200000 --usage-cap 15
 ```
 
-These are example limits. Search attempts, launches, tokens and dollar spending are cumulative. After five attempts, `--search 15` allows up to ten more. A previously metered investigation requires an explicit usage cap. A new extension takes a fresh baseline at its first new launch, while a retry retains it. Replace `--plan` with `--live` only for an authorized extension. Expired evidence requires fresh screening under a new name. Do not automatically escalate difficulty or launch a replacement investigation.
+These are example limits. Search attempts, launches, tokens and dollar spending are cumulative. After five attempts, `--search 15` allows up to ten more. A previously usage-capped investigation requires an explicit usage cap. Measurement alone leaves the cap optional. A new extension takes a fresh baseline at its first new launch, while a retry retains it. Replace `--plan` with `--live` only for an authorized extension. Expired evidence requires fresh screening under a new name. Do not automatically escalate difficulty or launch a replacement investigation.
 
 ## Report the result
 
@@ -77,6 +80,7 @@ Read `live/<name>/status.json`, `dossier.md`, `tree.json`, `usage.json` and `cos
 
 - State the exact question, source, profile, model, outcome and stopping reason. Separate prior claims, partial deductions, remaining gaps, candidate proofs and verified facts. A clear search cannot establish novelty. `human_review` still requires independent assessment.
 - Summarize strategies, meaningful progress, experiments, solver attempts, fresh launches, retries, cache hits and elapsed time. Parallel worker durations overlap. Distinguish branch count from process launches.
+- Include the number of submitted, valid and eligible leads, the reason for any exclusions, repair count, initial clearance and discovery cost. Report known uncached, cached and reasoning tokens separately. Reasoning is part of output.
 - Give API-equivalent token and web fees, observed search count, total and requested five-hour usage. Use the ledger for per-worker details. Search fees are already included in totals. If `total_usd` is null, give the known subtotal and identify missing telemetry. Keep estimates separate from actual invoices.
 - For extensions, report `usage.json`’s `continuation` figures separately from campaign totals. Link the relevant evidence, including `continuations/<limit>/additional.md`. State the root, job name and any recommended next step.
 - Record an independent verdict with `--record` only when the user supplies or authorizes a genuine assessment and evidence reference. Never self-certify a generated result or publish research automatically.

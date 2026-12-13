@@ -96,6 +96,7 @@ def extend(args):
             cap=cap,
             tokens=tokens,
             usage_cap=args.usage_cap,
+            measure_usage=args.measure_usage,
             cost_cap=args.cost_cap
             if args.cost_cap is not None
             else (

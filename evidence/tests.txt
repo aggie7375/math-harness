@@ -28,6 +28,24 @@ test_reported_model_beats_configured_price (test_costs.CostTests.test_reported_m
 test_simulated_and_empty_runs (test_costs.CostTests.test_simulated_and_empty_runs) ... ok
 test_timeout_preserves_search_fees (test_costs.CostTests.test_timeout_preserves_search_fees) ... ok
 test_unknown_costs_keep_known_components (test_costs.CostTests.test_unknown_costs_keep_known_components) ... ok
+test_batch_assessment_salvages_good_sibling (test_discovery.Discovery.test_batch_assessment_salvages_good_sibling) ... ok
+test_conflicts_quarantined_even_when_sibling_malformed (test_discovery.Discovery.test_conflicts_quarantined_even_when_sibling_malformed) ... ok
+test_exact_locator_rejects_substitution (test_discovery.Discovery.test_exact_locator_rejects_substitution) ... ok
+test_exact_no_assessment (test_discovery.Discovery.test_exact_no_assessment) ... ok
+test_filtered_lead_is_never_assessed (test_discovery.Discovery.test_filtered_lead_is_never_assessed) ... ok
+test_fresh_partial_and_explicit_exclusion (test_discovery.Discovery.test_fresh_partial_and_explicit_exclusion) ... ok
+test_invalid_response_kept_no_rediscovery (test_discovery.Discovery.test_invalid_response_kept_no_rediscovery) ... ok
+test_legacy_and_cooldown (test_discovery.Discovery.test_legacy_and_cooldown) ... ok
+test_meter_headroom_reset_or_unavailable (test_discovery.Discovery.test_meter_headroom_reset_or_unavailable) ... ok
+test_mixed_batch_with_duplicates (test_discovery.Discovery.test_mixed_batch_with_duplicates) ... ok
+test_no_cache_for_unavailable_services (test_discovery.Discovery.test_no_cache_for_unavailable_services) ... ok
+test_no_fabricated_link_or_second_repair (test_discovery.Discovery.test_no_fabricated_link_or_second_repair) ... ok
+test_query_cache_expiry_integrity_and_independent_refresh (test_discovery.Discovery.test_query_cache_expiry_integrity_and_independent_refresh) ... ok
+test_redacted_web_metadata (test_discovery.Discovery.test_redacted_web_metadata) ... ok
+test_repair_only_once_and_charged (test_discovery.Discovery.test_repair_only_once_and_charged) ... ok
+test_repair_respects_cap (test_discovery.Discovery.test_repair_respects_cap) ... ok
+test_skip_included_in_clearance_cost_and_meter (test_discovery.Discovery.test_skip_included_in_clearance_cost_and_meter) ... ok
+test_url_fails_closed (test_discovery.Discovery.test_url_fails_closed) ... ok
 test_bound_context (test_harness.Tests.test_bound_context) ... ok
 test_budget_includes_failed_attempts (test_harness.Tests.test_budget_includes_failed_attempts) ... ok
 test_budget_resume_cache_tamper (test_harness.Tests.test_budget_resume_cache_tamper) ... ok
@@ -108,6 +126,6 @@ test_unchanged_inputs_and_tampered_evidence (test_profiles.ProfileTests.test_unc
 test_unscoped_profile_discovery (test_profiles.ProfileTests.test_unscoped_profile_discovery) ... ok
 
 ----------------------------------------------------------------------
-Ran 107 tests in 6.951s
+Ran 125 tests in 6.798s
 
 OK

@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 import costs
+import discovery
 import fixture
 import lab
 import novelty
@@ -78,7 +79,12 @@ def campaign(
             print(job, result, run.dir / "dossier.md")
             index += 1
             if continuous or index < len(unique) * cycles:
-                minimum = 2 + max(1, int(cfg.blind) * 2) + 4 + 2 * int(cfg.lean)
+                minimum = (
+                    (3 if cfg.profile else 2)
+                    + max(1, int(cfg.blind) * 2)
+                    + 4
+                    + 2 * int(cfg.lean)
+                )
                 if (
                     budget.capacity(cfg.reserve) < minimum
                     and not (
@@ -113,6 +119,24 @@ def main():
     choice.add_argument("--queue", type=Path, help="JSON list of public topics")
     choice.add_argument("--benchmark", type=Path)
     choice.add_argument("--stats", action="store_true")
+    choice.add_argument(
+        "--discovery-history", action="store_true", help="Show local lead outcomes"
+    )
+    choice.add_argument(
+        "--replay-scout", type=Path, help="Validate a scout receipt offline"
+    )
+    p.add_argument(
+        "--exclude-id",
+        action="append",
+        dest="exclude_ids",
+        default=[],
+        help="Exclude an additional source identity (repeatable)",
+    )
+    p.add_argument(
+        "--measure-usage",
+        action="store_true",
+        help="Sample the Codex five-hour window without imposing a cap",
+    )
     choice.add_argument(
         "--record",
         metavar="NAME",
@@ -196,6 +220,16 @@ def main():
     ):
         p.add_argument("--" + key.replace("_", "-"), type=int)
     args = p.parse_args()
+    if args.replay_scout or args.discovery_history:
+        if args.live or args.plan or args.preflight:
+            p.error("Inspect discovery separately from a run")
+        if args.replay_scout:
+            print(json.dumps(discovery.replay(args.replay_scout), indent=2))
+        else:
+            if not (args.root / "live/research.sqlite").is_file():
+                p.error("No live research history under this root")
+            print(json.dumps(discovery.ledger(Store(args.root / "live")), indent=2))
+        return
     if args.record:
         if args.live or args.plan or args.preflight:
             p.error("Record a review separately from research")
@@ -266,6 +300,7 @@ def main():
             or args.continuous
             or args.cycles != 1
             or args.profile is not None
+            or args.exclude_ids
             or args.name != "example"
             or args.area != "general"
             or args.raw_tokens
@@ -339,6 +374,7 @@ def main():
     if args.plan:
         worst = (
             2
+            + (2 if cfg.profile else 0)
             + cfg.search
             + 1
             + 2
@@ -361,6 +397,11 @@ def main():
                     max_simultaneous_calls=cfg.workers,
                     token_allowance=cfg.tokens,
                     usage_cap_points=cfg.usage_cap,
+                    measure_usage=bool(cfg.usage_cap or cfg.measure_usage),
+                    exclude_ids=cfg.exclude_ids,
+                    discovery_extra_roles=["assessor", "discovery_repair"]
+                    if cfg.profile
+                    else [],
                     accounting="raw"
                     if cfg.raw_tokens
                     else "standard rates where known",

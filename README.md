@@ -24,7 +24,7 @@ Search public sources without using model credits.
 python3 harness.py --preflight --topic "Brown and Cameron, Conjecture 4.4, arXiv:1812.09775"
 ```
 
-The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, and public GitHub repositories, issues and pull requests. Live investigations automatically check recognized targets before the scout and screen the selected statement before proof search. A likely prior claim stops the run for inspection. An empty search cannot establish novelty.
+The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, and public GitHub repositories, issues and pull requests. Live investigations automatically check recognized targets before the scout and screen the selected statement before proof search. A likely prior claim blocks that question from proof search. An empty search cannot establish novelty.
 
 Use public topics only. Short search terms go to external services. The reviewer compares follow-up abstracts first. A claim covering the full conjecture stops solver spending. A result restricted to some cases can guide further work. When the scope is unclear, the optional `pypdf` package can supply text from public Zenodo papers.
 
@@ -38,7 +38,9 @@ A profile sets the difficulty of questions the scout looks for and the size of t
 | Balanced | 36–65 | 3 | 3 | 8 | 18 |
 | Intensive | 66–100 | 4 | 4 | 14 | 32 |
 
-For broad requests, one scout assesses up to three questions. The director [scores and ranks candidates](docs/running.md#how-target-selection-works) and skips discovery if none fits. For a specific conjecture, it keeps your question and reports a difficulty mismatch. The score is a heuristic. It cannot predict whether a proof exists within the search budget.
+For broad requests, a web scout proposes up to three questions. The director checks each against local history and public sources. A single assessor rates the remaining questions with web access disabled. The director [ranks them locally](docs/running.md#how-target-selection-works) and sends only the winner for independent literature review. A malformed lead can be dropped while its valid siblings continue.
+
+For a recognized specific conjecture, the scout assesses that question alone. A difficulty mismatch is reported without changing the target. Difficulty scores are estimates of obstacles.
 
 ## Plan an investigation
 
@@ -62,7 +64,7 @@ python3 harness.py --live --name graph01 --area graphs \
 
 To guard estimated API spending, add `--cost-cap 10` for a cumulative $10 target including web searches. Add `--tokens 90000` for a weighted token allowance. The [cost guard](CREDITS.md#guard-estimated-api-cost) checks reservations before dispatch. Workers already running can exceed an estimate.
 
-The [usage guard](CREDITS.md#monitor-the-five-hour-window) checks before and after each launch and polls active workers. Other account activity counts too. Meter updates can lag, so the guard cannot guarantee a hard billing ceiling. Omit `--usage-cap` for external providers.
+The [usage guard](CREDITS.md#monitor-the-five-hour-window) checks before and after each launch and polls active workers. Other account activity counts too. Meter updates can lag, so the guard cannot guarantee a hard billing ceiling. For a measurement without a cap, add `--measure-usage`. A saturated window produces an unknown delta. Both meter options require Codex CLI workers.
 
 To investigate one specific conjecture, include a primary source, version, statement number and exact question in `--topic`. Use only material you are authorized to send to the selected model providers.
 
@@ -80,7 +82,7 @@ Replace `--plan` with `--live` to run it. After five attempts, a search limit of
 
 | Stage | What happens |
 |---|---|
-| Selection | A scout assesses difficulty and identifies concrete approaches. A separate worker checks prior work, competing claims and the scope of the question. |
+| Selection | The director filters prior attempts and checks sources before ranking. A separate reviewer examines competing claims and the scope of the selected question. |
 | Search | Workers pursue direct proofs, counterexamples, algebraic reductions or computational experiments. A worker can delegate smaller lemmas and specify dependencies. |
 | Scheduling | The director ranks open branches, prunes failed dependencies and returns control to parent tasks. All descendants share the campaign budget. |
 | Review | A referee examines the argument. A separate checker receives the draft without the referee's opinion. Revisions require another review. |
@@ -98,6 +100,8 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | File | Contents |
 |---|---|
 | `dossier.md` | Statements, proofs, source reports, objections and decisions |
+| `discovery.json` | Candidate decisions, validation counts, query reuse and discovery costs through initial review |
+| `attempts/<ticket>.json` | Local discovery responses, field errors, usage and hashes, including rejected responses |
 | `selection.json` and `calibration.json` | Candidate ratings, selected question and the historical adjustments used for this run |
 | `tree.json` | Branches, deductions, obstacles, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |
@@ -112,7 +116,14 @@ The harness tracks [API costs](CREDITS.md#api-cost-tracking) automatically. Revi
 python3 harness.py --costs graph01
 ```
 
-For totals across live runs, use `python3 harness.py --stats`. [Record independent reviews](docs/running.md#record-independent-reviews) to track success rates, costs per outcome, strategy performance and prediction accuracy. The reports apply standard API prices to observed usage. They flag missing data and keep dollar estimates separate from the five-hour subscription meter.
+Use the same `--root` across investigations so discovery can avoid prior attempts, including partial searches. For a question tracked elsewhere, add `--exclude-id 'arXiv:1234.56789#Conjecture-2'` to a new plan and run. [Inspect a rejected scout](docs/running.md#inspect-discovery) before spending more credits.
+
+```sh
+python3 harness.py --discovery-history
+python3 harness.py --stats
+```
+
+The discovery statistics include misses and report the cost per question that cleared literature review. An undefined ratio appears as `null`. [Record independent reviews](docs/running.md#record-independent-reviews) to track success rates, costs per outcome, strategy performance and prediction accuracy. The reports apply standard API prices to observed usage. They flag missing data and keep dollar estimates separate from the five-hour subscription meter.
 
 ## Further reading
 

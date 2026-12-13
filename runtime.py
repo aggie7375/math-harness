@@ -90,6 +90,10 @@ class Store:
             CREATE TABLE IF NOT EXISTS api_costs(
                 ticket INTEGER PRIMARY KEY REFERENCES calls(id), snapshot TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS cost_holds(ticket INTEGER PRIMARY KEY REFERENCES calls(id),hold INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS leads(job,identity,display,source,reason,score,profile,epoch,PRIMARY KEY(job,identity));
+            CREATE TABLE IF NOT EXISTS discoveries(job PRIMARY KEY,report);
+            CREATE TABLE IF NOT EXISTS public_cache(key PRIMARY KEY,epoch,body,checksum);
+            CREATE TABLE IF NOT EXISTS telemetry(ticket INTEGER PRIMARY KEY REFERENCES calls(id),details TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS limits(campaign PRIMARY KEY,tokens,cost_cap);
             CREATE INDEX IF NOT EXISTS by_campaign ON calls(campaign);
             CREATE VIRTUAL TABLE IF NOT EXISTS notes USING fts5(job UNINDEXED,kind,title,body,source UNINDEXED);
@@ -169,7 +173,8 @@ class Store:
         return found
 
     def cost_rows(self, campaign=None):
-        query = """SELECT calls.*, api_costs.snapshot FROM calls
+        query = """SELECT calls.*, telemetry.details, api_costs.snapshot FROM calls
+                   LEFT JOIN telemetry ON calls.id=telemetry.ticket
                    LEFT JOIN api_costs ON calls.id=api_costs.ticket"""
         params = ()
         if campaign is not None:
@@ -335,7 +340,17 @@ class Budget:
                 db.execute("INSERT INTO cost_holds VALUES(?,?)", (ticket, hold))
             return ticket
 
-    def end(self, ticket, start, usage, external=False, *, web=False, synthetic=False):
+    def end(
+        self,
+        ticket,
+        start,
+        usage,
+        external=False,
+        *,
+        web=False,
+        synthetic=False,
+        failure=None,
+    ):
         with self.store.db() as db:
             reserve, model, step = db.execute(
                 "SELECT reserve, model, step FROM calls WHERE id=?", (ticket,)
@@ -349,6 +364,10 @@ class Budget:
                 and cache <= inp
             )
             api_cost = costs.estimate(model, usage, web=web, synthetic=synthetic)
+            db.execute(
+                "INSERT INTO telemetry VALUES(?,?)",
+                (ticket, encode(costs.telemetry(usage, web, failure))),
+            )
             db.execute(
                 "INSERT INTO api_costs(ticket,snapshot) VALUES(?,?)",
                 (ticket, encode(api_cost)),
@@ -423,7 +442,7 @@ def agent(prompt, schema, route, timeout, web, usage, monitor=None):
             rc, out, err = process(route["command"], root, timeout, req)
             try:
                 data = json.loads(out)
-                usage.update(data.get("usage", {}))
+                usage.update(costs.adapter_usage(data.get("usage", {})))
             finally:
                 if rc:
                     raise Pause("Adapter failed: " + err[-350:])

@@ -20,9 +20,11 @@ python3 harness.py --plan --topic "Open questions in graph theory"
 
 Profiles control [target selection](docs/running.md#how-target-selection-works) and search structure. New campaigns have no default token, API dollar or five-hour ceiling. The harness keeps accounting even with the spending guards disabled. The account meter is read only when requested. The wall clock, search limits and launch count remain in force.
 
+For broad discovery, budget one web scout and up to one web-disabled batch assessment. Recognized specific requests use the combined scout. A narrow discovery repair can consume one more launch, including when it fails. All of these count against the existing limits and can reduce the room for solver work. A paused run can resume from a saved response when a guard is raised. A valid skip is terminal.
+
 The solver limit covers the proof tree and all its descendants for one investigation. The campaign launch cap covers every stage across all queued targets, including source checks, reviewers, repairs, synthesis and formalization. A campaign may pause before exhausting the solver limit to preserve room for review.
 
-For one approach with no proof repair, use `--workers 1 --strategies 1 --search 2 --repairs 0 --cap 8`. To inspect a target before investing in proof search, use `--cap 2`. If the target clears the initial review, the director pauses before starting solvers.
+For one approach with no proof repair, use `--workers 1 --strategies 1 --search 2 --repairs 0 --cap 8`. To inspect a target before proof search, allow two launches for a recognized specific target or three for broad discovery. A discovery repair can consume one of those slots before the initial review.
 
 ## Guard estimated API cost
 
@@ -51,6 +53,10 @@ python3 harness.py --live --name graph01 --area graphs \
 
 The controller reads the Codex account meter through the local app server before and after each launch and polls roughly every five seconds during execution. It leaves one point for reporting delays and requires another point for each active or proposed worker. At one point below the ceiling it stops active worker processes. A delayed meter update or a request already in progress can still exceed the target. A stopped worker may have consumed usage even if its token report is missing.
 
+For observation alone, use `--measure-usage`. It samples immediately before the first uncached launch attempt and at the end of that invocation. An unavailable reading leaves the measurement unknown and does not stop the investigation. The option adds no launch or spending limit. With `--usage-cap` the guard's own samples take precedence.
+
+Read `meter.used_points` in `usage.json`. The value is `null` when the window changes, readings decrease, a sample is unavailable or usage reaches 100%. Check `meter.reason`. A change from 100% to 100% cannot establish zero consumption. Compare benchmarks only when there is headroom.
+
 The meter includes other activity on the same account. For a clean measurement, avoid concurrent sessions. Compare `five_hour.baseline`, `latest` and `used_points` in `usage.json`. The log in `runs/live/<name>.window.json` preserves samples across the campaign. Rounded percentages cannot establish an exact per-worker bill.
 
 The guard pauses when readings are unavailable, the window resets or a reading decreases. For a transient outage, resume with the same cap after access returns. Use a new campaign after a reset. The guard is optional and unavailable for demos and external adapters.
@@ -65,6 +71,7 @@ The run's `usage.json` includes a campaign ledger, durations, prompt sizes, repo
 | `--cost-cap` | Off | Guard estimated API charges across all campaign launches, including web fees. |
 | `--tokens` | Off | Limits reservations in the campaign’s accounting units. |
 | `--raw-tokens` | Off | Count all input and output tokens equally. |
+| `--measure-usage` | Off | Observe the five-hour account meter without a spending guard. |
 | `--usage-cap` | Off | Guard the increase in the five-hour Codex meter. |
 | `--reserve` | 8,000 | Reserves at least this many tokens per worker. Large prompts increase the reservation. |
 | `--seconds` | 3,600 | Limits elapsed time per invocation. |
@@ -97,6 +104,10 @@ python3 harness.py --stats
 Use a campaign name for all its investigations or a queued job name such as `batch01-2` for that job alone. Pass the original `--root` if you changed the storage location. Both commands read the local ledger without launching workers. The `api_costs` section of `--stats` groups totals by campaign, investigation, role and model.
 
 ### How to read the estimates
+
+Each launch's `telemetry` contains reported counters, uncached input, reasoning output when available, and observed web metadata. Reasoning tokens are already included in output. Search call IDs and normalized queries are hashed. Source IDs use a host and path hash. Result sizes reflect reported bytes or the size of serialized result data. Unknown fields remain unavailable. The ledger omits raw tool queries, returned text and private reasoning. Research evidence can contain public search terms, links and excerpts.
+
+`observed` summarizes the job's counters and repeated query hashes. An observed query count can differ from the number of billable calls. A repeated hash alone cannot establish avoidable fees. For discovery costs through initial review, see [discovery statistics](docs/running.md#inspect-discovery).
 
 In `usage.json`, `investigation_api_cost` covers this job and `api_cost` covers the campaign through the time of the report. Each entry in `records` has an `api_cost` breakdown with a model, rate date, token charges, web call count and fee. The ledger saves this breakdown when each launch ends, so later price changes leave recorded costs intact.
 
@@ -131,13 +142,13 @@ When a [partial search continues](docs/running.md#continue-a-partial-search), th
 python3 harness.py --live --continue graph01 --search 15 --cap 24 --tokens 200000 --usage-cap 15
 ```
 
-Choose a higher cumulative `--search` limit. Leave `--cap` and `--tokens` unchanged or raise them to accommodate the work and review reserves. Previously metered investigations require an explicit `--usage-cap`. Each new extension starts its own five-hour guard at the first new launch. A retry keeps its five-hour baseline, search limit, launch limit and token allowance. An existing dollar guard carries over across extensions. You may explicitly raise the cumulative dollar target after a cost pause. The account window itself continues normally.
+Choose a higher cumulative `--search` limit. Leave `--cap` and `--tokens` unchanged or raise them to accommodate the work and review reserves. Previously usage-capped investigations require an explicit `--usage-cap`. Each new extension starts its own five-hour guard at the first new launch. A retry keeps its five-hour baseline, search limit, launch limit and token allowance. An existing dollar guard carries over across extensions. You may explicitly raise the cumulative dollar target after a cost pause. The account window itself continues normally.
 
 The `continuation` entry in `usage.json` gives incremental costs and charged units. The top-level ledger includes the entire investigation. Under `continuations/<search-limit>/`, the director archives the previous reports, records the extension's meter samples in `window.json` when enabled and writes per-worker estimates to `additional.md`.
 
 ## Offline dispatch audit
 
-Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy responses and the actual scheduler. The byte counts measure UTF-8 prompt text. They exclude schemas, tool calls, internal instructions and model output.
+Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy responses and the actual scheduler. These scenarios supply a fully assessed exact question and bypass live web requests. They do not measure broad discovery costs. The byte counts measure UTF-8 prompt text. They exclude schemas, tool calls, internal instructions and model output.
 
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|

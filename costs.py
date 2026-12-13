@@ -1,8 +1,10 @@
 """Standard API-equivalent USD estimates, independent of the dispatch budget."""
 
+import hashlib
 import json
 from collections import defaultdict
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 # https://developers.openai.com/api/docs/pricing
 # Integer billionths of a dollar per token. One USD per million = 1,000 here.
@@ -23,10 +25,130 @@ def valid(n):
     return type(n) is int and n >= 0
 
 
+def adapter_usage(data):
+    # Only counters and billing metadata may cross the adapter boundary.
+    if not isinstance(data, dict):
+        return {}
+    malformed = any(
+        k in data and not valid(data[k])
+        for k in (
+            "input_tokens",
+            "cached_input_tokens",
+            "cache_write_input_tokens",
+            "web_search_calls",
+            "output_tokens",
+        )
+    )
+    if malformed:
+        data = dict(data, partial_stream=True)
+    return {
+        k: v
+        for k, v in data.items()
+        if (valid(v) and k.endswith(("_tokens", "_calls")))
+        or (k in ("model", "cache_write_ttl") and isinstance(v, str))
+        or (k in ("partial_stream", "inferred_model") and type(v) is bool)
+    }
+
+
+def hashed(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def receipt(item):
+    action = item.get("action")
+    if not isinstance(action, dict):
+        action = {}
+    queries = (
+        action.get("queries")
+        or item.get("queries")
+        or [action.get("query") or item.get("query")]
+    )
+    if not isinstance(queries, list):
+        queries = [queries]
+    hashes = sorted(
+        {
+            hashed(" ".join(q.casefold().split()))
+            for q in queries
+            if isinstance(q, str) and q.strip()
+        }
+    )
+    results = item.get("results", action.get("results"))
+    sources = action.get("sources") or item.get("sources") or results
+    urls = [action.get("url"), item.get("url")]
+    if isinstance(sources, list):
+        urls.extend(s.get("url") if isinstance(s, dict) else s for s in sources)
+    ids = set()
+    for url in urls:
+        if isinstance(url, str):
+            try:
+                p = urlsplit(url)
+                if p.scheme in ("http", "https") and p.hostname:
+                    ids.add(p.hostname + "/" + hashed(p.path))
+            except ValueError:
+                continue
+    size = item.get("result_bytes")
+    if not valid(size):
+        size = (
+            len(json.dumps(results, ensure_ascii=False, separators=(",", ":")).encode())
+            if results is not None
+            else None
+        )
+    return dict(
+        query_hashes=hashes or None, sources=sorted(ids) or None, result_bytes=size
+    )
+
+
+def telemetry(usage, web, failure):
+    inp, cached = usage.get("input_tokens"), usage.get("cached_input_tokens")
+    writes = usage.get("cache_write_input_tokens", 0)
+    return dict(
+        web_enabled=web,
+        failure=failure,
+        partial_stream=bool(usage.get("partial_stream")),
+        counters={k: v for k, v in usage.items() if valid(v)},
+        uncached_input_tokens=inp - cached - writes
+        if valid(inp) and valid(cached) and valid(writes) and cached + writes <= inp
+        else None,
+        reasoning_output_tokens=usage.get(
+            "reasoning_output_tokens", usage.get("reasoning_tokens")
+        ),
+        searches=usage.get("search_receipts"),
+    )
+
+
+def observed(rows):
+    info = [row.get("telemetry") or {} for row in rows]
+    queries = [
+        h
+        for t in info
+        for s in t.get("searches") or []
+        for h in s.get("query_hashes") or []
+    ]
+    reasoning = [
+        t["reasoning_output_tokens"]
+        for t in info
+        if valid(t.get("reasoning_output_tokens"))
+    ]
+    completed = [s for t in info for s in t.get("searches") or [] if s["completed"]]
+    known_searches = sum(
+        (row.get("api_cost") or {}).get("web_search_calls") or 0 for row in rows
+    )
+    return dict(
+        web_calls_with_queries=sum(bool(s["query_hashes"]) for s in completed),
+        known_web_calls=known_searches,
+        known_reasoning_tokens=sum(reasoning),
+        unknown_reasoning_launches=len(rows) - len(reasoning),
+        known_uncached_input=sum(t.get("uncached_input_tokens") or 0 for t in info),
+        observed_queries=len(queries),
+        repeated_queries=len(queries) - len(set(queries)),
+    )
+
+
 def codex_usage(stdout, success):
     """Use the latest cumulative turn counters and distinct completed search IDs."""
     totals = {}
     started, completed = set(), set()
+    receipts = {}
     incomplete = not success
     turn_done = False
     model = None
@@ -53,6 +175,11 @@ def codex_usage(stdout, success):
             data = event.get("usage")
             if isinstance(data, dict):
                 totals = {k: v for k, v in data.items() if valid(v)}
+                nested = data.get("output_tokens_details")
+                if isinstance(nested, dict) and valid(nested.get("reasoning_tokens")):
+                    totals.setdefault(
+                        "reasoning_output_tokens", nested["reasoning_tokens"]
+                    )
                 if isinstance(data.get("model"), str):
                     model = data["model"]
                 if any(
@@ -81,6 +208,14 @@ def codex_usage(stdout, success):
             if not isinstance(key, str) or not key:
                 incomplete = True
                 continue
+            old = receipts.setdefault(key, {})
+            old.update(
+                {
+                    k: v
+                    for k, v in receipt(item).items()
+                    if v is not None or k not in old
+                }
+            )
             if kind == "item.completed" and item.get("status") not in (
                 "failed",
                 "cancelled",
@@ -92,6 +227,11 @@ def codex_usage(stdout, success):
     # No raw queries, private text or result contents enter the cost ledger.
     if model:
         totals["model"] = model
+    if receipts:
+        totals["search_receipts"] = [
+            dict(call_hash=hashed(k), completed=k in completed, **v)
+            for k, v in receipts.items()
+        ]
     reported = totals.get("web_search_calls")
     if reported is not None and reported < len(completed):
         incomplete = True
@@ -173,6 +313,7 @@ def estimate(model, usage, *, web, synthetic=False, legacy=False):
 def attach(rows):
     """Load the price snapshot saved at completion. Old rows have no search log."""
     for row in rows:
+        row["telemetry"] = json.loads(row.pop("details", None) or "null")
         saved = row.pop("snapshot")
         if saved is not None:
             row["api_cost"] = json.loads(saved)
@@ -285,6 +426,38 @@ def markdown(rows, title):
         "",
         "These estimates use standard API prices. Subscription usage and provider invoices may differ.",
     ]
+    if any(r.get("telemetry") for r in rows):
+        lines.extend(
+            [
+                "",
+                "## Reported tokens and search activity",
+                "",
+                "| ID | Uncached input | Cached input | Output | Reasoning in output | Queries observed |",
+                "|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for row in rows:
+            t = row.get("telemetry") or {}
+            counts = t.get("counters", {})
+            values = [
+                row["id"],
+                t.get("uncached_input_tokens"),
+                counts.get("cached_input_tokens"),
+                counts.get("output_tokens"),
+                t.get("reasoning_output_tokens"),
+                observed([row])["observed_queries"] or None,
+            ]
+            lines.append(
+                "| "
+                + " | ".join(str(v) if v is not None else "—" for v in values)
+                + " |"
+            )
+        lines.extend(
+            [
+                "",
+                "A dash means no observation. Reasoning is included in output. One search call may contain several queries.",
+            ]
+        )
     issues = defaultdict(list)
     for r in rows:
         for reason in r["api_cost"]["incomplete"]:
