@@ -10,7 +10,7 @@ import threading
 import time
 from functools import lru_cache
 
-from runtime import POLL_SECONDS, Pause, encode, stamp, write
+from runtime import POLL_SECONDS, BudgetExhausted, Pause, encode, stamp, write
 
 
 def _read(method, params):
@@ -233,7 +233,7 @@ class Window:
             remaining = self._sample("before " + step)
             # Leave one point for reporting lag and a point for each concurrent call.
             if remaining < 2 + len(self.active):
-                raise Pause("Five-hour usage cap has insufficient headroom")
+                raise BudgetExhausted("Five-hour usage cap has insufficient headroom")
             self.active.add(step)
 
     def poll(self):
@@ -243,7 +243,9 @@ class Window:
             if time.monotonic() - self.last >= POLL_SECONDS:
                 self._sample("active")
             if self.data["latest"] >= self.data["ceiling"] - 1:
-                raise Pause("Stopping active worker near the five-hour usage cap")
+                raise BudgetExhausted(
+                    "Stopping active worker near the five-hour usage cap"
+                )
 
     def finish(self, step):
         with self.lock:

@@ -19,7 +19,7 @@ Profile        Which difficulty range and search structure fit this question?
 Budget         Which spending guards and time limits should apply?
 ```
 
-If the investigation starts from a broad area, compare candidate questions by significance, the evidence that they remain open and the specificity of the proposed first step. Limit the investigation to one well-defined target at a time.
+If the investigation starts from a broad area, compare candidate questions by significance, the evidence that they remain open and the specificity of the proposed first step. Use [automatic discovery](docs/running.md#persistent-discovery) to try further candidates when screening fails. Keep the chosen target fixed once proof search begins. Treat the saved candidate pool as unverified leads.
 
 ## Establish what is known
 

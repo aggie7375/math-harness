@@ -22,6 +22,14 @@ class Pause(RuntimeError):
     """Stop dispatch without losing work or resetting a campaign budget."""
 
 
+class BudgetExhausted(Pause):
+    """A resource guard stopped the run. Preserve checkpoints for resume."""
+
+
+# Keep the accounting rule identical for admission, reports and resume.
+DISCOVERY_SQL = "(role IN ('scout','assessor','discovery_repair') OR (role='priority' AND step LIKE 'before%'))"
+
+
 def encode(obj):
     return json.dumps(
         obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
@@ -91,6 +99,8 @@ class Store:
                 ticket INTEGER PRIMARY KEY REFERENCES calls(id), snapshot TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS cost_holds(ticket INTEGER PRIMARY KEY REFERENCES calls(id),hold INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS leads(job,identity,display,source,reason,score,profile,epoch,PRIMARY KEY(job,identity));
+            CREATE TABLE IF NOT EXISTS candidates(identity,job,area,epoch,body,checksum,PRIMARY KEY(identity,job));
+            CREATE TABLE IF NOT EXISTS strategies(job,round,profile,area,policy,field,fresh,eligible,cleared,PRIMARY KEY(job,round));
             CREATE TABLE IF NOT EXISTS discoveries(job PRIMARY KEY,report);
             CREATE TABLE IF NOT EXISTS public_cache(key PRIMARY KEY,epoch,body,checksum);
             CREATE TABLE IF NOT EXISTS telemetry(ticket INTEGER PRIMARY KEY REFERENCES calls(id),details TEXT NOT NULL);
@@ -242,29 +252,58 @@ class Budget:
                     raise Pause("Keep --tokens on a guarded campaign")
                 if prior["cost_cap"] is not None and cost_cap is None:
                     raise Pause("Keep --cost-cap on a guarded campaign")
+        self.discovery_limit = None
+        self.campaign_cap = None
+        self.proof_reserve = 0
+        self.token_reserve = 0
         self.deadline = time.monotonic() + seconds
 
     def remaining(self):
         left = int(self.deadline - time.monotonic())
         if left < 1:
-            raise Pause("Wall clock limit reached")
+            raise BudgetExhausted("Wall clock limit reached")
         return min(left, self.timeout)
 
-    def _used(self):
+    def counts(self, db):
+        return db.execute(
+            f"""SELECT count(*),coalesce(sum(charged),0),
+            coalesce(sum(CASE WHEN {DISCOVERY_SQL} THEN 1 ELSE 0 END),0)
+            FROM calls WHERE campaign=?""",
+            (self.name,),
+        ).fetchone()
+
+    def available(self, counts, discovery=False):
+        total, _, used = counts
+        if self.discovery_limit is None:
+            return self.cap - total
+        slots = self.discovery_limit - used if discovery else self.cap - (total - used)
+        if discovery and self.cap - (total - used) < self.proof_reserve:
+            return 0
+        return (
+            min(
+                slots,
+                self.campaign_cap - total - (self.proof_reserve if discovery else 0),
+            )
+            if self.campaign_cap
+            else slots
+        )
+
+    def capacity(self, reserve, *, discovery=False):
         with self.store.db() as db:
-            return db.execute(
-                "SELECT count(*), coalesce(sum(charged),0) FROM calls WHERE campaign=?",
-                (self.name,),
-            ).fetchone()
+            counts = self.counts(db)
+        slots = self.available(counts, discovery)
+        return (
+            min(
+                slots,
+                (self.tokens - counts[1] - (self.token_reserve if discovery else 0))
+                // reserve,
+            )
+            if self.tokens is not None
+            else slots
+        )
 
     def free(self):
-        return self.cap - self._used()[0]
-
-    def capacity(self, reserve):
-        launches, used = self._used()
-        if self.tokens is None:
-            return self.cap - launches
-        return min(self.cap - launches, (self.tokens - used) // reserve)
+        return self.capacity(1)
 
     def begin(self, job, step, role, model, message, reserve):
         if self.window:
@@ -280,12 +319,19 @@ class Budget:
         self.remaining()
         with self.store.db() as db:
             db.execute("BEGIN IMMEDIATE")
-            count, used = db.execute(
-                "SELECT count(*),coalesce(sum(charged),0) FROM calls WHERE campaign=?",
-                (self.name,),
-            ).fetchone()
-            if count >= self.cap:
-                raise Pause("Campaign call cap reached")
+            counts = self.counts(db)
+            used = counts[1]
+            discovery = role in ("scout", "assessor", "discovery_repair") or (
+                role == "priority" and step.startswith("before")
+            )
+            if self.available(counts, discovery) <= 0:
+                if (
+                    self.discovery_limit
+                    and discovery
+                    and counts[2] >= self.discovery_limit
+                ):
+                    raise BudgetExhausted("Discovery launch cap reached")
+                raise BudgetExhausted("Campaign call cap reached")
             prior = db.execute(
                 "SELECT tokens,cost_cap FROM limits WHERE campaign=?", (self.name,)
             ).fetchone()
@@ -294,8 +340,14 @@ class Budget:
                 or (prior[1] is not None and self.cost_cap is None)
             ):
                 raise Pause("Cannot remove a saved campaign guard")
-            if self.tokens is not None and used + reserve > self.tokens:
-                raise Pause("Insufficient token allowance for another reservation")
+            if (
+                self.tokens is not None
+                and used + reserve + (self.token_reserve if discovery else 0)
+                > self.tokens
+            ):
+                raise BudgetExhausted(
+                    "Insufficient token allowance for another reservation"
+                )
             if self.cost_cap is not None:
                 try:
                     if db.execute(
@@ -316,6 +368,8 @@ class Budget:
                         role in ("scout", "priority", "referee"),
                     )
                 except ValueError as e:
+                    if str(e).startswith("Cost cap reached"):
+                        raise BudgetExhausted(str(e)) from e
                     raise Pause(str(e)) from e
             db.execute(
                 "INSERT OR REPLACE INTO limits VALUES(?,?,?)",
@@ -350,6 +404,7 @@ class Budget:
         web=False,
         synthetic=False,
         failure=None,
+        purpose=None,
     ):
         with self.store.db() as db:
             reserve, model, step = db.execute(
@@ -366,7 +421,10 @@ class Budget:
             api_cost = costs.estimate(model, usage, web=web, synthetic=synthetic)
             db.execute(
                 "INSERT INTO telemetry VALUES(?,?)",
-                (ticket, encode(costs.telemetry(usage, web, failure))),
+                (
+                    ticket,
+                    encode(dict(costs.telemetry(usage, web, failure), purpose=purpose)),
+                ),
             )
             db.execute(
                 "INSERT INTO api_costs(ticket,snapshot) VALUES(?,?)",

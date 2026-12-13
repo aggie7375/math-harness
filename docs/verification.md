@@ -36,6 +36,8 @@ python3 replay.py
 
 The [regression suite](../test_harness.py) skips the real Lean test unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional computation libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
 
+The [automatic discovery tests](../test_pursuit.py) exercise strategy rotation, out-of-band carryover, a fresh pool check, multiple initial literature decisions, continuation, cumulative launch limits, profile widths and stagnation. A scripted Economy run reaches a sixth fresh round with `--until-selected` and an increased discovery allowance. These cases demonstrate control flow. Real clearance rates and cost savings require live matched trials.
+
 The [discovery tests](../test_discovery.py) use simulated scout, assessor, repair and reviewer responses. They cover local replay, field diagnostics, duplicate conflicts, partial histories, explicit exclusions, query redaction and budgeted recovery. Compare matched live runs by profile and scope before estimating savings. Record invalid acceptances against independently checked cases, include all missed targets in costs and report the fraction of interpretable meter readings.
 
 The [novelty tests](../test_novelty.py) simulate scholarly and GitHub responses. They cover worker permissions, statement identifiers, abstract delivery, restricted results, version history, local document extraction and access failures. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).

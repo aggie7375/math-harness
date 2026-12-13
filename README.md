@@ -32,13 +32,17 @@ Use public topics only. Short search terms go to external services. The reviewer
 
 A profile sets the difficulty of questions the scout looks for and the size of the proof search. Economy is the default. Token, dollar and five-hour guards are **off by default** for new campaigns. You can combine them with any profile.
 
-| Profile | Target score | Parallel workers | Strategies | Solver attempts | Total launches |
-|---|---:|---:|---:|---:|---:|
-| Economy | 0–35 | 2 | 2 | 5 | 12 |
-| Balanced | 36–65 | 3 | 3 | 8 | 18 |
-| Intensive | 66–100 | 4 | 4 | 14 | 32 |
+| Profile | Target score | Parallel workers | Strategies | Solver attempts | Discovery launches | Investigation launches |
+|---|---:|---:|---:|---:|---:|---:|
+| Economy | 0–35 | 2 | 2 | 5 | 10 | 12 |
+| Balanced | 36–65 | 3 | 3 | 8 | 16 | 18 |
+| Intensive | 66–100 | 4 | 4 | 14 | 24 | 32 |
 
-For broad requests, a web scout proposes up to three questions. The director checks each against local history and public sources. A single assessor rates the remaining questions with web access disabled. The director [ranks them locally](docs/running.md#how-target-selection-works) and sends only the winner for independent literature review. A malformed lead can be dropped while its valid siblings continue.
+**Automatic discovery** uses `--profile` and optionally `--area`. It checks the local candidate pool, screens new leads in batches, ranks the survivors and reviews eligible questions in order. If none clears literature review, the next round changes strategy. The director starts proof search on the first cleared question and stays with it.
+
+Economy allows up to five fresh rounds of three leads. Balanced allows eight of four, and Intensive allows twelve of five. Launch and spending limits can stop discovery earlier. Add `--until-selected` to remove the round limit for one automatic investigation. The launch limits, time limit, spending guards and stop after three consecutive fresh rounds without a new assessed lead still apply. [See how discovery works](docs/running.md#persistent-discovery).
+
+**Explicit inputs** such as `--topic` retain single-pass selection and the original shared launch limit of 12, 18 or 32. Use `--area` to narrow automatic discovery.
 
 For a recognized specific conjecture, the scout assesses that question alone. A difficulty mismatch is reported without changing the target. Difficulty scores are estimates of obstacles.
 
@@ -47,13 +51,13 @@ For a recognized specific conjecture, the scout assesses that question alone. A 
 Preview the limits before spending model credits.
 
 ```sh
-python3 harness.py --plan --topic "Open problems on roots of graph polynomials"
+python3 harness.py --plan --profile economy --area graphs --until-selected --measure-usage
 ```
 
 Live investigations require a signed-in Codex CLI or a configured provider adapter. To let the harness choose a question, supply a profile on its own. The first example runs until completion, a structural or time limit, or a pause. The second adds an optional five-hour guard.
 
 ```sh
-python3 harness.py --live --profile economy --name discovery01
+python3 harness.py --live --profile economy --area graphs --name discovery01 --until-selected --measure-usage
 ```
 
 ```sh
@@ -100,6 +104,7 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | File | Contents |
 |---|---|
 | `dossier.md` | Statements, proofs, source reports, objections and decisions |
+| `round-*.json` and `proof-search.json` | Each round’s ranking and review decisions, and the first solver launch |
 | `discovery.json` | Candidate decisions, validation counts, query reuse and discovery costs through initial review |
 | `attempts/<ticket>.json` | Local discovery responses, field errors, usage and hashes, including rejected responses |
 | `selection.json` and `calibration.json` | Candidate ratings, selected question and the historical adjustments used for this run |
@@ -119,11 +124,12 @@ python3 harness.py --costs graph01
 Use the same `--root` across investigations so discovery can avoid prior attempts, including partial searches. For a question tracked elsewhere, add `--exclude-id 'arXiv:1234.56789#Conjecture-2'` to a new plan and run. [Inspect a rejected scout](docs/running.md#inspect-discovery) before spending more credits.
 
 ```sh
+python3 harness.py --candidate-pool
 python3 harness.py --discovery-history
 python3 harness.py --stats
 ```
 
-The discovery statistics include misses and report the cost per question that cleared literature review. An undefined ratio appears as `null`. [Record independent reviews](docs/running.md#record-independent-reviews) to track success rates, costs per outcome, strategy performance and prediction accuracy. The reports apply standard API prices to observed usage. They flag missing data and keep dollar estimates separate from the five-hour subscription meter.
+The candidate pool retains unused leads for other profiles. Reuse always requires fresh screening and independent literature review. The discovery statistics include misses and report the cost per question that cleared literature review. An undefined ratio appears as `null`. [Record independent reviews](docs/running.md#record-independent-reviews) to track success rates, costs per outcome, strategy performance and prediction accuracy. The reports apply standard API prices to observed usage. They flag missing data and keep dollar estimates separate from the five-hour subscription meter.
 
 ## Further reading
 

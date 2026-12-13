@@ -183,6 +183,62 @@ def plan(text):
     )
 
 
+def discovery_plan(candidate):
+    """Use bounded public citation data, independent of proof notes or prompt text."""
+    spec = target_plan(candidate, None)
+
+    def phrases(value):
+        return [
+            part.strip()[:65]
+            for part in re.split(r"[,;]", value)
+            if re.fullmatch(r"[\w .’'\-–]+", part)
+            and fold(part) not in ("", "unknown", "none")
+        ]
+
+    authors = phrases(candidate.get("authors", ""))[:3] or spec["names"]
+    terms = phrases(candidate.get("keywords", ""))[:2]
+    if not terms and candidate.get("title"):
+        terms = topic_terms(candidate["title"][:200], authors)
+    fallback = [
+        t
+        for t in spec["topic"]
+        if not re.search(
+            r"\b(?:brackets?|denote[sd]?|notation|equation|definition|section|page)\b",
+            t,
+        )
+    ]
+    terms = terms or fallback
+    title_terms = topic_terms(candidate.get("title", "")[:200], authors)
+    if not terms:
+        terms = topic_terms(
+            re.sub(
+                r"\b(?:brackets?|denote[sd]?|notation|equation|definition|section|page)\b",
+                " ",
+                candidate["statement"],
+                flags=re.I,
+            ),
+            authors,
+        )
+    spec.update(names=authors, topic=terms)
+    if not spec["identifier"]:
+        match = re.match(
+            r"^(?:arxiv:)?(\d{4}\.\d{4,5})(?:v\d+)?#", candidate["identity"], re.I
+        )
+        if match:
+            spec["identifier"] = match[1]
+    spec["queries"] = []
+    for query in (
+        [spec["identifier"]] if spec["identifier"] else [],
+        terms,
+        authors + ([spec["tag"]] if spec["tag"] else terms[:1])
+        if authors
+        else title_terms,
+    ):
+        if query and query not in spec["queries"]:
+            spec["queries"].append(query)
+    return spec
+
+
 def target_plan(frozen, previous):
     """Retain the original title only for the same cited question."""
     current = plan(" ".join(frozen[k] for k in ("statement", "identity", "primary")))

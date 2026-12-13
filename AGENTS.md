@@ -19,15 +19,19 @@ Use this guide from the repository root, alongside `harness.py`. Start with the 
 
 Confirm the requested model and provider are available. For Codex workers, check `codex --version` and sign-in status with `codex login status`. Use `--model gpt-6.3-astra` when requested. Respect explicit model and effort choices. Use a trusted local `--routes` file for role overrides. Never silently substitute a model. Check `python3 -B harness.py --tools` for available experiments.
 
-| Profile | Discovery score | Workers | Strategies | Solver attempts | Depth | Repairs | Total launches |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| economy | 0–35 | 2 | 2 | 5 | 2 | 1 | 12 |
-| balanced | 36–65 | 3 | 3 | 8 | 2 | 1 | 18 |
-| intensive | 66–100 | 4 | 4 | 14 | 3 | 2 | 32 |
+| Profile | Score | Workers | Strategies | Solvers | Depth | Repairs | Rounds × leads | Discovery calls | Investigation calls |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| economy | 0–35 | 2 | 2 | 5 | 2 | 1 | 5 × 3 | 10 | 12 |
+| balanced | 36–65 | 3 | 3 | 8 | 2 | 1 | 8 × 4 | 16 | 18 |
+| intensive | 66–100 | 4 | 4 | 14 | 3 | 2 | 12 × 5 | 24 | 32 |
+
+The two launch limits apply to automatic investigations. An explicit `--cap` further limits their combined total. An explicit topic, slice or queue keeps the original shared limit in the final column. The profile’s solver count is a separate upper bound.
 
 Economy is the default. Specify a profile alone for automatic discovery, optionally narrowed with `--area`. Use consistent area labels across runs. For a specific conjecture add `--topic` with the authors, versioned source, locator, exact statement and quantifiers. Preserve the question even if its estimated difficulty differs from the profile. Never weaken the target to obtain a solution.
 
-For broad discovery with an established root, inspect `--discovery-history` there before choosing a topic. Supply repeatable `--exclude-id` values for additional known identities in other histories. Keep the same exclusions on a retry. For new work the harness screens up to three leads, batches the surviving assessments with web disabled and independently reviews the selected target. Let the director handle these steps. Do not commission a second scout or manually repeat its searches.
+For automatic discovery use `--profile` with an optional `--area`. Add `--until-selected` when asked to keep looking for a suitable question through the available resources. A single invocation handles pool reuse, strategy changes, screening, assessment and independent reviews. Never loop the CLI manually or add `--continuous` for this purpose. An explicit `--topic` keeps its single-pass behavior. Inspect `--candidate-pool` and `--discovery-history` under the established root. Use repeatable `--exclude-id` values for other histories.
+
+Use `--discovery-rounds` for a specific round bound, `--candidates-per-round` for a smaller batch, `--discovery-cap` for discovery launches and `--investigation-cap` for subsequent work. Keep all requested guards intact on retries. Removing the round limit leaves launch, time, spending and stagnation limits in force. A profile never escalates automatically.
 
 Preview the exact configuration with `--plan`. This example uses shell variables for a new investigation. Replace them with the selected values.
 
@@ -58,8 +62,8 @@ For a requested five-hour measurement, use `--measure-usage` on the plan and run
 ## Inspect discovery failures
 
 - Read `discovery.json`, `pause.json` and `attempts/<ticket>.json`. Run `python3 -B harness.py --replay-scout "$ROOT/live/$NAME/attempts/1.json"` with the actual scout ticket. Replay validates locally and cannot launch a worker. A rejected receipt is diagnostic material. Keep it private and separate from accepted evidence.
-- Check candidate index, field, error code, conflicts, corrected fields, excluded identities and source gaps. One bad candidate can coexist with a valid shortlist. A valid skip, a filtered batch and an empty difficulty band are terminal results. Never replace a requested question.
-- The director may spend one guarded, web-disabled repair on existing data. Repeating a rejected submission under the same name will not launch another web scout for staged jobs. Do not start a new job to bypass this limit. A fresh investigation requires authorization.
+- Check candidate index, field, error code, conflicts, corrected fields, excluded identities and source gaps. During automatic discovery a valid skip or a failed literature review may end one round. Keep monitoring the same invocation until the director finishes or pauses. Read `round-*.json`, `discovery.json` and the named initial review in `status.json`. A saved score cannot authorize proof search.
+- Allow the director one guarded, web-disabled repair on existing data. A malformed batch with no safe recovery pauses. Inspect `pause.json` for `blocked` or `budget_exhausted`. A completed `discovery_exhausted` result records stagnation or a round limit. No fresh job, cap increase, profile escalation or replacement of a specific question is implied.
 - For efficiency comparisons use `--stats` → `discovery`. Compare the same scope and profile. Include skips, failed launches and repair costs. Separate proof outcomes from discovery yield. Query overlap is evidence of repetition only. Missing events leave overlap unknown.
 
 ## Resume or continue
@@ -80,6 +84,7 @@ Read `live/<name>/status.json`, `dossier.md`, `tree.json`, `usage.json` and `cos
 
 - State the exact question, source, profile, model, outcome and stopping reason. Separate prior claims, partial deductions, remaining gaps, candidate proofs and verified facts. A clear search cannot establish novelty. `human_review` still requires independent assessment.
 - Summarize strategies, meaningful progress, experiments, solver attempts, fresh launches, retries, cache hits and elapsed time. Parallel worker durations overlap. Distinguish branch count from process launches.
+- Report fresh rounds, pool reuse, strategy changes, review outcomes and the discovery and investigation launch ledgers separately. A `proof_search_started` marker records dispatch, while `partial` and `human_review` describe later outcomes.
 - Include the number of submitted, valid and eligible leads, the reason for any exclusions, repair count, initial clearance and discovery cost. Report known uncached, cached and reasoning tokens separately. Reasoning is part of output.
 - Give API-equivalent token and web fees, observed search count, total and requested five-hour usage. Use the ledger for per-worker details. Search fees are already included in totals. If `total_usd` is null, give the known subtotal and identify missing telemetry. Keep estimates separate from actual invoices.
 - For extensions, report `usage.json`’s `continuation` figures separately from campaign totals. Link the relevant evidence, including `continuations/<limit>/additional.md`. State the root, job name and any recommended next step.

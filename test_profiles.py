@@ -113,7 +113,10 @@ class ProfileTests(unittest.TestCase):
     def test_profiles_and_independent_guards(self):
         for name, cap in zip(profiles.BANDS, [12, 18, 32]):
             plan = json.loads(self.cli("--plan", "--profile", name))
-            self.assertEqual(plan["campaign_call_limit"], cap)
+            self.assertEqual(plan["investigation_launches"], cap)
+            self.assertEqual(
+                plan["campaign_call_limit"], cap + profiles.DISCOVERY[name][2]
+            )
             self.assertIsNone(plan["token_allowance"])
             self.assertIsNone(plan["cost_cap_usd"])
             self.assertIsNone(plan["usage_cap_points"])

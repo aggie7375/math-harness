@@ -71,7 +71,9 @@ def campaign(
                     "identity", "skipped"
                 )
                 if selection.exists()
-                else json.loads(screen.read_text())["output"]["identity"]
+                else json.loads(screen.read_text())["output"].get(
+                    "identity", "unselected"
+                )
                 if screen.exists()
                 else ("benchmark" if suite else "preflight")
             )
@@ -79,8 +81,10 @@ def campaign(
             print(job, result, run.dir / "dossier.md")
             index += 1
             if continuous or index < len(unique) * cycles:
+                if cfg.automatic and budget.capacity(cfg.reserve, discovery=True) < 1:
+                    break
                 minimum = (
-                    (3 if cfg.profile else 2)
+                    (0 if cfg.automatic else 3 if cfg.profile else 2)
                     + max(1, int(cfg.blind) * 2)
                     + 4
                     + 2 * int(cfg.lean)
@@ -94,7 +98,15 @@ def campaign(
                     print("Stopping before another target. Review capacity reserved.")
                     break
                 if len(statuses) >= 3 and all(
-                    s["status"] in ("duplicate", "skipped", "uncertain")
+                    s["status"]
+                    in (
+                        "duplicate",
+                        "skipped",
+                        "uncertain",
+                        "discovery_exhausted",
+                        "budget_exhausted",
+                        "blocked",
+                    )
                     for s in statuses[-3:]
                 ):
                     break
@@ -201,6 +213,34 @@ def main():
         action="store_true",
         help="Repeat until stop, stagnation or campaign budget",
     )
+    p.add_argument(
+        "--until-selected",
+        action="store_true",
+        help="Remove the automatic round limit. Launch, time, spending and stagnation guards still apply.",
+    )
+    p.add_argument(
+        "--discovery-rounds", type=int, help="Maximum fresh automatic discovery rounds"
+    )
+    p.add_argument(
+        "--candidates-per-round",
+        type=int,
+        help="Automatic shortlist width within the profile maximum",
+    )
+    p.add_argument(
+        "--discovery-cap",
+        type=int,
+        help="Discovery launches, including initial reviews and repair",
+    )
+    p.add_argument(
+        "--investigation-cap",
+        type=int,
+        help="Automatic investigation launches after clearance",
+    )
+    choice.add_argument(
+        "--candidate-pool",
+        action="store_true",
+        help="Inspect saved research candidates without launching workers",
+    )
     p.add_argument("--cycles", type=int, default=1)
     p.add_argument("--wait", type=int, default=10)
     for key in (
@@ -220,6 +260,41 @@ def main():
     ):
         p.add_argument("--" + key.replace("_", "-"), type=int)
     args = p.parse_args()
+    automatic = bool(
+        args.profile
+        and not any(
+            (
+                args.topic,
+                args.queue,
+                args.slice is not None,
+                args.demo,
+                args.benchmark,
+                args.continue_name,
+            )
+        )
+    )
+    controls = args.until_selected or any(
+        v is not None
+        for v in (
+            args.discovery_rounds,
+            args.discovery_cap,
+            args.candidates_per_round,
+            args.investigation_cap,
+        )
+    )
+    if controls and (not automatic or args.cycles != 1 or args.continuous):
+        p.error(
+            "Use discovery controls with --profile and optional --area for one automatic investigation"
+        )
+    if args.candidate_pool:
+        if args.live or args.preflight or args.plan:
+            p.error("Inspect candidates separately from a run")
+        from candidate_pool import pool_records
+
+        if not (args.root / "live/research.sqlite").is_file():
+            p.error("No live research history under this root")
+        print(json.dumps(pool_records(Store(args.root / "live")), indent=2))
+        return
     if args.replay_scout or args.discovery_history:
         if args.live or args.plan or args.preflight:
             p.error("Inspect discovery separately from a run")
@@ -351,6 +426,28 @@ def main():
             if k in Config.__dataclass_fields__ and k != "routes" and v is not None
         }
     )
+    if automatic:
+        saved = args.root / "live" / valid_name(args.name) / "run.json"
+        original = json.loads(saved.read_text()) if saved.exists() else {}
+        if not saved.exists() or original.get("automatic"):
+            if args.discovery_cap is None and original:
+                opts["discovery_cap"] = original["discovery_cap"]
+            if args.cap is None and original:
+                args.cap = original["campaign_cap"]
+            usage = saved.parent / "usage.json"
+            if args.investigation_cap is None and original and usage.exists():
+                args.investigation_cap = json.loads(usage.read_text())["call_limit"]
+            opts.update(
+                automatic=True,
+                campaign_cap=args.cap,
+                cap=args.investigation_cap
+                if args.investigation_cap is not None
+                else profiles.LIMITS[args.profile]["cap"],
+            )
+        elif controls:
+            p.error(
+                "Use a fresh name for persistent discovery. This investigation used single-pass discovery."
+            )
     if args.demo or args.benchmark:
         opts["profile"] = None
     elif args.live:
@@ -382,18 +479,32 @@ def main():
             + 2
             + (2 + cfg.lean_repairs if cfg.lean else 0)
         )
+        total = cfg.cap
+        if cfg.automatic:
+            total = min(
+                cfg.cap + cfg.discovery_cap,
+                cfg.campaign_cap or cfg.cap + cfg.discovery_cap,
+            )
+            worst = worst - 4 + cfg.discovery_cap
         print(
             json.dumps(
                 dict(
                     profile=cfg.profile,
+                    automatic=cfg.automatic,
+                    until_selected=cfg.until_selected,
+                    discovery_rounds=cfg.discovery_rounds,
+                    discovery_launches=cfg.discovery_cap,
+                    candidates_per_round=cfg.candidates_per_round,
+                    investigation_launches=cfg.cap if cfg.automatic else None,
+                    combined_launch_limit=total,
                     target_difficulty=profiles.BANDS.get(cfg.profile),
                     strategies=cfg.strategies,
                     solver_launches=cfg.search,
                     depth=cfg.depth,
                     draft_repairs=cfg.repairs,
                     cost_cap_usd=cfg.cost_cap / costs.NANO if cfg.cost_cap else None,
-                    max_calls_per_target=worst,
-                    campaign_call_limit=cfg.cap,
+                    max_calls_per_target=min(worst, total) if cfg.automatic else worst,
+                    campaign_call_limit=total,
                     max_simultaneous_calls=cfg.workers,
                     token_allowance=cfg.tokens,
                     usage_cap_points=cfg.usage_cap,
@@ -408,7 +519,7 @@ def main():
                     reservation_floor=cfg.reserve,
                     wall_seconds=cfg.seconds,
                     warning="Some paths pause before completion."
-                    if cfg.cap < worst
+                    if total < worst
                     else "Wall time and any optional spending guards still apply.",
                 ),
                 indent=2,

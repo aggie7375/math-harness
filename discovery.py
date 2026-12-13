@@ -22,14 +22,18 @@ def replay(path):
     document = read(path)
     p = document.get("packet", document) if isinstance(document, dict) else {}
     if "output" not in p:
-        return scouting.inspect(document)
+        return scouting.inspect(document, limit=5)
     if p.get("role") != "scout" or p.get("output_hash") != digest(encode(p["output"])):
         raise ValueError("Expected an intact scout receipt")
     fixed = document.get("specific_request", False)
     return scouting.diagnose(
         "scout",
         p["output"],
-        dict(specific_request=fixed, locator=document.get("locator", {})),
+        dict(
+            specific_request=fixed,
+            locator=document.get("locator", {}),
+            **({"width": document["width"]} if document.get("width") else {}),
+        ),
     )
 
 
@@ -45,6 +49,7 @@ def capture(run, packet, inputs, measured):
         packet=packet,
         measured=measured,
         locator=inputs.get("locator", {}),
+        width=inputs.get("width"),
         specific_request=inputs.get("specific_request", False),
         diagnostic={k: v for k, v in audit.items() if k != "accepted"},
         usable=audit["accepted"] is not None,
@@ -58,6 +63,8 @@ def capture(run, packet, inputs, measured):
                 "SELECT details FROM telemetry WHERE ticket=?", (ticket,)
             ).fetchone()[0]
         )
+        if packet["role"] == "assessor":
+            details["batch_size"] = len(inputs["leads"])
         details["validation"] = (
             "rejected"
             if not record["usable"]
@@ -241,8 +248,14 @@ def shortlist(run, scout_input):
     run.discovery["scope"] = (
         "exact" if scout_input["specific_request"] else report["scope"]
     )
+    return assess_batch(run, report, blocked, specific=scout_input["specific_request"])
+
+
+def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=False):
     candidates = report["candidates"]
-    run.discovery["valid"] = len(candidates)
+    run.discovery["valid"] = run.discovery.get("valid", 0) + (
+        0 if pooled else len(candidates)
+    )
     run.discovery["outcome"] = "valid_skip" if not candidates else "screening"
     for item in report.get("exclusions", []):
         remember(run, item, "excluded")
@@ -254,18 +267,32 @@ def shortlist(run, scout_input):
     leads = []
     for c in candidates:
         key = scouting.identity(c["identity"])
-        if key in blocked and (
-            not scout_input["specific_request"] or blocked[key] == "explicit"
-        ):
+        if key in blocked and (not specific or blocked[key] == "explicit"):
             run.discovery["leads"].append(
                 dict(identity=c["identity"], reason="history", detail=blocked[key])
             )
-            remember(run, c, "history")
+            if not run.cfg.automatic:
+                remember(run, c, "history")
             continue
-        if scout_input["specific_request"]:
+        if run.cfg.automatic and c.get("tractability", "").strip().casefold() in (
+            "none",
+            "no route",
+            "unassessed",
+        ):
+            remember(run, c, "no_tractable_route")
+            run.discovery["leads"].append(
+                dict(identity=c["identity"], reason="no_tractable_route")
+            )
+            continue
+        if specific:
             ready.append(c)
             continue
-        spec = novelty.target_plan(c, run.novelty.get("topic"))
+        spec = (
+            novelty.discovery_plan(c)
+            if run.cfg.automatic
+            else novelty.target_plan(c, run.novelty.get("topic"))
+        )
+        run.lead_specs[c["identity"]] = spec
         report_key = digest(encode(spec))
         if report_key not in run.lead_reports:
             path = run.dir / ("lead-" + report_key + ".json")
@@ -276,7 +303,7 @@ def shortlist(run, scout_input):
             if (run.cfg.home / (run.budget.name + ".stop")).exists():
                 raise Pause("Campaign stopped")
             run.lead_reports[report_key] = novelty.screen(
-                path, spec, run.budget.deadline, store=run.store
+                path, spec, run.budget.deadline, store=None if pooled else run.store
             )
         evidence = run.lead_reports[report_key]
         if evidence["decision"] != "review":
@@ -304,7 +331,11 @@ def shortlist(run, scout_input):
         kept.append(c)
     if leads:
         assessment = run.ask(
-            "assess", "assessor", leads=leads, weights=profiles.WEIGHTS
+            "assess" + suffix,
+            "assessor",
+            leads=leads,
+            weights=profiles.WEIGHTS,
+            **({"width": run.cfg.candidates_per_round} if run.cfg.automatic else {}),
         )
         by_index = {a["index"]: a for a in assessment["assessments"]}
         for i, c in enumerate(kept):
@@ -383,8 +414,20 @@ def summarize(run, rows):
     details["validation"] = dict(counts)
     details["scouts"] = sum(r["role"] == "scout" for r in rows)
     details["repairs"] = sum(r["role"] == "discovery_repair" for r in rows)
-    discovery_rows = [r for r in rows if r["role"] in ROLES or r["step"] == "before"]
+    discovery_rows = [
+        r for r in rows if r["role"] in ROLES or r["step"].startswith("before")
+    ]
     details["api_cost"] = costs.summary(discovery_rows)
+    details["reviewed"] = sum(r["role"] == "priority" for r in discovery_rows)
+    details["assessment_batches"] = [
+        dict(
+            ticket=r["id"],
+            size=(r.get("telemetry") or {}).get("batch_size"),
+            usd=r["api_cost"]["total_usd"],
+        )
+        for r in discovery_rows
+        if r["role"] == "assessor"
+    ]
     details["seconds"] = round(sum(r["duration"] or 0 for r in discovery_rows), 3)
     details["observed"] = costs.observed(discovery_rows)
     details["uncached_input"] = (
@@ -441,6 +484,27 @@ def analytics(store):
             reasons.update(c["reason"] for c in x["leads"])
         return dict(
             jobs=n,
+            assessments_by_size={
+                str(size): dict(
+                    batches=len(batch),
+                    known_usd=round(sum(t["usd"] or 0 for t in batch), 9),
+                    incomplete=sum(t["usd"] is None for t in batch),
+                )
+                for size in range(1, 6)
+                if (
+                    batch := [
+                        t
+                        for x in items
+                        for t in x.get("assessment_batches", [])
+                        if t["size"] == size
+                    ]
+                )
+            },
+            fresh_rounds=sum(x.get("fresh_rounds", min(x["scouts"], 1)) for x in items),
+            pool_clearances=sum(
+                bool(x.get("pool_selection") and x.get("cleared")) for x in items
+            ),
+            stop_states=dict(Counter(x["status"] for x in items)),
             scouts=scouts,
             valid_candidates=valid,
             selected=sum(x.get("selected", False) for x in items),
@@ -466,7 +530,7 @@ def analytics(store):
             cleared_per_100_jobs=100 * cleared / n if n else None,
             repairs=sum(x["repairs"] for x in items),
             retries_per_100_scouts=100
-            * sum(max(x["scouts"] - 1, 0) for x in items)
+            * sum(max(x["scouts"] - x.get("fresh_rounds", 1), 0) for x in items)
             / scouts
             if scouts
             else None,

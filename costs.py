@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal
 from urllib.parse import urlsplit
 
@@ -93,8 +93,14 @@ def receipt(item):
             if results is not None
             else None
         )
+    kind = action.get("type")
     return dict(
-        query_hashes=hashes or None, sources=sorted(ids) or None, result_bytes=size
+        action=kind
+        if kind in ("search", "open_page", "find_in_page", "open", "find")
+        else None,
+        query_hashes=hashes or None,
+        sources=sorted(ids) or None,
+        result_bytes=size,
     )
 
 
@@ -134,6 +140,8 @@ def observed(rows):
         (row.get("api_cost") or {}).get("web_search_calls") or 0 for row in rows
     )
     return dict(
+        actions=dict(Counter(s.get("action") or "unknown" for s in completed)),
+        repeat_candidates=sum(bool(s.get("possible_repeat")) for s in completed),
         web_calls_with_queries=sum(bool(s["query_hashes"]) for s in completed),
         known_web_calls=known_searches,
         known_reasoning_tokens=sum(reasoning),
@@ -232,6 +240,22 @@ def codex_usage(stdout, success):
             dict(call_hash=hashed(k), completed=k in completed, **v)
             for k, v in receipts.items()
         ]
+        seen = set()
+        for item in totals["search_receipts"]:
+            if (
+                item["completed"]
+                and item["query_hashes"]
+                and item["sources"]
+                and item["result_bytes"] is not None
+            ):
+                fingerprint = (
+                    item["action"],
+                    tuple(item["query_hashes"]),
+                    tuple(item["sources"]),
+                    item["result_bytes"],
+                )
+                item["possible_repeat"] = fingerprint in seen
+                seen.add(fingerprint)
     reported = totals.get("web_search_calls")
     if reported is not None and reported < len(completed):
         incomplete = True

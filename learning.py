@@ -2,6 +2,7 @@
 
 import json
 
+import candidate_pool
 import costs as pricing
 import discovery
 import outcomes
@@ -127,6 +128,7 @@ def analytics(store):
     )
     return dict(
         discovery=discovery.analytics(store),
+        discovery_strategies=candidate_pool.performance(store),
         observed=pricing.observed(rows),
         research=outcomes.statistics(store, rows),
         status_by_area=counts,

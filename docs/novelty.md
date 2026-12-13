@@ -17,14 +17,16 @@ Give the authors, title, exact conjecture number and arXiv ID or DOI where possi
 
 The planner separates the author list, statement number, mathematical topic and source ID. For example, “Huang, Zhang and Chen, A note on tree-cycle Ramsey numbers” yields all three surnames and the terms `ramsey`, `tree` and `cycle`. Separating the words also finds titles containing “tree–odd-cycle.” Common phrases such as “every odd integer” and “finite simple” carry little information on their own. The literature check retains the original title terms when the selected source ID, statement number and authors agree.
 
+Automatic scouts provide title, surnames and mathematical keywords separately. Public queries use a source ID, mathematical phrases and author names with a numbered locator where available. For example, `q-Narayana` and `unimodality` describe the subject better than the notation phrase `brackets denote`. The planner filters common notation terms from the fallback phrases. The candidate's statement and source still control the question under review.
+
 OpenAlex gets a direct DOI filter for the original arXiv identifier and up to three additional arXiv papers named in the topic. The ranking considers title overlap, authors and references to the target. A bibliography entry alone cannot trigger a prior-proof warning.
 
 ## Interpret the decision
 
 | Decision | Meaning | Live behavior |
 |---|---|---|
-| `possible_prior` | A public claim appears to address this target. | Stop with `uncertain`. Check the claimed scope before spending more. |
-| `insufficient` | Fewer than two scholarly services returned usable search responses, or there were no usable terms. | Stop with `uncertain`. Check connectivity and identifiers. |
+| `possible_prior` | A public claim appears to address this target. | Block the candidate. A specific request stops with `uncertain`. |
+| `insufficient` | Fewer than two scholarly services returned usable search responses, or there were no usable terms. | Block the candidate. Inspect service coverage and identifiers. |
 | `review` | The automated search found no direct conflict that warrants an immediate stop. | Require the literature reviewer to check the target before any solver starts. |
 
 A claim can be wrong, withdrawn, partial or about a different version. The automated screen cannot certify an open problem. It does not assign `prior` from a keyword match. Verify the original question in its dated source. Check for later corrections.
@@ -43,16 +45,19 @@ The automated `scope_hint` field helps prioritize comparisons. It cannot decide 
 
 ## When the checks run
 
-1. For a recognized named or numbered question, DOI or arXiv ID in a live topic, the initial search runs before the scout. A likely resolution can therefore cost **zero model launches**. For a broad area, a scout proposes up to three candidates. The director filters prior attempts and checks public sources for each remaining lead. A possible resolution or insufficient coverage blocks that lead. A single web-disabled assessor rates the survivors and the director [ranks them by profile](running.md#how-target-selection-works).
+1. For a recognized named or numbered question, DOI or arXiv ID in a live topic, the initial search runs before the scout. A likely resolution can therefore cost **zero model launches**. For automatic discovery the director checks the pool, then requests up to three, four or five leads per fresh round according to the profile. The director filters prior attempts and checks public sources for each remaining lead. A possible resolution or insufficient coverage blocks that lead. A single web-disabled assessor rates the survivors and the director [ranks them by profile](running.md#how-target-selection-works).
 2. The harness checks the selected statement, identity and primary source before proof search. It reuses the initial report when the search terms and identifiers match. Otherwise it searches again. A locator such as `#Conjecture-1` preserves the original title and authors when the scout restates the mathematics without them. The scout and reviewer receive source links and evidence directly in their prompts.
 3. For an unavailable service, the reviewer must log a domain-specific fallback query. Missing fallback records block solver dispatch. The reviewer must return `uncertain` for unresolved material gaps. A log entry alone cannot establish that a search was complete.
-4. A candidate that passes mathematical review receives a fresh check before handoff. A new conflict stops the handoff.
+4. If the initial reviewer finds prior work, insufficient evidence or a duplicate, automatic discovery tries the next eligible candidate. A specific request stays fixed.
+5. A candidate that passes mathematical review receives a fresh check before handoff. A new conflict stops the handoff.
 
 The run folder contains `novelty-topic.json`, `novelty-before.json` and `novelty-refresh.json` for the stages that performed searches. Each includes dated queries, response counts or errors, available abstracts, ranked leads and source links. Resuming the campaign checks the stored report digest and reuses the report for up to four hours. Start a new campaign after a coverage failure, expiry or change of screening format. The standalone command always performs a new search.
 
 ## Query reuse and freshness
 
 During initial screening, equivalent queries to the same service share a normalized hash. Successful public index responses can be reused within the same live root for four hours. The director verifies the checksum, classifies the records against the current question and preserves the oldest fetch time. A cache hit cannot extend the lifetime of the evidence. Failed lookups do not enter this cache. A saved stage receipt still records coverage gaps and requires any applicable fallback searches.
+
+A new pooled selection bypasses the query cache and refreshes the public screen. Prior literature clearances never transfer between jobs. Later reviewers have numbered receipt files. The final refresh uses the selected question’s citation and keywords.
 
 Broad discovery saves `lead-<hash>.json` for each distinct search plan. The winner can reuse that receipt for the initial review. The assessor gets up to two relevant abstracts per lead. It has no web access. A repair receives only the affected item and context. Standalone preflight and the independent final refresh bypass the shared query cache. Valid completed stage receipts can still be replayed on resume.
 

@@ -124,8 +124,24 @@ test_tight_cost_guard_then_explicit_increase (test_profiles.ProfileTests.test_ti
 test_token_limit_optional_but_sticky (test_profiles.ProfileTests.test_token_limit_optional_but_sticky) ... ok
 test_unchanged_inputs_and_tampered_evidence (test_profiles.ProfileTests.test_unchanged_inputs_and_tampered_evidence) ... ok
 test_unscoped_profile_discovery (test_profiles.ProfileTests.test_unscoped_profile_discovery) ... ok
+test_aged_pool_requires_fresh_screen_and_honors_exclusions (test_pursuit.Automatic.test_aged_pool_requires_fresh_screen_and_honors_exclusions) ... ok
+test_automatic_guard_and_resume_no_unintended_cap_raise (test_pursuit.Automatic.test_automatic_guard_and_resume_no_unintended_cap_raise) ... ok
+test_cli_scope_and_width (test_pursuit.Automatic.test_cli_scope_and_width) ... ok
+test_corrupt_round_cannot_trigger_more_calls (test_pursuit.Automatic.test_corrupt_round_cannot_trigger_more_calls) ... ok
+test_metadata_and_partial_results_survive_pool (test_pursuit.Automatic.test_metadata_and_partial_results_survive_pool) ... ok
+test_no_tractable_route_dropped_before_search (test_pursuit.Automatic.test_no_tractable_route_dropped_before_search) ... ok
+test_pool_must_refresh_despite_cached_prior_job (test_pursuit.Automatic.test_pool_must_refresh_despite_cached_prior_job) ... ok
+test_pool_recovers_other_profile_without_repeating_scout (test_pursuit.Automatic.test_pool_recovers_other_profile_without_repeating_scout) ... ok
+test_prior_then_uncertain_then_clear_and_continuation (test_pursuit.Automatic.test_prior_then_uncertain_then_clear_and_continuation) ... ok
+test_routing_learns_only_after_repeated_rounds (test_pursuit.Automatic.test_routing_learns_only_after_repeated_rounds) ... ok
+test_search_action_and_repeat_annotation (test_pursuit.Automatic.test_search_action_and_repeat_annotation) ... ok
+test_skip_filtered_and_rejected_then_new_round (test_pursuit.Automatic.test_skip_filtered_and_rejected_then_new_round) ... ok
+test_split_and_combined_limits (test_pursuit.Automatic.test_split_and_combined_limits) ... ok
+test_stagnation_even_without_round_limit (test_pursuit.Automatic.test_stagnation_even_without_round_limit) ... ok
+test_topic_phrases_replace_notation (test_pursuit.Automatic.test_topic_phrases_replace_notation) ... ok
+test_until_selected_crosses_default_without_new_target_after_success (test_pursuit.Automatic.test_until_selected_crosses_default_without_new_target_after_success) ... ok
 
 ----------------------------------------------------------------------
-Ran 125 tests in 6.798s
+Ran 141 tests in 7.561s
 
 OK

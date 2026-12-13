@@ -17,12 +17,14 @@ import novelty
 import outcomes
 import profiles
 import progress
+import pursuit
 import scouting
 from formal import Lean, formalize
 from learning import benchmark, policy
 from roles import BASE, ROLES, VENUES, schema, validate
 from runtime import (
     Budget,
+    BudgetExhausted,
     Pause,
     Store,
     agent,
@@ -56,6 +58,12 @@ class Config:
     context: int = 30000
     reserve: int = 8000
     cap: int = 12
+    automatic: bool = False
+    until_selected: bool = False
+    discovery_rounds: int | None = None
+    discovery_cap: int | None = None
+    candidates_per_round: int | None = None
+    campaign_cap: int | None = None
     tokens: int | None = None
     cost_cap: int | None = None
     profile: str | None = None
@@ -110,6 +118,40 @@ class Config:
             raise ValueError("Use a positive cost cap for live work")
         if self.profile is not None and self.profile not in profiles.LIMITS:
             raise ValueError("Unknown profile")
+        if self.automatic:
+            if self.demo or not self.profile:
+                raise ValueError("Persistent discovery needs a live research profile")
+            rounds, width, launches = profiles.DISCOVERY[self.profile]
+            if self.until_selected and self.discovery_rounds is not None:
+                raise ValueError("Use either --until-selected or --discovery-rounds")
+            if not self.until_selected and self.discovery_rounds is None:
+                self.discovery_rounds = rounds
+            if self.discovery_cap is None:
+                self.discovery_cap = launches
+            if self.candidates_per_round is None:
+                self.candidates_per_round = width
+            if (
+                not 1 <= self.candidates_per_round <= width
+                or min(
+                    self.discovery_cap,
+                    self.discovery_rounds if self.discovery_rounds is not None else 1,
+                    self.campaign_cap if self.campaign_cap is not None else 1,
+                )
+                < 1
+            ):
+                raise ValueError(
+                    "Use positive discovery limits and a batch within the profile maximum"
+                )
+        elif self.until_selected or any(
+            x is not None
+            for x in (
+                self.discovery_rounds,
+                self.discovery_cap,
+                self.candidates_per_round,
+                self.campaign_cap,
+            )
+        ):
+            raise ValueError("Discovery controls require automatic profile selection")
         if self.blind and self.strategies < 2:
             raise ValueError("Blind attempts require two strategies")
         for r in self.routes.values():
@@ -135,7 +177,7 @@ def valid_name(s):
 
 
 def new_budget(cfg, name, *, window_path=None):
-    return Budget(
+    budget = Budget(
         Store(cfg.home),
         valid_name(name),
         cfg.cap,
@@ -148,6 +190,12 @@ def new_budget(cfg, name, *, window_path=None):
         window_path=window_path,
         cost_cap=cfg.cost_cap,
     )
+    budget.discovery_limit = cfg.discovery_cap
+    budget.campaign_cap = cfg.campaign_cap
+    if cfg.automatic:
+        budget.proof_reserve = 4 + 2 * int(cfg.lean) + (2 if cfg.blind else 1)
+        budget.token_reserve = cfg.reserve * budget.proof_reserve
+    return budget
 
 
 class Run:
@@ -196,6 +244,9 @@ class Run:
         )
         self.lead_reports = {}
         self.baseline = None
+        self.initial_review = "before"
+        self.lead_specs = {}
+        self.search_phase = None
 
     def event(self, sender, recipient, kind, body):
         self.store.send(self.name, sender, recipient, kind, body)
@@ -330,6 +381,19 @@ class Run:
             with self.guard:
                 self.calls += 1
             try:
+                if cfg.automatic and role == "worker":
+                    with self.guard:
+                        if "phase" not in self.discovery:
+                            write(
+                                self.dir / "proof-search.json",
+                                dict(
+                                    status="proof_search_started",
+                                    identity=self.target["identity"],
+                                    review=self.initial_review,
+                                    ticket=ticket,
+                                ),
+                            )
+                            self.discovery["phase"] = "proof_search_started"
                 print(self.name, step, flush=True)
                 write(self.dir / (step + ".prompt.txt"), message)
                 if self.provider or cfg.demo:
@@ -360,6 +424,12 @@ class Run:
                     usage,
                     "command" in model,
                     failure=failure,
+                    purpose=self.search_phase
+                    or (
+                        dict(purpose="final_refresh" if step == "refresh" else role)
+                        if web
+                        else None
+                    ),
                     web=web,
                     synthetic=bool(self.provider or cfg.demo),
                 )
@@ -428,6 +498,16 @@ class Run:
             external_review="not established",
             evidence={k: p["output_hash"] for k, p in self.records.items()},
         )
+        if self.cfg.automatic:
+            summary["discovery"] = dict(
+                rounds=self.discovery["fresh_rounds"],
+                eligible=self.discovery["eligible"],
+                cleared=self.discovery["cleared"],
+                stop_reason=self.discovery.get("stop_reason"),
+            )
+        if self.cfg.automatic and self.discovery.get("cleared"):
+            summary["initial_review"] = self.initial_review
+            summary["pool_selection"] = self.discovery.get("pool_selection", False)
         if self.stages:
             summary["continuation"] = self.stages[-1]["search"]
         lines = [
@@ -525,8 +605,8 @@ class Run:
             notes.append(
                 (
                     "literature",
-                    encode(self.records["before"]["output"]),
-                    self.name + "/before.json",
+                    encode(self.records[self.initial_review]["output"]),
+                    self.name + "/" + self.initial_review + ".json",
                 )
             )
             if self.formal_receipt:
@@ -591,6 +671,16 @@ class Run:
                     "lean_bin",
                 )
             }
+            if not self.cfg.automatic:
+                for key in (
+                    "automatic",
+                    "until_selected",
+                    "discovery_cap",
+                    "discovery_rounds",
+                    "candidates_per_round",
+                    "campaign_cap",
+                ):
+                    conf.pop(key)
             if not self.cfg.exclude_ids:
                 conf.pop("exclude_ids")
             if self.cfg.profile is None:
@@ -602,6 +692,12 @@ class Run:
             if f.exists() and f.read_text() != encode(conf):
                 previous = json.loads(f.read_text())
                 previous.setdefault("raw_tokens", False)
+                if self.cfg.automatic and previous.get("automatic"):
+                    for limit in ("discovery_cap", "campaign_cap"):
+                        if conf[limit] is not None and conf[limit] >= (
+                            previous[limit] or 0
+                        ):
+                            previous[limit] = conf[limit]
                 adding_lean = not previous.get("lean") and self.cfg.lean
                 if adding_lean:
                     previous.update(
@@ -627,7 +723,16 @@ class Run:
                 TimeoutError,
                 subprocess.SubprocessError,
             ) as exc:
-                write(self.dir / "pause.json", dict(utc=stamp(), reason=str(exc)))
+                state = (
+                    "budget_exhausted"
+                    if isinstance(exc, BudgetExhausted)
+                    else "blocked"
+                )
+                self.discovery.update(status=state, stop_reason=str(exc))
+                write(
+                    self.dir / "pause.json",
+                    dict(utc=stamp(), status=state, reason=str(exc)),
+                )
                 raise
             finally:
                 report = self.store.report(self.budget.name)
@@ -641,6 +746,19 @@ class Run:
                     else None,
                     call_limit=self.budget.cap,
                 )
+                if self.cfg.automatic:
+                    with self.store.db() as db:
+                        total_calls, _, discovery_calls = self.budget.counts(db)
+                    report.update(
+                        discovery_calls=discovery_calls,
+                        investigation_calls=total_calls - discovery_calls,
+                        discovery_limit=self.cfg.discovery_cap,
+                        campaign_call_limit=min(
+                            self.cfg.cap + self.cfg.discovery_cap,
+                            self.cfg.campaign_cap
+                            or self.cfg.cap + self.cfg.discovery_cap,
+                        ),
+                    )
                 if self.budget.cost_cap:
                     total = report["api_cost"]["total_usd"]
                     report["cost_guard"] = dict(
@@ -717,7 +835,11 @@ class Run:
             raise Pause("Missing initial literature receipt")
         if self.staged and stage != "refresh":
             key = digest(encode(spec))
-            if stage == "before" and key in self.lead_reports and not path.exists():
+            if (
+                stage.startswith("before")
+                and key in self.lead_reports
+                and not path.exists()
+            ):
                 write(path, discovery.read(self.dir / ("lead-" + key + ".json")))
             report = novelty.screen(path, spec, self.budget.deadline, store=self.store)
         else:
@@ -735,7 +857,9 @@ class Run:
         report = None
         if not self.cfg.demo and not self.provider:
             previous = self.novelty.get("topic")
-            spec = novelty.target_plan(frozen, previous)
+            spec = self.lead_specs.get(frozen["identity"]) or novelty.target_plan(
+                frozen, previous
+            )
             if step == "before" and previous and previous["spec"] == spec:
                 report = previous
             else:
@@ -754,7 +878,12 @@ class Run:
         return result
 
     def discover(self):
-        if not self.cfg.demo and not self.provider and isinstance(self.topic, str):
+        if (
+            not self.cfg.automatic
+            and not self.cfg.demo
+            and not self.provider
+            and isinstance(self.topic, str)
+        ):
             spec = novelty.plan(self.topic)
             if spec["tag"] or spec["identifier"] or spec["named"]:
                 self.discovery["scope"] = "exact"
@@ -781,6 +910,8 @@ class Run:
                 weights=profiles.WEIGHTS,
                 specific_request="topic" in self.novelty,
             )
+        if self.cfg.automatic:
+            return pursuit.pursue(self, scout_input, prior)
         report = (
             discovery.shortlist(self, scout_input)
             if self.staged
@@ -865,6 +996,8 @@ class Run:
                 raise ValueError(
                     "Blind route must have a different model or executable"
                 )
+        if cfg.automatic and (self.dir / "proof-search.json").exists():
+            self.discovery["phase"] = "proof_search_started"
         self.tree = Search(self, frozen, self.plan)
         draft = self.tree.run()
         if cfg.blind and not self.tree.nodes["blind"]["history"]:
@@ -902,7 +1035,7 @@ class Run:
                 not (self.dir / f"repair-{n}.json").exists()
                 and self.budget.capacity(cfg.reserve) < minimum
             ):
-                raise Pause(
+                raise BudgetExhausted(
                     "Preserving incomplete draft. Insufficient room for repair and independent checks."
                 )
             alternates = compact(
@@ -951,7 +1084,7 @@ class Run:
                 not (self.dir / "lean-0.json").exists()
                 and self.budget.capacity(cfg.reserve) < 2
             ):
-                raise Pause(
+                raise BudgetExhausted(
                     "Written review complete. Reserve two calls for Lean and statement comparison."
                 )
             outcome, note = formalize(self, frozen, draft)

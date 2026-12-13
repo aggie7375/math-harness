@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 import progress
 from lab import experiment
 from roles import STRATEGIES, VARIANTS
-from runtime import Pause, digest, encode, write
+from runtime import BudgetExhausted, Pause, digest, encode, write
 
 
 def identity(task):
@@ -376,7 +376,7 @@ class Search:
                     4 + 2 * int(self.r.cfg.lean)
                 )
                 if spare < 1:
-                    raise Pause(
+                    raise BudgetExhausted(
                         "Reserve capacity for a draft and its mandatory review steps"
                     )
                 batch = batch[:spare]
@@ -428,7 +428,7 @@ class Search:
                 self.r.cfg.lean
             )
             if not room and not candidates:
-                raise Pause("Need capacity for synthesis and review")
+                raise BudgetExhausted("Need capacity for synthesis and review")
             write(gate, {"synthesize": room})
         if not json.loads(gate.read_text())["synthesize"]:
             return candidates[0]["answer"]

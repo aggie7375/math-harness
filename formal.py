@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from runtime import Pause, digest, process, write
+from runtime import BudgetExhausted, Pause, digest, process, write
 
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 DENIED = re.compile(
@@ -219,7 +219,9 @@ def formalize(run, target, draft):
             and not (run.dir / f"lean-{i}.json").exists()
             and run.budget.capacity(run.cfg.reserve) < 2
         ):
-            raise Pause("Reserve room for the Lean repair and statement comparison")
+            raise BudgetExhausted(
+                "Reserve room for the Lean repair and statement comparison"
+            )
         result = run.ask(
             f"lean-{i}",
             "formal",

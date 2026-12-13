@@ -8,6 +8,16 @@ import profiles
 from roles import schema
 
 BASE = ("identity", "primary", "statement")
+METADATA = ("title", "authors", "keywords", "field", "tractability", "partial_results")
+GUIDANCE = {
+    "economy": "Prefer elementary statements with few parameters, a cheap decisive falsification test, a concrete invariant, or a small gap after a strong partial result. Avoid general quotients, unbounded multi-parameter conjectures and deep machinery unless a short route is evident. Cheap examples alone do not make a proof easy.",
+    "balanced": "Seek one or two substantial obstacles with usable tools, a precise reduction or constructive route and a tractable special case.",
+    "intensive": "Seek important difficult questions with deep barriers and several independent routes, including structural reductions and computational tests.",
+}
+BROAD = """Find up to {width} independent published questions. Aim to fill the batch from different papers and authors within the requested area. Never pad it or invent a variant. Follow the routing hints.
+{guide}
+Before spending time on follow-ups, check for a plausible route and a difficulty fit. Give a short, concrete tractability signal for each lead. Use none when there is no plausible route so it can be screened out locally. Do not assign ratings, solve or perform a literature review. Verify each statement at the primary source with definitions and quantifiers. Give a versioned plain HTTP(S) URL and source-id#statement/subpart. Include the paper title, comma-separated author surnames, field and two comma-separated mathematical search phrases. Briefly describe known partial_results or say unknown.
+Only exclude for resolution when a claim clearly covers the whole question. Keep special cases, partial progress and uncertain overlap for independent review. Avoid supplied identities. Summarize exclusions. Use scope=discovery, select with viable leads or skip with an empty list."""
 DETAIL = ("impact", "attack", "family", "rationale", "ratings")
 URL = r"^https?://[^/\s]+/[^\s<>]*$"
 LEADS = """Find up to three distinct published questions fitting the request and profile.
@@ -73,7 +83,12 @@ def contract(role, inputs):
             full["properties"]["candidates"]["maxItems"] = 1
             return full, prompt + " Use only a plain URL in primary, without Markdown."
         props = full["properties"]
-        props["candidates"]["items"] = profiles.obj({k: fields[k] for k in BASE})
+        base = {k: fields[k] for k in BASE}
+        if "width" in inputs:
+            base.update({k: dict(type="string") for k in METADATA})
+            props["scope"] = dict(type="string", enum=["discovery"])
+            props["candidates"]["maxItems"] = inputs["width"]
+        props["candidates"]["items"] = profiles.obj(base)
         props["exclusions"] = dict(
             type="array",
             maxItems=6,
@@ -81,13 +96,21 @@ def contract(role, inputs):
                 dict(identity=dict(type="string"), reason=dict(type="string"))
             ),
         )
-        return profiles.obj(props), LEADS
+        return profiles.obj(props), (
+            BROAD.format(width=inputs["width"], guide=GUIDANCE[inputs["profile"]])
+            if "width" in inputs
+            else LEADS
+        )
     if role == "assessor":
         item = profiles.obj(
             dict(index=dict(type="integer"), **{k: fields[k] for k in DETAIL})
         )
         return profiles.obj(
-            dict(assessments=dict(type="array", maxItems=3, items=item))
+            dict(
+                assessments=dict(
+                    type="array", maxItems=inputs.get("width", 3), items=item
+                )
+            )
         ), ASSESS
     return profiles.obj(
         dict(
@@ -101,7 +124,7 @@ def issue(i, field, code):
     return dict(index=i, field=field, code=code)
 
 
-def inspect(data, *, full=False, count=None, exact=False):
+def inspect(data, *, full=False, count=None, exact=False, limit=3):
     """Return validated siblings and indexed diagnostics. Never turn an invalid batch into a skip."""
     assessment = count is not None
     key = "assessments" if assessment else "candidates"
@@ -130,7 +153,7 @@ def inspect(data, *, full=False, count=None, exact=False):
             return reject("bad_envelope")
         if exact and data["scope"] != "exact":
             return reject("scope_mismatch")
-        if len(items) > (1 if exact or data["scope"] == "exact" else 3):
+        if len(items) > (1 if exact or data["scope"] == "exact" else limit):
             return reject("bad_count")
         if data.get("decision") != ("select" if items else "skip"):
             return reject("decision_mismatch")
@@ -170,6 +193,8 @@ def inspect(data, *, full=False, count=None, exact=False):
         details = assessment or full or bool(set(c) & set(DETAIL))
         required = set(DETAIL) if details else set()
         required.update(("index",) if assessment else BASE)
+        if not assessment:
+            required.update(set(c) & set(METADATA))
         if set(c) - required:
             errors.append(issue(i, "candidate", "extra_fields"))
         for field in sorted(required):
@@ -299,8 +324,16 @@ def diagnose(role, data, inputs):
         data,
         full=fixed,
         exact=fixed,
+        limit=inputs.get("width", 3),
         count=len(inputs["leads"]) if role == "assessor" else None,
     )
+    if (
+        role == "scout"
+        and "width" in inputs
+        and report["accepted"]
+        and data["scope"] != "discovery"
+    ):
+        report.update(accepted=None, errors=[issue(None, "scope", "scope_mismatch")])
     if fixed and report["accepted"] and data["candidates"]:
         wanted = inputs.get("locator", {})
         c = data["candidates"][0]

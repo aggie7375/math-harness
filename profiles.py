@@ -9,6 +9,8 @@ LIMITS = {
     "balanced": dict(workers=3, strategies=3, search=8, depth=2, repairs=1, cap=18),
     "intensive": dict(workers=4, strategies=4, search=14, depth=3, repairs=2, cap=32),
 }
+# Fresh rounds, leads per round and discovery launches including initial reviews.
+DISCOVERY = {"economy": (5, 3, 10), "balanced": (8, 4, 16), "intensive": (12, 5, 24)}
 BANDS = {"economy": (0, 35), "balanced": (36, 65), "intensive": (66, 100)}
 WEIGHTS = dict(
     proof_complexity=20,
@@ -108,7 +110,7 @@ def score(ratings):
     return (sum(ratings[k] * w for k, w in WEIGHTS.items()) + 50) // 100
 
 
-def validate_scout(data):
+def validate_scout(data, limit=3):
     if (
         not isinstance(data, dict)
         or set(data) != {"decision", "scope", "comparison", "candidates"}
@@ -120,7 +122,7 @@ def validate_scout(data):
     items = data["candidates"]
     if (
         not isinstance(items, list)
-        or len(items) > (1 if data["scope"] == "exact" else 3)
+        or len(items) > (1 if data["scope"] == "exact" else limit)
         or data["decision"] != ("select" if items else "skip")
     ):
         raise ValueError("Bad candidate count or decision")
@@ -145,7 +147,7 @@ def validate_scout(data):
 
 
 def choose(data, profile, history, exact=False):
-    validate_scout(data)
+    validate_scout(data, DISCOVERY[profile][1])
     fixed = exact or data["scope"] == "exact"
     if fixed and len(data["candidates"]) > 1:
         raise ValueError("A specific request must have only one candidate")

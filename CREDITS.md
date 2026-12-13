@@ -12,7 +12,7 @@ python3 harness.py --plan --topic "Open questions in graph theory"
 
 ## Choose a profile
 
-| Profile | Target difficulty | Concurrent workers | Strategies | Solver launches | Depth | Draft repairs | Campaign launches |
+| Profile | Target difficulty | Concurrent workers | Strategies | Solver launches | Depth | Draft repairs | Investigation launches |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `economy` | 0–35 | 2 | 2 | 5 | 2 | 1 | 12 |
 | `balanced` | 36–65 | 3 | 3 | 8 | 2 | 1 | 18 |
@@ -20,11 +20,25 @@ python3 harness.py --plan --topic "Open questions in graph theory"
 
 Profiles control [target selection](docs/running.md#how-target-selection-works) and search structure. New campaigns have no default token, API dollar or five-hour ceiling. The harness keeps accounting even with the spending guards disabled. The account meter is read only when requested. The wall clock, search limits and launch count remain in force.
 
-For broad discovery, budget one web scout and up to one web-disabled batch assessment. Recognized specific requests use the combined scout. A narrow discovery repair can consume one more launch, including when it fails. All of these count against the existing limits and can reduce the room for solver work. A paused run can resume from a saved response when a guard is raised. A valid skip is terminal.
+### Automatic discovery spending
 
-The solver limit covers the proof tree and all its descendants for one investigation. The campaign launch cap covers every stage across all queued targets, including source checks, reviewers, repairs, synthesis and formalization. A campaign may pause before exhausting the solver limit to preserve room for review.
+| Profile | Fresh rounds | Leads per round | Discovery launches | Investigation launches | Combined maximum |
+|---|---:|---:|---:|---:|---:|
+| Economy | 5 | 3 | 10 | 12 | 22 |
+| Balanced | 8 | 4 | 16 | 18 | 34 |
+| Intensive | 12 | 5 | 24 | 32 | 56 |
 
-For one approach with no proof repair, use `--workers 1 --strategies 1 --search 2 --repairs 0 --cap 8`. To inspect a target before proof search, allow two launches for a recognized specific target or three for broad discovery. A discovery repair can consume one of those slots before the initial review.
+Automatic discovery starts with `--profile` and an optional `--area`. Scouts, batched assessments, one optional discovery repair and initial literature reviews draw from the discovery allowance. Proof workers, synthesis, referees, draft repairs, final refresh, integration and formalization share the investigation allowance. A failed launch counts. Replaying a saved response is free. The solver limit covers the proof tree and all descendants.
+
+Round counts are ceilings. A new scout requires room for a scout, assessor and reviewer. The controller also reserves capacity for at least one solver and four review launches, with an extra solver for blind work and two launches for Lean when requested. This reservation applies to launch counts and the token reservation floor. It cannot guarantee the investigation fits the remaining dollar, account or time limits. Every initial review draws a launch. Some campaigns reach a spending limit before their last possible round.
+
+An explicit `--cap` is a hard combined ceiling across both stages. The product of rounds and leads describes the largest fresh shortlist across rounds, regardless of how many actually pass screening. `--until-selected` removes only the round limit. Preview the effective limits before committing credits.
+
+```sh
+python3 harness.py --plan --profile economy --until-selected --discovery-cap 14 --investigation-cap 12 --cap 24
+```
+
+With an explicit `--topic`, `--slice` or `--queue`, the profile's investigation limit covers all stages together by default. A specific question uses a combined scout after its preliminary screen. Use `--cap 2` to limit a specific run to two launches. A discovery repair can take one of those slots. All modes share optional campaign spending guards across stages.
 
 ## Guard estimated API cost
 
@@ -67,7 +81,12 @@ The run's `usage.json` includes a campaign ledger, durations, prompt sizes, repo
 
 | Control | Default | Behavior |
 |---|---:|---|
-| `--cap` | 12 | Counts launches, including failed attempts. |
+| `--cap` | Profile dependent | Hard combined launch limit, including failed attempts. |
+| `--discovery-cap` | 10 | Automatic discovery launches through initial review. |
+| `--investigation-cap` | 12 | Automatic investigation launches after clearance. |
+| `--discovery-rounds` | 5 | Fresh automatic rounds. Mutually exclusive with `--until-selected`. |
+| `--candidates-per-round` | 3 | Reduce automatic batch width within the chosen profile. |
+| `--until-selected` | Off | Remove the automatic round limit. Three consecutive fresh rounds without a newly assessed lead stop discovery. |
 | `--cost-cap` | Off | Guard estimated API charges across all campaign launches, including web fees. |
 | `--tokens` | Off | Limits reservations in the campaign’s accounting units. |
 | `--raw-tokens` | Off | Count all input and output tokens equally. |
@@ -107,7 +126,9 @@ Use a campaign name for all its investigations or a queued job name such as `bat
 
 Each launch's `telemetry` contains reported counters, uncached input, reasoning output when available, and observed web metadata. Reasoning tokens are already included in output. Search call IDs and normalized queries are hashed. Source IDs use a host and path hash. Result sizes reflect reported bytes or the size of serialized result data. Unknown fields remain unavailable. The ledger omits raw tool queries, returned text and private reasoning. Research evidence can contain public search terms, links and excerpts.
 
-`observed` summarizes the job's counters and repeated query hashes. An observed query count can differ from the number of billable calls. A repeated hash alone cannot establish avoidable fees. For discovery costs through initial review, see [discovery statistics](docs/running.md#inspect-discovery).
+`observed` summarizes the job's counters and repeated query hashes. Each launch reports the assigned search purpose where known. Automatic initial reviews also identify the candidate and round. Observed provider actions distinguish search, open and find when the event includes that information. Matching actions with the same query hashes, source IDs and result size within a launch are flagged for inspection. The harness does not suppress or discount them. A scout can cover several leads, so a single search may have no reliable candidate attribution.
+
+An observed query count can differ from the number of billable calls. A repeated hash alone cannot establish avoidable fees. For discovery costs through initial review, see [discovery statistics](docs/running.md#inspect-discovery).
 
 In `usage.json`, `investigation_api_cost` covers this job and `api_cost` covers the campaign through the time of the report. Each entry in `records` has an `api_cost` breakdown with a model, rate date, token charges, web call count and fee. The ledger saves this breakdown when each launch ends, so later price changes leave recorded costs intact.
 
@@ -143,6 +164,8 @@ python3 harness.py --live --continue graph01 --search 15 --cap 24 --tokens 20000
 ```
 
 Choose a higher cumulative `--search` limit. Leave `--cap` and `--tokens` unchanged or raise them to accommodate the work and review reserves. Previously usage-capped investigations require an explicit `--usage-cap`. Each new extension starts its own five-hour guard at the first new launch. A retry keeps its five-hour baseline, search limit, launch limit and token allowance. An existing dollar guard carries over across extensions. You may explicitly raise the cumulative dollar target after a cost pause. The account window itself continues normally.
+
+For an automatic continuation, `--cap` remains a combined cumulative limit. Completed discovery launches count against it. With no new cap, the existing limits apply. No new discovery round is scheduled.
 
 The `continuation` entry in `usage.json` gives incremental costs and charged units. The top-level ledger includes the entire investigation. Under `continuations/<search-limit>/`, the director archives the previous reports, records the extension's meter samples in `window.json` when enabled and writes per-worker estimates to `additional.md`.
 

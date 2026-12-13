@@ -13,7 +13,10 @@ def read(path):
 
 def verify_history(folder, status, attempts):
     """Check the original packets before archiving or admitting any new work."""
-    required = {"screen", "before"}
+    review = valid_name(status.get("initial_review", "before"))
+    required = {review}
+    if not status.get("pool_selection"):
+        required.add("screen")
     evidence = status["evidence"]
     if not required.issubset(evidence):
         raise ValueError("Continuation needs the original scout and literature review")
@@ -31,7 +34,9 @@ def verify_history(folder, status, attempts):
         workers += packet["role"] == "worker"
         if step in required and time.time() - packet["epoch"] > 14400:
             raise Pause("Source audit expired. Start a new investigation.")
-        if step == "before" and packet["output"]["decision"] != "clear":
+        if step == review and (
+            packet["role"] != "priority" or packet["output"]["decision"] != "clear"
+        ):
             raise Pause("Literature review did not clear the target")
     if workers != attempts or not attempts or not (folder / "plan.json").is_file():
         raise ValueError("Incomplete proof history")
@@ -90,6 +95,11 @@ def extend(args):
             if args.tokens is not None
             else (last["tokens"] if last else usage["token_allowance"])
         )
+        if original.get("automatic") and args.cap is not None:
+            if args.cap < (original.get("campaign_cap") or 0):
+                raise ValueError("Keep or raise the combined campaign cap")
+            original["campaign_cap"] = args.cap
+            cap = max(usage["call_limit"], args.cap - usage["discovery_calls"])
         cfg = Config(
             **original,
             root=args.root,
@@ -117,6 +127,8 @@ def extend(args):
         limits = dict(
             search=args.search, cap=cap, tokens=tokens, usage_cap=cfg.usage_cap
         )
+        if cfg.automatic:
+            limits["campaign_cap"] = cfg.campaign_cap
         if cfg.cost_cap is not None:
             limits["cost_cap"] = cfg.cost_cap
         status = read(folder / "status.json")
@@ -177,7 +189,12 @@ def extend(args):
                         cost_cap_usd=cfg.cost_cap / 1_000_000_000
                         if cfg.cost_cap
                         else None,
-                        remaining_calls=cap - usage["calls"],
+                        remaining_calls=min(
+                            cap - usage.get("investigation_calls", usage["calls"]),
+                            cfg.campaign_cap - usage["calls"]
+                            if cfg.campaign_cap
+                            else cap,
+                        ),
                         remaining_tokens=None
                         if tokens is None
                         else tokens - usage["tokens_charged"],
