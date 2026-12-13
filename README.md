@@ -26,7 +26,7 @@ python3 harness.py --preflight --topic "Brown and Cameron, Conjecture 4.4, arXiv
 
 The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, public GitHub repositories, issues and pull requests, and indexed X posts. Live investigations automatically check recognized targets before the scout and screen the selected statement before proof search. A likely prior claim stops the run for inspection. An empty search cannot establish novelty.
 
-Use public topics only. Short search terms go to external services. Direct X API access is optional and may incur provider charges.
+Use public topics only. Short search terms go to external services. The harness checks public Zenodo PDFs and can extract opening text with the optional `pypdf` package. Direct X and Brave Search API access are optional and may incur provider charges.
 
 ## Plan an investigation
 

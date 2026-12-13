@@ -529,10 +529,8 @@ class Run:
     def literature_review(self, step, frozen, **context):
         report = None
         if not self.cfg.demo and not self.provider:
-            spec = novelty.plan(
-                " ".join([frozen["statement"], frozen["identity"], frozen["primary"]])
-            )
             previous = self.novelty.get("topic")
+            spec = novelty.target_plan(frozen, previous)
             if step == "before" and previous and previous["spec"] == spec:
                 report = previous
             else:
