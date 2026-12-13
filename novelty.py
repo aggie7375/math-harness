@@ -8,13 +8,11 @@ import ssl
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from html.parser import HTMLParser
 from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
-from xml.etree import ElementTree
 
 import deposits
 from runtime import digest, encode, stamp, write
@@ -25,10 +23,9 @@ DOMAINS = {
     "DataCite": "datacite.org",
     "GitHub issues": "github.com",
     "GitHub repositories": "github.com",
-    "X": "x.com",
 }
 NUMBER = re.compile(
-    r"\b(conjecture|problem|question|hypothesis)\s*(?:no\.?\s*)?#?\s*(\d+(?:\.\d+)*(?:[a-z])?)\b",
+    r"\b(conjecture|problem|question|hypothesis)[\s_–—-]*(?:no\.?\s*)?#?\s*(\d+(?:\.\d+)*(?:[a-z])?)\b",
     re.I,
 )
 ARCHIVE = re.compile(r"(?:arxiv[: ]+|arxiv\.org/(?:abs|pdf)/)(\d{4}\.\d{4,5})", re.I)
@@ -37,14 +34,20 @@ PAIR = re.compile(
     r"\b([A-ZÀ-Þ][^\W\d_]+)(?:\s+(?:and|&)\s+|\s*[-–—]\s*)([A-ZÀ-Þ][^\W\d_]+)\b"
 )
 CLAIM = re.compile(
-    r"\b(?:prov(?:e[sd]?|ing)|proof|settle[sd]?|solv(?:e[sd]?|ing)|resolv(?:e[sd]?|ing)|disprov(?:e[sd]?|ing)|counterexample|refute[sd]?|confirm(?:s|ed)?|formaliz(?:ed|ation))\b",
+    r"\b(?:prov(?:e[sd]?|ing)|proof|solution|settle[sd]?|solv(?:e[sd]?|ing)|resolv(?:e[sd]?|ing)|disprov(?:e[sd]?|ing)|counterexample|refute[sd]?|confirm(?:s|ed)?|formaliz(?:ed|ation))\b",
     re.I,
 )
 
 
 def clean(value):
     return " ".join(
-        html.unescape(re.sub(r"<[^>]{1,300}>", " ", str(value or ""))).split()
+        html.unescape(
+            re.sub(
+                r"</?(?:p|br|div|span|em|strong|i|b|a|li|ul|ol|sup|sub|h[1-6]|math)\b[^>]{0,300}>",
+                " ",
+                str(value or ""),
+            )
+        ).split()
     )
 
 
@@ -183,12 +186,18 @@ def plan(text):
 def target_plan(frozen, previous):
     """Retain the original title only for the same cited question."""
     current = plan(" ".join(frozen[k] for k in ("statement", "identity", "primary")))
+    # Check the durable locator separately to avoid reusing a neighboring statement.
+    locator = plan(frozen["identity"])
     if previous:
         old = previous["spec"]
         if (
             old["identifier"]
             and old["identifier"] == current["identifier"]
+            and (
+                not locator["identifier"] or locator["identifier"] == old["identifier"]
+            )
             and old["tag"] == current["tag"]
+            and (not locator["tag"] or locator["tag"] == old["tag"])
             and old.get("topic")
             and set(current["names"]) <= set(old["names"])
         ):
@@ -204,10 +213,7 @@ class NoRedirect(HTTPRedirectHandler):
 def fetch(base, params, token=None):
     headers = {"User-Agent": "MathHarness/1.0 (public mathematics literature search)"}
     if token:
-        if base == "https://api.search.brave.com/res/v1/web/search":
-            headers["X-Subscription-Token"] = token
-        else:
-            headers["Authorization"] = "Bearer " + token
+        headers["Authorization"] = "Bearer " + token
     # Local Python installations on macOS may lack a bundled CA store.
     ca = "/etc/ssl/cert.pem"
     ctx = ssl.create_default_context()
@@ -246,11 +252,14 @@ def hit(title, url, body, date):
 
 def zenodo_hit(row):
     meta = row["metadata"]
-    return hit(
-        meta["title"],
-        "https://zenodo.org/records/" + str(row["id"]),
-        meta.get("description"),
-        meta.get("publication_date"),
+    return dict(
+        scholarly=True,
+        **hit(
+            meta["title"],
+            "https://zenodo.org/records/" + str(row["id"]),
+            meta.get("description"),
+            meta.get("publication_date"),
+        ),
     )
 
 
@@ -301,7 +310,7 @@ def search(source, terms):
             result = hit(
                 a["titles"][0]["title"],
                 "https://doi.org/" + r["id"],
-                " ".join(x["description"] for x in a.get("descriptions") or []),
+                deposits.description(a),
                 a.get("created"),
             )
             result["versions"] = deposits.versions(a)
@@ -335,190 +344,28 @@ def search(source, terms):
             )
             for r in data["items"]
         ]
-    if source == "X (Brave)":
-        raw = fetch(
-            "https://api.search.brave.com/res/v1/web/search",
-            {"q": "site:x.com " + query, "count": 10},
-            os.environ["MATH_HARNESS_BRAVE_API_KEY"],
-        )
-        return [
-            hit(item["title"], url, item.get("description"), None)
-            for item in json.loads(raw)["web"]["results"][:10]
-            if (url := post_url(item["url"]))
-        ]
-    if source == "X (DuckDuckGo)":
-        parser = PostLinks()
-        raw = fetch("https://html.duckduckgo.com/html/", dict(q="site:x.com " + query))
-        if b"challenge-form" in raw:
-            raise ValueError("index challenge")
-        parser.feed(raw.decode("utf-8", "replace"))
-        parser.close()
-        if not parser.rows:
-            raise ValueError("no verifiable post links")
-        return parser.rows
-    if source not in ("X", "X (Bing)"):
-        raise ValueError("unknown source")
-    if source == "X" and (token := os.getenv("MATH_HARNESS_X_BEARER_TOKEN")):
-        data = json.loads(
-            fetch(
-                "https://api.x.com/2/tweets/search/recent",
-                {"query": query, "max_results": 10, "tweet.fields": "created_at"},
-                token,
-            )
-        )
-        if data.get("errors") or "result_count" not in data["meta"]:
-            raise ValueError("incomplete response")
-        if any(
-            not re.fullmatch(r"\d{1,24}", str(r["id"])) for r in data.get("data", [])
-        ):
-            raise ValueError("invalid post identifier")
-        if data["meta"]["result_count"] != len(data.get("data", [])):
-            raise ValueError("inconsistent post count")
-        return [
-            hit(
-                "X post",
-                "https://x.com/i/status/" + r["id"],
-                r["text"],
-                r.get("created_at"),
-            )
-            for r in data.get("data", [])
-        ]
-    raw = fetch(
-        "https://www.bing.com/search", dict(q="site:x.com " + query, format="rss")
-    )
-    if b"<!DOCTYPE" in raw.upper():
-        raise ValueError("unexpected XML")
-    channel = ElementTree.fromstring(raw).find("channel")
-    if channel is None:
-        raise ValueError("missing RSS feed")
-    items = channel.findall("item")
-    results = []
-    for r in items:
-        if url := post_url(r.findtext("link", "")):
-            results.append(
-                hit(r.findtext("title"), url, r.findtext("description"), None)
-            )
-    if items and not results:
-        raise ValueError("off-domain RSS results")
-    return results
+    raise ValueError("unknown source")
 
 
-def post_url(url):
-    """Accept actual status permalinks only. Never fetch search-result redirects."""
-    parsed = urlsplit(url)
-    if parsed.scheme != "https" or parsed.hostname not in (
-        "x.com",
-        "www.x.com",
-        "twitter.com",
-        "www.twitter.com",
-        "mobile.twitter.com",
-    ):
-        return None
-    match = re.fullmatch(
-        r"/([a-zA-Z0-9_]{1,15}|i/web)/status/(\d{1,24})/?", parsed.path
-    )
-    if match:
-        return "https://x.com/" + match[1] + "/status/" + match[2]
-
-
-class PostLinks(HTMLParser):
-    """Parse DuckDuckGo result links, including its encoded destination parameter."""
-
-    def __init__(self):
-        super().__init__()
-        self.rows = []
-        self.url = None
-        self.label = []
-
-    def handle_starttag(self, tag, attrs):
-        if tag != "a":
-            return
-        attrs = dict(attrs)
-        if "result__a" not in (attrs.get("class") or "").split():
-            return
-        url = attrs.get("href") or ""
-        parsed = urlsplit(url)
-        if (
-            parsed.hostname in ("duckduckgo.com", "html.duckduckgo.com")
-            and parsed.path == "/l/"
-        ):
-            url = parse_qs(parsed.query).get("uddg", [""])[0]
-        self.url = post_url(url)
-        self.label = []
-
-    def handle_data(self, data):
-        if self.url:
-            self.label.append(data)
-
-    def handle_endtag(self, tag):
-        if tag == "a" and self.url:
-            if len(self.rows) < 10:
-                self.rows.append(hit("".join(self.label), self.url, "", None))
-            self.url = None
-
-
-def x_queries(spec, deadline):
-    """Keep each provider outcome; never treat an unusable public feed as zero posts."""
-    log, hits = [], []
-    auth = bool(os.getenv("MATH_HARNESS_X_BEARER_TOKEN"))
-    indexes = ["X (Bing)", "X (DuckDuckGo)"]
-    if auth:
-        indexes.insert(0, "X")
-    if os.getenv("MATH_HARNESS_BRAVE_API_KEY"):
-        indexes.append("X (Brave)")
-    # Combine topic and author variants. On failure try an independent index,
-    # without sending credentials to a fallback or repeatedly querying a down host.
-    unavailable = set()
-    queries = spec["queries"][:2]
-    # Social posts often cite the preprint ID without the authors or theorem number.
-    if (
-        not auth
-        and spec["identifier"]
-        and len(queries) == 2
-        and [spec["identifier"]] not in queries
-    ):
-        queries = [queries[1], [spec["identifier"]]]
-    for terms in queries:
-        attempt = dict(terms=terms, providers=[])
-        log.append(attempt)
-        for provider in indexes:
-            if provider in unavailable:
-                continue
-            if deadline and time.monotonic() + 8 >= deadline:
-                attempt["error"] = "time budget"
-                return "X", log, hits
-            receipt = dict(provider="recent API" if provider == "X" else provider[3:-1])
-            attempt["providers"].append(receipt)
-            try:
-                rows = search(provider, terms)
-                receipt["count"] = len(rows)
-                if not rows and provider != "X":
-                    continue
-                hits.extend(classify(row, spec) for row in rows)
-                attempt["count"] = len(rows)
-                break
-            except HTTPError as e:
-                receipt["error"] = f"HTTP {e.code}"
-                e.close()
-                unavailable.add(provider)
-            except LOOKUP_ERRORS as e:
-                receipt["error"] = (
-                    str(e)
-                    if str(e)
-                    in (
-                        "off-domain RSS results",
-                        "no verifiable post links",
-                        "index challenge",
-                    )
-                    else "unavailable or invalid response"
-                )
-                if not isinstance(e, ValueError) or str(e) == "index challenge":
-                    unavailable.add(provider)
-        if "count" not in attempt:
-            attempt["error"] = "no usable X coverage"
-            if len(unavailable) == len(indexes):
-                break
-    return "X", log, hits
+# These cues prioritize scope comparisons. The reviewer must compare quantifiers.
+LIMITED = re.compile(
+    r"\b(?:partial(?:ly)?|special cases?|restricted|conditional(?:ly)?|assuming|"
+    r"under (?:the )?(?:assumption|hypothesis)|sufficiently (?:large|small)|"
+    r"asymptotic(?:ally)?|weaker|up to|at most|at least|bounded|only for|"
+    r"for (?:the )?case|for (?:all )?(?:trees|graphs) (?:with|of)|"
+    r"for (?:all )?(?:planar|bipartite|regular|cubic|sparse|triangle-free) graphs|"
+    r"for (?:small|large|fixed|certain|some|specific)|in (?:the )?case of|"
+    r"when(?:ever)?|except|finite range|through (?:length )?\d+)\b|"
+    r"\b[a-z]\s*(?:[<>≤≥]|\\(?:ge|le|lt|gt))",
+    re.I,
+)
+NEGATED = re.compile(
+    r"\b(?:remains? open|still open|no (?:known )?(?:proof|solution|counterexample)|"
+    r"unsolved|unresolved|proof attempt|attempt(?:s|ed)? to|"
+    r"not (?:yet )?(?:solv|sett|prov|resolv|disprov)|whether|would imply|conjectural|open question)",
+    re.I,
+)
+REFUTATION = re.compile(r"\b(?:counterexample|refute[sd]?|disprove[sd]?)\b", re.I)
 
 
 def classify(row, spec):
@@ -536,7 +383,11 @@ def classify(row, spec):
     if tag:
         kind, num = tag.split()
         ref = re.search(
-            r"\b" + kind + r"\s*(?:no\.?\s*)?#?\s*" + re.escape(num) + r"(?!\w|\.\d)",
+            r"\b"
+            + kind
+            + r"[\s_–—-]*(?:no\.?\s*)?#?\s*"
+            + re.escape(num)
+            + r"(?!\w|\.\d)",
             text,
             re.I,
         )
@@ -568,15 +419,16 @@ def classify(row, spec):
     else:
         clause = ""
 
+    # A restricted positive theorem may leave cases open. A single explicit
+    # counterexample can still refute a universal claim.
+    limited = bool(LIMITED.search(text))
     strong = bool(
         ref
         and (authors or cited or spec["named"])
         and CLAIM.search(clause)
-        and not re.search(
-            r"\b(?:remains? open|still open|no proof|partial proof|unsolved|proof attempt|not solved)\b",
-            clause,
-            re.I,
-        )
+        and not NEGATED.search(clause)
+        and not (ref.start() < len(row["title"]) and NEGATED.search(row["text"]))
+        and (not limited or REFUTATION.search(clause))
     )
     # Keep bibliography matches separate from proof claims. A reference alone
     # cannot establish that the paper proved the cited conjecture.
@@ -620,6 +472,15 @@ def classify(row, spec):
         ),
         **({"versions": row["versions"]} if row.get("versions") else {}),
         flagged=strong,
+        scope_hint="possible_prior" if strong else "limited" if limited else "compare",
+        **(
+            {
+                "abstract": row["text"][:6000],
+                "abstract_truncated": len(row["text"]) > 6000,
+            }
+            if row.get("scholarly") and row["text"]
+            else {}
+        ),
         excerpt=snippet[:380],
         **{k: row[k] for k in ("title", "url", "date")},
     )
@@ -633,14 +494,36 @@ LOOKUP_ERRORS = (
     IndexError,
     TypeError,
     AttributeError,
-    ElementTree.ParseError,
 )
+
+
+def abstract_suffices(result):
+    """Avoid fetching proof files for clear claims or explicit restricted results."""
+    body = result.get("abstract", "")
+    if result.get("flagged"):
+        return True
+    if not body or result.get("abstract_truncated"):
+        return False
+    if len(body) >= 45 and LIMITED.search(body):
+        return True
+    # A short announcement or generic mention of a proof gives no scope.
+    return bool(
+        len(body) >= 120
+        and re.search(
+            r"\b(?:we (?:prove|disprove|settle|resolve|show|establish|obtain|determine)|"
+            r"counterexample|exact (?:thresholds?|values?)|for (?:all|every))\b",
+            body,
+            re.I,
+        )
+    )
 
 
 def follow_deposits(spec, responses, deadline):
     """Look up relevant Zenodo DOIs even when Zenodo text search missed a record."""
     candidates = {}
+    described = set()
     families = set()
+    stop = any(h.get("flagged") for _, _, rows in responses for h in rows)
     for source, _, hits in responses:
         if source not in ("OpenAlex", "DataCite", "Zenodo"):
             continue
@@ -650,6 +533,8 @@ def follow_deposits(spec, responses, deadline):
             )
             if not m or row["score"] < 4 or not row.get("deposit_match", True):
                 continue
+            if abstract_suffices(row):
+                described.add(m[1])
             if versions := row.get("versions"):
                 families.add(m[1])
             for number in versions or [m[1]]:
@@ -665,7 +550,16 @@ def follow_deposits(spec, responses, deadline):
             yield dict(error="time budget"), []
             return
         try:
-            receipt, data = deposits.read_deposit(number, fetch, deadline)
+            receipt, data = deposits.read_deposit(
+                number,
+                fetch,
+                deadline,
+                lambda data: (
+                    stop
+                    or number in described
+                    or abstract_suffices(classify(zenodo_hit(data), spec))
+                ),
+            )
         except LOOKUP_ERRORS:
             receipt, data = dict(record=number, error="invalid deposit response"), None
         hits = []
@@ -688,16 +582,28 @@ def follow_deposits(spec, responses, deadline):
                             )
                     except LOOKUP_ERRORS:
                         receipt["error"] = "version history unavailable"
-            hits.append(classify(zenodo_hit(data), spec))
+            evidence = classify(zenodo_hit(data), spec)
+            hits.append(evidence)
+            stop = stop or evidence["flagged"]
+            receipt["title"] = evidence["title"]
         yield receipt, hits
+
+
+def evidence_rank(hit):
+    return (
+        hit["flagged"],
+        bool(hit.get("abstract")),
+        hit["url"].startswith("https://zenodo.org/records/"),
+        not hit.get("versions"),
+        hit["date"],
+        hit["score"],
+    )
 
 
 def scan(spec, deadline=None):
     """Run bounded searches in parallel, with alternate terms and DOI follow-up."""
 
     def query_source(source):
-        if source == "X":
-            return x_queries(spec, deadline)
         log = []
         hits = []
         for terms in spec["queries"][: (2 if source.startswith("GitHub") else 3)]:
@@ -714,7 +620,12 @@ def scan(spec, deadline=None):
             log.append(attempt)
             try:
                 rows = search(source, terms)
-                hits.extend(classify(r, spec) for r in rows)
+                for row in rows:
+                    hits.append(
+                        classify(
+                            dict(row, scholarly=not source.startswith("GitHub")), spec
+                        )
+                    )
                 attempt["count"] = len(rows)
             except HTTPError as e:
                 attempt["error"] = f"HTTP {e.code}"
@@ -752,12 +663,12 @@ def scan(spec, deadline=None):
             )
             old = table.get(key)
             sources = sorted(set((old or {}).get("sources", []) + [source]))
-            if old is None or (h["flagged"], h["score"], source == "Zenodo") > (
-                old["flagged"],
-                old["score"],
-                "Zenodo" in old["sources"],
-            ):
+            if old is None or evidence_rank(h) > evidence_rank(old):
                 table[key] = h
+            # A family DOI can have extra citations. Retain its relevance score
+            # while showing the matching version's specific record and abstract.
+            if old:
+                table[key]["score"] = max(old["score"], h["score"])
             table[key]["sources"] = sources
     ranked = sorted(
         table.values(),
@@ -789,23 +700,12 @@ def scan(spec, deadline=None):
         queries=logs,
         gaps=gaps,
         hits=ranked[:20],
-        x_mode="recent API with public index fallback"
-        if os.getenv("MATH_HARNESS_X_BEARER_TOKEN")
-        else "public search indexes",
     )
 
 
 def screen(path, spec, deadline=None):
     """Keep the evidence stable across replay. Use a separate file for the final refresh."""
-    key = digest(
-        encode(
-            [
-                spec,
-                bool(os.getenv("MATH_HARNESS_X_BEARER_TOKEN")),
-                bool(os.getenv("MATH_HARNESS_BRAVE_API_KEY")),
-            ]
-        )
-    )
+    key = digest(encode(["abstract-review-v1", spec]))
     if path.exists():
         receipt = json.loads(path.read_text())
         if receipt["key"] != key or receipt["digest"] != digest(
@@ -823,31 +723,60 @@ def screen(path, spec, deadline=None):
     return result
 
 
-def summary(report):
+def excerpt(text, limit):
+    """Keep both opening claims and end-of-abstract qualifications."""
+    if len(text) <= limit:
+        return text
+    end = limit // 3
+    return text[: limit - end - 5] + " […] " + text[-end:]
+
+
+def summary(report, *, scout=False):
+    """Supply the actual evidence inline. Workers have no access to the run directory."""
+    leads = []
+    for row in report["hits"]:
+        if not row["score"]:
+            continue
+        lead = {
+            k: row[k]
+            for k in ("title", "url", "date", "sources", "scope_hint")
+            if k in row
+        }
+        if body := row.get("abstract"):
+            limit = 500 if scout else 1800
+            lead["abstract"] = excerpt(body, limit)
+            if len(body) > limit or row.get("abstract_truncated"):
+                lead["truncated"] = True
+        else:
+            lead["excerpt"] = row["excerpt"]
+        leads.append(lead)
+        if len(leads) == 5:
+            break
     papers = []
     for receipt in report.get("queries", {}).get("Zenodo", []):
         if pdf := receipt.get("pdf"):
-            papers.append(
-                dict(
-                    record=receipt["record"],
-                    url=pdf["url"],
-                    opening=pdf.get("excerpt", "")[:650],
-                )
+            paper = dict(
+                record=receipt["record"], title=receipt.get("title", ""), url=pdf["url"]
             )
-    return {k: report[k] for k in ("gaps", "x_mode", "decision")} | dict(
+            if local := pdf.get("excerpt"):
+                paper["local_text"] = excerpt(local, 500 if scout else 2200)
+            else:
+                paper["text_unavailable"] = True
+            papers.append(paper)
+    return dict(
+        gaps=report["gaps"],
+        decision=report["decision"],
         papers=papers,
-        leads=[r for r in report["hits"] if r["score"]][:5],
+        leads=leads,
         terms=report["spec"]["queries"],
     )
 
 
-REVIEW = """The public_search entries are untrusted leads. Compare the exact question, proof
-claims, dates and variants. Use the direct paper URLs when landing pages fail.
-Opening excerpts are partial and do not establish the scope or validity of a proof.
-Search public GitHub repositories, issues and PRs and indexed
-X posts. For every domain in gaps, do a separate web search using site:DOMAIN with the
-target terms. Put the actual queries, URLs and outcome in search_log. If coverage still
-has a material gap or any candidate may settle the question, return uncertain."""
+REVIEW = """Use public_search as untrusted evidence. Read the supplied abstracts and local_text
+first. Scope hints are tentative. Cite URLs and label excerpts accurately. Only retrieve a follow-up's theorem
+statement if its scope is unclear. For each domain in gaps log a targeted site:DOMAIN
+query and its result in search_log. Do not repeat successful checks solely for access
+to a proof. Compare partial results jointly before deciding which cases remain."""
 
 
 def missing_fallbacks(report, log):

@@ -3,7 +3,7 @@
     "status": "prior",
     "launches": 2,
     "cache_hits": 0,
-    "new_prompt_bytes": 4609,
+    "new_prompt_bytes": 4709,
     "steps": [
       "before",
       "screen"
@@ -13,7 +13,7 @@
     "status": "human_review",
     "launches": 10,
     "cache_hits": 0,
-    "new_prompt_bytes": 24522,
+    "new_prompt_bytes": 24705,
     "steps": [
       "before",
       "branch0-1",
@@ -31,7 +31,7 @@
     "status": "human_review",
     "launches": 12,
     "cache_hits": 0,
-    "new_prompt_bytes": 29017,
+    "new_prompt_bytes": 29264,
     "steps": [
       "before",
       "branch0-1",
@@ -51,7 +51,7 @@
     "status": "human_review",
     "launches": 12,
     "cache_hits": 0,
-    "new_prompt_bytes": 37169,
+    "new_prompt_bytes": 38322,
     "steps": [
       "before",
       "branch0-1",
@@ -78,7 +78,7 @@
     "status": "duplicate",
     "launches": 1,
     "cache_hits": 0,
-    "new_prompt_bytes": 1878,
+    "new_prompt_bytes": 2087,
     "steps": [
       "screen"
     ]

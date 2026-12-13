@@ -29,7 +29,7 @@ python3 replay.py
 
 The [regression suite](../test_harness.py) skips the real Lean test unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional computation libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
 
-The [novelty tests](../test_novelty.py) simulate scholarly and social search responses. They cover query selection, version history, paper download checks, X index fallbacks and access failures. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).
+The [novelty tests](../test_novelty.py) simulate scholarly and GitHub responses. They cover worker permissions, statement identifiers, abstract delivery, restricted results, version history, local document extraction and access failures. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).
 
 The [budget tests](../test_budgets.py) cover cache weighting, raw token accounting, concurrent launches, resumption, missing readings, resets and interruption of an active process. They use simulated account readings.
 

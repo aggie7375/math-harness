@@ -76,8 +76,6 @@ def response(base, params, token=None):
                 )
             ]
         )
-    elif "bing.com" in base:
-        return b"<rss><channel><item><title>Posts</title><link>https://x.com/example/status/123</link><description>Discussion</description></item></channel></rss>"
     else:
         raise AssertionError("Unexpected endpoint " + base)
     return json.dumps(obj).encode()
@@ -93,8 +91,6 @@ class NoveltyTests(unittest.TestCase):
             patch.dict(
                 os.environ,
                 {
-                    "MATH_HARNESS_X_BEARER_TOKEN": "",
-                    "MATH_HARNESS_BRAVE_API_KEY": "",
                     "OPENALEX_API_KEY": "",
                     "MATH_HARNESS_GITHUB_TOKEN": "",
                 },
@@ -108,7 +104,10 @@ class NoveltyTests(unittest.TestCase):
         r = novelty.scan(self.spec)
         self.assertEqual(r["decision"], "possible_prior")
         self.assertFalse(r["gaps"])
-        self.assertEqual(len(r["queries"]), 6)
+        self.assertEqual(
+            set(r["queries"]),
+            {"OpenAlex", "Zenodo", "DataCite", "GitHub repositories", "GitHub issues"},
+        )
         self.assertIn(["maximum modulus", "independence roots"], self.spec["queries"])
         self.assertEqual(
             self.spec["queries"][0], ["Brown", "Cameron", "Conjecture 4.4"]
@@ -119,7 +118,6 @@ class NoveltyTests(unittest.TestCase):
         article = next(h for h in flagged if "Zenodo" in h["sources"])
         self.assertEqual(article["sources"], ["DataCite", "OpenAlex", "Zenodo"])
         self.assertEqual(article["url"], "https://zenodo.org/records/25035834")
-        self.assertTrue(any("x.com" in h["url"] for h in r["hits"]))
 
     def test_exact_claim_and_neighbors(self):
         for text in [
@@ -177,7 +175,7 @@ class NoveltyTests(unittest.TestCase):
         target = dict(statement=TOPIC, primary=URL, identity="arXiv:1812.09775#4.4")
 
         def down(source, terms):
-            if source.startswith("X"):
+            if source == "GitHub issues":
                 raise TimeoutError()
             return []
 
@@ -190,8 +188,8 @@ class NoveltyTests(unittest.TestCase):
             self.assertEqual(
                 job.literature_review("before", target)["decision"], "uncertain"
             )
-            self.assertIn("x.com", ask.call_args.kwargs["public_search"]["gaps"])
-            ask.return_value["search_log"] += " site:x.com Brown Cameron"
+            self.assertIn("github.com", ask.call_args.kwargs["public_search"]["gaps"])
+            ask.return_value["search_log"] += " site:github.com Brown Cameron"
             self.assertEqual(
                 job.literature_review("before", target)["decision"], "clear"
             )
@@ -209,26 +207,12 @@ class NoveltyTests(unittest.TestCase):
         self.assertEqual(r["decision"], "insufficient")
         self.assertEqual(set(r["gaps"]), set(novelty.DOMAINS.values()))
         self.assertNotIn("secret", json.dumps(r))
-        self.assertEqual(self.fetch.call_count, 7)  # Includes the second X index.
+        self.assertEqual(self.fetch.call_count, 5)
         self.fetch.reset_mock()
         self.assertEqual(
             novelty.scan(self.spec, time.monotonic())["decision"], "insufficient"
         )
         self.fetch.assert_not_called()
-
-    def test_authenticated_x_and_off_domain_results(self):
-        self.fetch.side_effect = None
-        self.fetch.return_value = b"<rss><channel><item><link>https://example.com/status/1</link></item></channel></rss>"
-        with self.assertRaises(ValueError):
-            novelty.search("X", ["Alpha"])
-        self.fetch.return_value = json.dumps(
-            dict(meta=dict(result_count=1), data=[dict(id="25", text=BODY)])
-        ).encode()
-        with patch.dict(os.environ, {"MATH_HARNESS_X_BEARER_TOKEN": "test-token"}):
-            row = novelty.search("X", self.spec["queries"][0])[0]
-            self.assertEqual(self.fetch.call_args.args[2], "test-token")
-            self.assertNotIn("test-token", json.dumps(row))
-            self.assertTrue(novelty.classify(row, self.spec)["flagged"])
 
     def test_cache_integrity_and_expiration(self):
         path = self.root / "cache.json"
@@ -268,14 +252,7 @@ class NoveltyTests(unittest.TestCase):
                 step, job.store.report("late")["records"][-1]["role"]
             )
 
-        with patch(
-            "novelty.search",
-            side_effect=lambda s, t: (
-                [novelty.hit("Discussion", "https://x.com/j/status/1", "", "")]
-                if s.startswith("X")
-                else []
-            ),
-        ):
+        with patch("novelty.search", return_value=[]):
             clear = novelty.scan(self.spec)
         conflict = novelty.scan(self.spec)
         with (
@@ -337,63 +314,6 @@ class NoveltyTests(unittest.TestCase):
             ]
         )
 
-    def test_x_api_failure_indexes_and_post_validation(self):
-        page = b'<a class="result__a" href="https://x.com.bad.example/u/status/123">False proof</a><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Ftwitter.com%2Fexample%2Fstatus%2F245%3Fs%3D4">Proof of Brown and Cameron Conjecture 4.4</a>'
-        self.fetch.side_effect = [
-            HTTPError("https://api.x.com", 429, "", {}, None),
-            b"<rss><channel><item><link>https://example.org</link></item></channel></rss>",
-            page,
-        ]
-        with patch.dict(os.environ, {"MATH_HARNESS_X_BEARER_TOKEN": "secret"}):
-            _, log, hits = novelty.x_queries(dict(self.spec, queries=[["topic"]]), None)
-        self.assertEqual(
-            [p["provider"] for p in log[0]["providers"]],
-            ["recent API", "Bing", "DuckDuckGo"],
-        )
-        self.assertEqual(log[0]["count"], 1)
-        self.assertEqual(hits[0]["url"], "https://x.com/example/status/245")
-        self.assertTrue(hits[0]["flagged"])
-        self.assertNotIn("secret", json.dumps(log))
-        for call in self.fetch.call_args_list[1:]:
-            self.assertEqual(len(call.args), 2)
-
-    def test_x_challenge_and_empty_index_are_inconclusive(self):
-        self.fetch.side_effect = [
-            b"<rss><channel/></rss>",
-            b'<form id="challenge-form"></form>',
-        ]
-        _, log, hits = novelty.x_queries(dict(self.spec, queries=[["topic"]]), None)
-        self.assertFalse(hits)
-        self.assertIn("error", log[0])
-        self.assertEqual(log[0]["providers"][1]["error"], "index challenge")
-
-    def test_opt_in_brave_only_receives_its_own_key(self):
-        self.fetch.side_effect = [
-            TimeoutError(),
-            TimeoutError(),
-            json.dumps(
-                {
-                    "web": {
-                        "results": [
-                            {
-                                "title": "Post",
-                                "url": "https://x.com/alice/status/777",
-                                "description": BODY,
-                            }
-                        ]
-                    }
-                }
-            ).encode(),
-        ]
-        with patch.dict(os.environ, {"MATH_HARNESS_BRAVE_API_KEY": "brave-key"}):
-            _, log, hits = novelty.x_queries(dict(self.spec, queries=[["topic"]]), None)
-        self.assertTrue(hits[0]["flagged"])
-        self.assertNotIn("brave-key", json.dumps(log))
-        self.assertEqual(self.fetch.call_args.args[2], "brave-key")
-        self.assertTrue(
-            self.fetch.call_args.args[0].startswith("https://api.search.brave.com/")
-        )
-
     def test_version_followup_is_bounded_and_ignores_unrelated_dois(self):
         records = [
             dict(relationType="HasVersion", relatedIdentifier=f"10.5281/zenodo.{i}")
@@ -448,14 +368,13 @@ class NoveltyTests(unittest.TestCase):
         summary = novelty.summary(
             dict(
                 gaps=[],
-                x_mode="test",
                 decision="review",
                 hits=[],
                 queries={"Zenodo": [log]},
                 spec=self.spec,
             )
         )
-        self.assertEqual(summary["papers"][0]["opening"], "Opening text")
+        self.assertEqual(summary["papers"][0]["local_text"], "Opening text")
 
     def test_datacite_metadata_does_not_mask_bad_pdf(self):
         meta = dict(
@@ -516,7 +435,7 @@ class NoveltyTests(unittest.TestCase):
         report = novelty.scan(self.spec)
         self.assertIn("datacite.org", report["gaps"])
         self.assertEqual(
-            [r["record"] for r in report["queries"]["Zenodo"] if r.get("pdf")],
+            [r["record"] for r in report["queries"]["Zenodo"] if r.get("record")],
             ["25035834", "500"],
         )
         self.assertNotIn("/records/901", str(self.fetch.call_args_list))
@@ -539,3 +458,181 @@ class NoveltyTests(unittest.TestCase):
             ],
         )
         self.assertEqual(spec["queries"][-1], ["2607.17831"])
+
+    def test_restatement_uses_locator_without_names_or_number_in_prose(self):
+        spec = novelty.plan(RAMSEY)
+        target = dict(
+            statement="For every odd integer m and every finite simple connected acyclic graph, compare with a simple cycle.",
+            primary="https://arxiv.org/pdf/2607.17831v1#page=2",
+        )
+        for suffix in ("#Conjecture-1", "#Conjecture_1", "#1", "#Conjecture-1/a"):
+            with self.subTest(suffix=suffix):
+                frozen = dict(target, identity="arXiv:2607.17831" + suffix)
+                self.assertEqual(novelty.target_plan(frozen, dict(spec=spec)), spec)
+        for other in ("arXiv:2607.17831#Conjecture-2", "arXiv:2609.00944#Conjecture-1"):
+            self.assertNotEqual(
+                novelty.target_plan(dict(target, identity=other), dict(spec=spec)), spec
+            )
+
+    def test_restricted_results_do_not_block_the_full_problem(self):
+        subject = "Brown and Cameron's Conjecture 4.4"
+        for body in (
+            f"We prove {subject} for sufficiently large orders.",
+            f"A partial solution to {subject}.",
+            f"We prove {subject} for n ≤ 30.",
+            f"We prove {subject} for planar graphs.",
+            f"We prove {subject} for trees of diameter at most five.",
+            f"We prove a special case of {subject}.",
+            f"We do not prove {subject}.",
+            f"We give a conditional proof of {subject}.",
+        ):
+            row = novelty.hit("Trees", URL, body, "")
+            self.assertFalse(novelty.classify(row, self.spec)["flagged"], body)
+        for body in (
+            f"We prove {subject} in full.",
+            f"A counterexample to {subject} with n ≤ 30.",
+        ):
+            self.assertTrue(
+                novelty.classify(novelty.hit("Trees", URL, body, ""), self.spec)[
+                    "flagged"
+                ]
+            )
+        self.assertEqual(
+            novelty.clean("<p>For n < 8 and m > 4</p>"), "For n < 8 and m > 4"
+        )
+
+    def test_abstract_alone_stops_without_pdf_or_worker(self):
+        def search(source, terms):
+            return [novelty.hit(TITLE, URL, BODY, "")] if source == "DataCite" else []
+
+        job = Run(Config(root=self.root), "solved", TOPIC)
+        with (
+            patch("novelty.search", side_effect=search),
+            patch("director.agent") as agent,
+        ):
+            self.assertEqual(job.run(), "uncertain")
+            agent.assert_not_called()
+        self.assertEqual(job.novelty["topic"]["decision"], "possible_prior")
+        self.assertFalse(
+            any("/files" in call.args[0] for call in self.fetch.call_args_list)
+        )
+
+    def test_inline_abstract_handoff_and_fresh_review(self):
+        limited = "We prove Brown and Cameron's Conjecture 4.4 only for n ≤ 60. The remaining orders are open."
+
+        def lookup(base, params, token=None):
+            if base.endswith("/issues"):
+                return b'{"items":[]}'
+            if base.endswith("/versions"):
+                return response(base, params)
+            if base.endswith("/25035834"):
+                return json.dumps(
+                    dict(id=25035834, metadata=dict(title=TITLE, description=limited))
+                ).encode()
+            if "openalex.org" in base:
+                return b'{"results":[]}'
+            if "datacite.org" in base:
+                return json.dumps(
+                    dict(
+                        data=[
+                            dict(
+                                id="10.5281/zenodo.25035834",
+                                attributes=dict(
+                                    titles=[dict(title=TITLE)],
+                                    descriptions=[
+                                        dict(
+                                            descriptionType="Other",
+                                            description="Unrelated supplement",
+                                        ),
+                                        dict(
+                                            descriptionType="Abstract",
+                                            description=limited,
+                                        ),
+                                    ],
+                                ),
+                            )
+                        ]
+                    )
+                ).encode()
+            return response(base, params)
+
+        self.fetch.side_effect = lookup
+        job = Run(Config(root=self.root, workers=1), "handoff", TOPIC)
+        seen = []
+
+        def agent(message, contract, route, timeout, web, usage, monitor):
+            usage.update(input_tokens=100, output_tokens=50)
+            row = job.store.report("handoff")["records"][-1]
+            role, step = row["role"], row["step"]
+            self.assertIn(f"Your assigned role is {role}.", message)
+            self.assertEqual(web, role in ("scout", "priority", "referee"))
+            self.assertIn(
+                "Public web search is "
+                + ("enabled and authorized" if web else "disabled"),
+                message,
+            )
+            if role in ("scout", "priority"):
+                data = json.loads(message.split("Input data\n")[-1])
+                evidence = data["public_search"]
+                self.assertEqual(evidence["gaps"], [])
+                self.assertIn(limited, [x.get("abstract") for x in evidence["leads"]])
+                self.assertNotIn("Unrelated supplement", message)
+                seen.append(step)
+            if role == "priority":
+                return dict(fixture.respond(step, role), closest=limited)
+            if role == "worker" and step == "branch0-1":
+                self.assertIn("prior_claims_to_verify", message)
+                self.assertIn(limited, message)
+            if role == "scout":
+                return dict(
+                    fixture.respond(step, role),
+                    identity="arXiv:1812.09775#Conjecture-4.4",
+                    statement="For every tree of even order, bound each root.",
+                    primary="https://arxiv.org/pdf/1812.09775v1",
+                )
+            return fixture.respond(step, role)
+
+        with (
+            patch("director.agent", side_effect=agent),
+            patch("novelty.scan", wraps=novelty.scan) as scan,
+        ):
+            self.assertEqual(job.run(), "human_review")
+            self.assertEqual(scan.call_count, 2)  # Original and independent refresh
+        self.assertEqual(seen, ["screen", "before", "refresh"])
+        self.assertFalse(any("/files" in c.args[0] for c in self.fetch.call_args_list))
+
+    def test_missing_abstract_supplies_local_pdf_text(self):
+        def search(source, terms):
+            return (
+                [novelty.hit("Brown and Cameron Conjecture 4.4", URL, "", "")]
+                if source == "OpenAlex"
+                else []
+            )
+
+        def lookup(base, params, token=None):
+            if base.endswith("/25035834"):
+                return json.dumps(
+                    dict(
+                        id=25035834,
+                        metadata=dict(title=TITLE),
+                        files=[dict(key="proof.pdf", size=len(PDF))],
+                    )
+                ).encode()
+            return response(base, params)
+
+        self.fetch.side_effect = lookup
+        with patch("novelty.search", side_effect=search):
+            r = novelty.scan(self.spec)
+        self.assertEqual(r["decision"], "review")
+        self.assertEqual(novelty.summary(r)["papers"][0]["local_text"], "Opening text")
+
+    def test_long_abstract_preserves_scope_at_end(self):
+        text = "Initial result. " + "Methods. " * 600 + "Only for diameter two."
+        h = dict(title="Study", url=URL, score=5, abstract=text)
+        summary = novelty.summary(
+            dict(gaps=[], decision="review", hits=[h], spec=self.spec)
+        )
+        row = summary["leads"][0]
+        self.assertTrue(row["truncated"])
+        self.assertTrue(row["abstract"].endswith("Only for diameter two."))
+        self.assertLessEqual(len(row["abstract"]), 1800)

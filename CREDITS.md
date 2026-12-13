@@ -99,7 +99,7 @@ The [pricing table](costs.py) uses [OpenAI standard short-context API prices](ht
 
 The harness subtracts cache reads and writes from total input before pricing the remainder. It counts reasoning within reported output and uses reported input for search content. Each distinct completed Codex web search call adds **$0.01**. A single call can contain multiple queries. Starting, updating and completing the same call incurs one fee. The cost ledger stores counts without the queries. For example, 1,000 Astra input tokens including 400 cached tokens, 100 output tokens and three web calls cost $0.00896 in tokens plus $0.03 in fees, or $0.03896 total.
 
-The tracker prefers a reported model, then the configured model. If neither is available, it tries the Codex default and labels that model as inferred. Set `--model` for reproducibility. The standard estimate excludes provider-specific discounts, speed and long-context adjustments, and third-party charges such as direct X API access during novelty screening. Actual invoices can differ. Dollar tracking leaves the dispatch budget, `--raw-tokens` and `--usage-cap` unchanged.
+The tracker prefers a reported model, then the configured model. If neither is available, it tries the Codex default and labels that model as inferred. Set `--model` for reproducibility. The standard estimate excludes provider-specific discounts, speed and long-context adjustments, and third-party charges. Actual invoices can differ. Dollar tracking leaves the dispatch budget, `--raw-tokens` and `--usage-cap` unchanged.
 
 ## Resume a campaign
 
@@ -113,11 +113,11 @@ Run `python3 audit_costs.py` to repeat these scenarios using scripted responses 
 
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
-| Existing resolution found at the first source check | 2 | 4,609 |
-| Two branches, first draft accepted | 10 | 24,522 |
-| First draft rejected and repaired | 12 | 29,017 |
-| Same repair with the full literature checklist | 12 | 37,169 |
+| Existing resolution found at the first source check | 2 | 4,709 |
+| Two branches, first draft accepted | 10 | 24,705 |
+| First draft rejected and repaired | 12 | 29,264 |
+| Same repair with the full literature checklist | 12 | 38,322 |
 | Completed investigation resumed | 0 | 0 |
-| Same target selected under another name | 1 | 1,878 |
+| Same target selected under another name | 1 | 2,087 |
 
-The compact checklist saved 8,152 prompt bytes in the repair example. This measures input size only. Use `--full-venues` for the [detailed search protocol](resources/prior-art-venues.md) when coverage matters more than prompt length.
+The compact checklist saved 9,058 prompt bytes in the repair example. This measures input size only. Use `--full-venues` for the [detailed search protocol](resources/prior-art-venues.md) when coverage matters more than prompt length.

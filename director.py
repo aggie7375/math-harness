@@ -176,7 +176,11 @@ class Run:
         cfg = self.cfg
         contract = schema(role)
         web = role in ("scout", "priority", "referee")
-        instr = ROLES[role][2]
+        access = "enabled and authorized" if web else "disabled"
+        instr = (
+            f"Your assigned role is {role}. Public web search is {access}.\n"
+            + ROLES[role][2]
+        )
         if role == "priority":
             from replay import RESOURCES
 
@@ -555,7 +559,12 @@ class Run:
                 early = self.screen_sources("topic", spec)
                 if early["decision"] != "review":
                     return self.finish("uncertain", novelty.reason(early))
-        target = self.ask("screen", "scout", request=self.topic)
+        scout_input = {"request": self.topic}
+        if "topic" in self.novelty:
+            scout_input["public_search"] = novelty.summary(
+                self.novelty["topic"], scout=True
+            )
+        target = self.ask("screen", "scout", **scout_input)
         if target["decision"] != "select":
             return self.finish("skipped", target["comparison"])
         self.target = target
@@ -598,6 +607,8 @@ class Run:
             memory = self.store.recall(frozen["statement"], self.name)
             write(f, dict(routes=routes, memory=memory, tools=lab.available()))
         self.plan = json.loads(f.read_text())
+        if self.novelty and first["closest"].strip().lower() != "none":
+            self.plan["literature"] = novelty.excerpt(first["closest"], 1000)
         if cfg.blind and not cfg.demo and not self.provider:
             primary = self.route("worker", self.plan["routes"][0][0])
             second = self.route("worker", "blind")

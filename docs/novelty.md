@@ -9,7 +9,7 @@ python3 harness.py --preflight \
   --topic "Brown and Cameron, Maximum Modulus of Independence Roots of Graphs and Trees, Conjecture 4.4, arXiv:1812.09775v1"
 ```
 
-This command prints a JSON report without launching a model, reading the Codex account meter or creating a campaign. It uses network access. Supply public material only. The search sends short phrases, author names and source identifiers derived from the topic to external services. It never needs a proof draft. Optional X and Brave Search API requests can incur provider charges.
+This command prints a JSON report without launching a model, reading the Codex account meter or creating a campaign. It uses network access. Supply public material only. The search sends short phrases, author names and source identifiers derived from the topic to external services. It never needs a proof draft.
 
 Give the authors, title, exact conjecture number and arXiv ID or DOI where possible. A short label such as “Conjecture 4.4” can refer to many different questions. The search also tries broader topic phrases because a solution can have a different title and may be absent from citation lists.
 
@@ -23,20 +23,32 @@ OpenAlex gets a direct DOI filter for the original arXiv identifier and up to th
 
 | Decision | Meaning | Live behavior |
 |---|---|---|
-| `possible_prior` | A public claim appears to address this target. | Stop with `uncertain`. Compare the source, scope and proof by hand. |
+| `possible_prior` | A public claim appears to address this target. | Stop with `uncertain`. Check the claimed scope before spending more. |
 | `insufficient` | Fewer than two scholarly services returned usable search responses, or there were no usable terms. | Stop with `uncertain`. Check connectivity and identifiers. |
 | `review` | The automated search found no direct conflict that warrants an immediate stop. | Require the literature reviewer to check the target before any solver starts. |
 
-A claim can be wrong, withdrawn, partial or about a different version. The automated screen cannot certify an open problem. It does not assign `prior` from a keyword match. Investigate the dated primary document, theorem statement and any subsequent corrections.
+A claim can be wrong, withdrawn, partial or about a different version. The automated screen cannot certify an open problem. It does not assign `prior` from a keyword match. Verify the original question in its dated source. Check for later corrections.
+
+## Review by abstract
+
+The goal is to decide whether a target merits solver time. The scout checks the original problem statement. For later work, the reviewer compares abstracts and repository claims with that exact statement.
+
+| Evidence | Action |
+|---|---|
+| An abstract claims a proof or disproof covering the entire question | Stop. The reviewer records `prior` with the source and labels it as a claim. This does not certify the proof. |
+| A result covers a particular family, assumes an extra hypothesis or holds only beyond a cutoff | Identify the remaining cases. Check whether multiple results cover the whole target together. If a meaningful gap remains and no other blocker exists, `clear` allows the investigation to continue. |
+| The scope is ambiguous or a potentially decisive reference is missing | Use available local text or look up the relevant theorem statement. If the ambiguity still matters, return `uncertain`. |
+
+The automated `scope_hint` field helps prioritize comparisons. It cannot decide mathematical implication. A counterexample within a small range can refute a universal claim even though a proof for that same range leaves other cases open. After clearance, each non-blind root solver receives a short account of prior claims and remaining cases. Solvers must justify any result they use and cover the full target.
 
 ## When the checks run
 
 1. For a recognized named or numbered question, DOI or arXiv ID in a live topic, the initial search runs before the scout. A likely resolution can therefore cost **zero model launches**. A broad research area first needs a scout to identify the question.
-2. The harness checks the selected statement, identity and primary source before proof search. It reuses the initial report when the search terms and identifiers match. Otherwise it searches again. The existing literature reviewer receives a short list of relevant leads and coverage gaps.
+2. The harness checks the selected statement, identity and primary source before proof search. It reuses the initial report when the search terms and identifiers match. Otherwise it searches again. A locator such as `#Conjecture-1` preserves the original title and authors when the scout restates the mathematics without them. The scout and reviewer receive source links and evidence directly in their prompts.
 3. For an unavailable service, the reviewer must log a domain-specific fallback query. Missing fallback records block solver dispatch. The reviewer must return `uncertain` for unresolved material gaps. A log entry alone cannot establish that a search was complete.
 4. A candidate that passes mathematical review receives a fresh check before handoff. A new conflict stops the handoff.
 
-The run folder contains `novelty-topic.json`, `novelty-before.json` and `novelty-refresh.json` for the stages that performed searches. Each includes dated queries, response counts or errors, the X access method, ranked leads and source links. Resuming the campaign checks the stored report digest and reuses the report for up to four hours. Start a new campaign to retry after a coverage failure or expiry. The standalone command always performs a new search.
+The run folder contains `novelty-topic.json`, `novelty-before.json` and `novelty-refresh.json` for the stages that performed searches. Each includes dated queries, response counts or errors, available abstracts, ranked leads and source links. Resuming the campaign checks the stored report digest and reuses the report for up to four hours. Start a new campaign after a coverage failure, expiry or change of screening format. The standalone command always performs a new search.
 
 ## Sources and limits
 
@@ -46,13 +58,12 @@ The run folder contains `novelty-topic.json`, `novelty-before.json` and `novelty
 | [Zenodo](https://zenodo.org/) | Up to 15 recent records, plus direct checks of up to three related deposits per pass |
 | [DataCite](https://commons.datacite.org/) | Up to 15 DOI registrations and descriptions |
 | [GitHub](https://docs.github.com/en/rest/search/search) | Up to 10 public repository matches including README search and 10 issues or pull requests |
-| [X](https://docs.x.com/x-api/posts/search/introduction) | Public post links from Bing and DuckDuckGo, with optional X recent search and Brave Search |
 
-Scholarly services get up to three queries per pass. GitHub searches and X get up to two per endpoint. The harness retains the top 20 leads and passes up to five relevant leads and three direct paper links to the reviewer. It groups repeated scholarly titles across indexes. The searches are bounded and can miss results, especially recent, private, deleted or unindexed posts.
+Scholarly services get up to three queries per pass. GitHub gets up to two per endpoint. The report retains the top 20 leads and groups repeated scholarly titles. Up to five relevant leads go to each worker involved in screening. The scout receives up to 500 characters per abstract and the reviewer receives up to 1,800, retaining both ends of longer abstracts. Truncated abstracts are marked. The searches can miss recent, private or unindexed results.
 
 ### Zenodo papers
 
-The detector follows DataCite version links and uses Zenodo’s own version history when needed. It tries the record API, JSON export and DataCite DOI metadata in sequence. For a public PDF it tries the file API and then the public file URL, checks the file size, PDF markers and any listed checksum, and records a SHA-256 digest. The harness accepts one PDF per deposit up to 4 MB. It constructs download URLs on Zenodo and ignores arbitrary links in metadata.
+The detector follows DataCite version links and uses Zenodo’s own version history when needed. It tries the record API, JSON export and DataCite DOI metadata in sequence. When an abstract gives enough information, the receipt records `pdf_skipped`. When the abstract is missing or vague, the detector can retrieve a public PDF. It tries the file API and then the public file URL, checks the file size, PDF markers and any listed checksum, and records a SHA-256 digest. The harness accepts one PDF per deposit up to 4 MB. It constructs download URLs on Zenodo and ignores arbitrary links in metadata.
 
 Install the optional reader in the environment used for the harness to include short excerpts from the opening pages.
 
@@ -60,18 +71,14 @@ Install the optional reader in the environment used for the harness to include s
 python3 -m pip install pypdf==7.3.1
 ```
 
-The base installation still checks the file and supplies the direct URL. Inspect `queries.Zenodo` for retrieval attempts, metadata source and the `pdf` field. A missing reader or failed extraction sets `pdf.text_unavailable`. A metadata match alone leaves a paper-access gap when the PDF cannot be retrieved. An opening excerpt cannot establish the validity of a proof.
+The optional reader looks for theorem statements in the opening pages. The receipt retains up to 3,200 characters. The reviewer receives up to 2,200 characters of `local_text` per PDF along with the record ID and URL. The worker can use this evidence without opening the PDF through its own browser. When extraction fails, `pdf.text_unavailable` records the limitation. Inability to audit a competing proof alone does not block a decision about its claimed scope.
 
-### X coverage and credentials
+### Credentials
 
-No credentials are required. By default the detector checks indexed posts using the mathematical terms and source ID when available. It tries Bing RSS, then DuckDuckGo HTML when the first index fails or supplies no usable post links. It validates X and legacy Twitter status URLs. Unrelated results, access challenges and empty public indexes leave an explicit gap. See `queries.X[].providers` for the outcome of each attempt.
-
-Optional settings are read from the environment.
+No credentials are required. The harness reads optional keys from the environment.
 
 | Variable | Purpose |
 |---|---|
-| `MATH_HARNESS_X_BEARER_TOKEN` | Try the X recent-search API first. Its seven-day window limits historical coverage. An API failure triggers public index checks. |
-| `MATH_HARNESS_BRAVE_API_KEY` | Try the [Brave Search API](https://api-dashboard.search.brave.com/api-reference/web/search/get) if the public indexes fail. |
 | `OPENALEX_API_KEY` | Authenticate scholarly lookups with OpenAlex. |
 | `MATH_HARNESS_GITHUB_TOKEN` | Authenticate GitHub searches for public material. |
 

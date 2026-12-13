@@ -24,6 +24,12 @@ ERRORS = (
 )
 
 
+def description(attributes):
+    entries = attributes.get("descriptions") or []
+    abstracts = [d for d in entries if d.get("descriptionType") == "Abstract"]
+    return " ".join(d["description"] for d in abstracts or entries)
+
+
 def versions(attributes):
     numbers = set()
     for entry in attributes.get("relatedIdentifiers") or []:
@@ -81,7 +87,7 @@ def extract():
     sys.stdout.buffer.write("\n".join(pages).encode("utf-8"))
 
 
-def read_deposit(number, fetch, deadline=None):
+def read_deposit(number, fetch, deadline=None, metadata_only=None):
     """Return metadata, verified PDF access and a compact, auditable retrieval trail."""
     if not re.fullmatch(r"\d{1,14}", number):
         raise ValueError("invalid record")
@@ -121,9 +127,7 @@ def read_deposit(number, fetch, deadline=None):
             id=number,
             metadata=dict(
                 title=a["titles"][0]["title"],
-                description=" ".join(
-                    d["description"] for d in a.get("descriptions") or []
-                ),
+                description=description(a),
                 publication_date=a.get("created"),
             ),
         )
@@ -142,6 +146,9 @@ def read_deposit(number, fetch, deadline=None):
         return log, None
     log["metadata"] = log["attempts"][-1]["route"]
     log["count"] = 1
+    if metadata_only and metadata_only(data):
+        log["pdf_skipped"] = "metadata sufficient for screening"
+        return log, data
     files = data.get("files")
     if isinstance(files, dict):
         files = files.get("entries")
@@ -208,7 +215,15 @@ def read_deposit(number, fetch, deadline=None):
                 else ""
             )
             if excerpt:
-                pdf["excerpt"] = excerpt[:1200]
+                # Prefer the theorem statement over pages of proof details.
+                match = re.search(
+                    r"\b(?:main theorem|theorem|proposition|corollary)\s*[\dA-Z]",
+                    excerpt,
+                    re.I,
+                )
+                start = max(0, match.start() - 120) if match else 0
+                pdf["excerpt"] = excerpt[start : start + 3200]
+                pdf["offset"] = start
             else:
                 pdf["text_unavailable"] = True
             return log, data

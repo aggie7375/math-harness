@@ -24,9 +24,9 @@ Search public sources without using model credits.
 python3 harness.py --preflight --topic "Brown and Cameron, Conjecture 4.4, arXiv:1812.09775"
 ```
 
-The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, public GitHub repositories, issues and pull requests, and indexed X posts. Live investigations automatically check recognized targets before the scout and screen the selected statement before proof search. A likely prior claim stops the run for inspection. An empty search cannot establish novelty.
+The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, and public GitHub repositories, issues and pull requests. Live investigations automatically check recognized targets before the scout and screen the selected statement before proof search. A likely prior claim stops the run for inspection. An empty search cannot establish novelty.
 
-Use public topics only. Short search terms go to external services. The harness checks public Zenodo PDFs and can extract opening text with the optional `pypdf` package. Direct X and Brave Search API access are optional and may incur provider charges.
+Use public topics only. Short search terms go to external services. The reviewer compares follow-up abstracts first. A claim covering the full conjecture stops solver spending. A result restricted to some cases can guide further work. When the scope is unclear, the optional `pypdf` package can supply text from public Zenodo papers.
 
 ## Plan an investigation
 
@@ -70,7 +70,7 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | `dossier.md` | Statements, proofs, source reports, objections and decisions |
 | `tree.json` | Branches, dependencies, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |
-| `novelty-*.json` | Public queries, coverage gaps and ranked prior claims |
+| `novelty-*.json` | Public queries, ranked leads, abstracts, available paper excerpts and coverage gaps |
 | `costs.md` | Estimated API cost for this investigation, with token costs, web search fees and totals for each worker launch |
 | `usage.json` | Itemized USD estimates, campaign launches, raw tokens, weighted charges, durations, cache hits and optional five-hour readings |
 | `status.json` or `pause.json` | Final outcome or reason the run paused |

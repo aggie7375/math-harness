@@ -22,7 +22,7 @@ If the investigation starts from a broad area, compare candidate questions by si
 
 ## Establish what is known
 
-Read the primary statement before relying on summaries. Check later versions, stronger theorems and related formulations. Record any change in the hypotheses that could alter the conclusion. If a competing claim appears, preserve its date and a precise source locator.
+Read the primary statement before relying on summaries. Screen later work by abstract. An explicit claim to solve the exact question is enough to set the target aside. For a restricted result, identify the missing cases and check whether other papers cover them. Consult a theorem statement when the abstract leaves the scope unclear. Record any change in the hypotheses that could alter the conclusion. If a competing claim appears, preserve its date and a precise source locator.
 
 A search can establish what the reviewer examined. It cannot establish that no earlier answer exists. Report unavailable sources, unresolved disagreements and the limits of the comparison.
 

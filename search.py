@@ -155,6 +155,12 @@ class Search:
             context["notes"] = self.plan["memory"]
             if not n["parent"]:
                 context["attack_brief"] = self.r.target["attack"]
+                if scope := self.plan.get("literature"):
+                    context["prior_claims_to_verify"] = scope
+                    context["approach"] += (
+                        " Focus on remaining cases. Verify any prior claims you use"
+                        " and justify the full target."
+                    )
         # If follow-ups differ from the initial question, retrieve related facts from other jobs.
         if n["parent"] and not key.startswith("blind"):
             local = self.r.dir / (key + ".notes.json")
