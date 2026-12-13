@@ -6,10 +6,11 @@ import subprocess
 import time
 from pathlib import Path
 
+import costs
 import fixture
 import lab
 import novelty
-from director import Config, Run, new_budget
+from director import Config, Run, new_budget, valid_name
 from learning import analytics
 from replay import rescreen
 from runtime import Pause, Store, encode, lock, write
@@ -99,6 +100,11 @@ def main():
     choice.add_argument("--queue", type=Path, help="JSON list of public topics")
     choice.add_argument("--benchmark", type=Path)
     choice.add_argument("--stats", action="store_true")
+    choice.add_argument(
+        "--costs",
+        metavar="NAME",
+        help="Show saved campaign or investigation costs by worker without launching models",
+    )
     choice.add_argument("--tools", action="store_true")
     p.add_argument(
         "--plan",
@@ -171,6 +177,25 @@ def main():
         return
     if args.tools:
         print(json.dumps(lab.available(), indent=2))
+        return
+    if args.costs is not None:
+        name = valid_name(args.costs)
+        folder = args.root / "live"
+        campaign_file = folder / (name + ".campaign.json")
+        run_file = folder / name / "run.json"
+        if not campaign_file.exists() and not run_file.exists():
+            p.error("No such campaign or investigation under this root")
+        if not (folder / "research.sqlite").is_file():
+            p.error("Campaign database unavailable")
+        store = Store(folder)
+        if campaign_file.exists():
+            rows = store.cost_rows(name)
+            title = "Campaign " + name
+        else:
+            parent = json.loads(run_file.read_text()).get("campaign", name)
+            rows = [r for r in store.cost_rows(parent) if r["job"] == name]
+            title = "Investigation " + name
+        print(costs.markdown(rows, title))
         return
     if args.stats:
         print(json.dumps(analytics(Store(args.root / "live")), indent=2))

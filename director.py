@@ -8,6 +8,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import costs
 import fixture
 import lab
 import novelty
@@ -259,7 +260,14 @@ class Run:
                     )
                 validate(role, result)
             finally:
-                measured = self.budget.end(ticket, start, usage, "command" in model)
+                measured = self.budget.end(
+                    ticket,
+                    start,
+                    usage,
+                    "command" in model,
+                    web=web,
+                    synthetic=bool(self.provider or cfg.demo),
+                )
                 if not measured:
                     self.unmetered = True
             if not measured:
@@ -278,6 +286,12 @@ class Run:
                 output_hash=digest(encode(result)),
                 output=result,
                 usage=usage,
+                api_cost=costs.estimate(
+                    model.get("model") or "default",
+                    usage,
+                    web=web,
+                    synthetic=bool(self.provider or cfg.demo),
+                ),
                 expense=charge(
                     usage,
                     None
@@ -310,6 +324,7 @@ class Run:
             note,
             "No publication. Check sources and internal reviews independently.",
             "Lean evidence\n\n" + encode(summary["lean"]),
+            "[API cost by worker](costs.md)",
         ]
         if self.novelty:
             summary["novelty"] = {
@@ -479,7 +494,21 @@ class Run:
                 )
                 if self.budget.window:
                     report["five_hour"] = self.budget.window.data
+                rows = [r for r in report["records"] if r["job"] == self.name]
+                report["investigation_api_cost"] = costs.summary(rows)
+                write(
+                    self.dir / "costs.md",
+                    costs.markdown(rows, "Investigation " + self.name),
+                )
                 write(self.dir / "usage.json", report)
+                print(
+                    self.name,
+                    "API equivalent",
+                    costs.display(report["investigation_api_cost"]),
+                    "· campaign",
+                    costs.display(report["api_cost"]),
+                    flush=True,
+                )
                 write(self.dir / "messages.json", self.events)
 
     def screen_sources(self, stage, spec):

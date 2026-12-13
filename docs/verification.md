@@ -33,6 +33,8 @@ The [novelty tests](../test_novelty.py) simulate scholarly and social search res
 
 The [budget tests](../test_budgets.py) cover cache weighting, raw token accounting, concurrent launches, resumption, missing readings, resets and interruption of an active process. They use simulated account readings.
 
+The [API cost tests](../test_costs.py) use recorded token totals and simulated search events to verify pricing, duplicate detection, interrupted launches, queue totals, historical ledgers and resumption. They check the standard API estimate independently of any provider invoice.
+
 The dispatch audit measures worker launches and prompt sizes. The offline replay checks the packaged resource hashes, verifies the Brown–Mol example against its saved output, runs the strong six-cycle calculations and reapplies the screening rules. The snapshot contains 181 candidates. Eight conflict with recorded claims, leaving 173 for further review. This count says nothing about their current status. Compare [replay results](../evidence/replay.json) and [resource hashes](../evidence/inventory.json).
 
 ## Verify a Lean proof

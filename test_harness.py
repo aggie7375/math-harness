@@ -286,8 +286,12 @@ class Tests(unittest.TestCase):
             )
 
         usage = {}
-        with patch("runtime.process", side_effect=fake):
+        with (
+            patch("runtime.process", side_effect=fake),
+            patch("meter.default_model", return_value="gpt-6.3-astra"),
+        ):
             self.assertTrue(runtime.agent("example", {}, {}, 10, False, usage)["ok"])
+            self.assertTrue(usage["inferred_model"])
             self.assertEqual(usage["input_tokens"], 321)
 
     def test_missing_usage_pauses(self):

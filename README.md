@@ -71,8 +71,17 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | `tree.json` | Branches, dependencies, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |
 | `novelty-*.json` | Public queries, coverage gaps and ranked prior claims |
-| `usage.json` | Campaign launches, raw tokens, weighted charges, durations, cache hits and optional five-hour readings |
+| `costs.md` | Estimated API cost for this investigation, with token costs, web search fees and totals for each worker launch |
+| `usage.json` | Itemized USD estimates, campaign launches, raw tokens, weighted charges, durations, cache hits and optional five-hour readings |
 | `status.json` or `pause.json` | Final outcome or reason the run paused |
+
+The harness tracks [API costs](CREDITS.md#api-cost-tracking) automatically. Review a saved campaign or investigation without starting any workers.
+
+```sh
+python3 harness.py --costs graph01
+```
+
+For totals across live runs, use `python3 harness.py --stats`. The reports apply standard API prices to observed usage. They flag missing data and keep dollar estimates separate from the five-hour subscription meter.
 
 ## Further reading
 

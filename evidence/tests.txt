@@ -9,6 +9,18 @@ test_raw_and_invalid (test_budgets.BudgetTests.test_raw_and_invalid) ... ok
 test_unmeterable_configs (test_budgets.BudgetTests.test_unmeterable_configs) ... ok
 test_window_absolute_limit (test_budgets.BudgetTests.test_window_absolute_limit) ... ok
 test_window_fails_closed (test_budgets.BudgetTests.test_window_fails_closed) ... ok
+test_adapter_search_count (test_costs.CostTests.test_adapter_search_count) ... ok
+test_astra_reference_and_model_rates (test_costs.CostTests.test_astra_reference_and_model_rates) ... ok
+test_campaign_reporting_and_historical_snapshots (test_costs.CostTests.test_campaign_reporting_and_historical_snapshots) ... ok
+test_child_investigation_report_excludes_siblings (test_costs.CostTests.test_child_investigation_report_excludes_siblings) ... ok
+test_failed_process_ledger (test_costs.CostTests.test_failed_process_ledger) ... ok
+test_legacy_search_counts_remain_unknown (test_costs.CostTests.test_legacy_search_counts_remain_unknown) ... ok
+test_observed_search_ids_and_cumulative_tokens (test_costs.CostTests.test_observed_search_ids_and_cumulative_tokens) ... ok
+test_price_cli_and_resume (test_costs.CostTests.test_price_cli_and_resume) ... ok
+test_reported_model_beats_configured_price (test_costs.CostTests.test_reported_model_beats_configured_price) ... ok
+test_simulated_and_empty_runs (test_costs.CostTests.test_simulated_and_empty_runs) ... ok
+test_timeout_preserves_search_fees (test_costs.CostTests.test_timeout_preserves_search_fees) ... ok
+test_unknown_costs_keep_known_components (test_costs.CostTests.test_unknown_costs_keep_known_components) ... ok
 test_bound_context (test_harness.Tests.test_bound_context) ... ok
 test_budget_includes_failed_attempts (test_harness.Tests.test_budget_includes_failed_attempts) ... ok
 test_budget_resume_cache_tamper (test_harness.Tests.test_budget_resume_cache_tamper) ... ok
@@ -61,6 +73,6 @@ test_new_claim_blocks_final_handoff (test_novelty.NoveltyTests.test_new_claim_bl
 test_standalone_preflight (test_novelty.NoveltyTests.test_standalone_preflight) ... ok
 
 ----------------------------------------------------------------------
-Ran 60 tests in 3.766s
+Ran 72 tests in 3.383s
 
 OK

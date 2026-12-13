@@ -2,6 +2,7 @@
 
 import json
 
+import costs as pricing
 from roles import STRATEGIES, VARIANTS
 from runtime import digest, encode, write
 
@@ -114,4 +115,18 @@ def analytics(store):
         ]
     for row in history:
         row["notes"] = json.loads(row["notes"])
-    return dict(status_by_area=counts, usage=costs, held_out=ratings, outcomes=history)
+    rows = store.cost_rows()
+    api_costs = dict(
+        total=pricing.summary(rows),
+        campaigns=pricing.group(rows, lambda r: r["campaign"]),
+        investigations=pricing.group(rows, lambda r: r["job"]),
+        roles=pricing.group(rows, lambda r: r["role"]),
+        models=pricing.group(rows, lambda r: r["api_cost"]["model"]),
+    )
+    return dict(
+        status_by_area=counts,
+        usage=costs,
+        api_costs=api_costs,
+        held_out=ratings,
+        outcomes=history,
+    )

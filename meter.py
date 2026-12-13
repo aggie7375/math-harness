@@ -8,12 +8,13 @@ import subprocess
 import tempfile
 import threading
 import time
+from functools import lru_cache
 
 from runtime import POLL_SECONDS, Pause, encode, stamp, write
 
 
-def read_window():
-    """Read just the Codex primary window over the local app-server protocol."""
+def _read(method, params):
+    """Read metadata over the local app-server protocol, without starting a turn."""
     deadline = time.monotonic() + 12
     with (
         tempfile.TemporaryDirectory() as directory,
@@ -61,16 +62,46 @@ def read_window():
                 1,
             )
             rpc("initialized", {})
-            result = rpc("account/rateLimits/read", {}, 2)
-            entry = (result.get("rateLimitsByLimitId") or {}).get("codex") or result[
-                "rateLimits"
-            ]
-            if entry.get("limitId") not in (None, "codex"):
-                raise Pause("Wrong Codex usage bucket")
-            return entry["primary"]
+            return rpc(method, params, 2)
         finally:
             with contextlib.suppress(ProcessLookupError):
                 server.kill()
+
+
+def read_window():
+    """Read just the Codex primary window."""
+    result = _read("account/rateLimits/read", {})
+    entry = (result.get("rateLimitsByLimitId") or {}).get("codex") or result[
+        "rateLimits"
+    ]
+    if entry.get("limitId") not in (None, "codex"):
+        raise Pause("Wrong Codex usage bucket")
+    return entry["primary"]
+
+
+@lru_cache(maxsize=1)
+def default_model():
+    """Best-effort pricing hint when exec does not identify its model."""
+    try:
+        models = _read("model/list", {"limit": 100})["data"]
+        return next(
+            (
+                m["id"]
+                for m in models
+                if m.get("isDefault") and isinstance(m.get("id"), str)
+            ),
+            None,
+        )
+    except (
+        Pause,
+        OSError,
+        KeyError,
+        AttributeError,
+        ValueError,
+        TypeError,
+        subprocess.SubprocessError,
+    ):
+        return None
 
 
 class Window:

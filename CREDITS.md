@@ -69,6 +69,38 @@ For example, 10,000 uncached input tokens, 50,000 cached input tokens and 2,000 
 
 Unspecified models, unknown models, external adapters and runs with `--raw-tokens` use one unit per reported token. **For an existing raw-token limit, specify `--raw-tokens` on a new campaign.** A weighted allowance can admit many more raw tokens. Keep the accounting mode fixed on resume. Historical charges stay in the ledger at their original values.
 
+## API cost tracking
+
+Every live investigation records estimated USD costs automatically. Open `runs/live/<name>/costs.md` for the worker breakdown, including individual branches, retries and failed launches. The console prints investigation and campaign totals when a run finishes or pauses. Reusing a saved result adds no charge.
+
+```sh
+python3 harness.py --costs graph01
+python3 harness.py --stats
+```
+
+Use a campaign name for all its investigations or a queued job name such as `batch01-2` for that job alone. Pass the original `--root` if you changed the storage location. Both commands read the local ledger without launching workers. The `api_costs` section of `--stats` groups totals by campaign, investigation, role and model.
+
+### How to read the estimates
+
+In `usage.json`, `investigation_api_cost` covers this job and `api_cost` covers the campaign through the time of the report. Each entry in `records` has an `api_cost` breakdown with a model, rate date, token charges, web call count and fee. The ledger saves this breakdown when each launch ends, so later price changes leave recorded costs intact.
+
+If usage is incomplete, `total_usd` is `null`. Check `known_usd` for the subtotal and the launch's `incomplete` list for the gaps. Examples include interrupted streams, unsupported models and missing cache write durations. For launches before cost tracking, the report estimates token costs from saved counts at the current table rates and marks search fees unknown. Simulated workers cost zero.
+
+### Rates and assumptions
+
+The [pricing table](costs.py) uses [OpenAI standard short-context API prices](https://developers.openai.com/api/docs/pricing) as of December 12, 2026. These are USD per million text tokens.
+
+| Model | Uncached input | Cached input | Output | 30-minute write | 12-hour write |
+|---|---:|---:|---:|---:|---:|
+| `gpt-6.3-astra`, `gpt-6.2-astra` | $8 | $0.40 | $40 | $10 | $20 |
+| `gpt-6.2-sol` | $2 | $0.10 | $10 | $2.50 | $5 |
+| `gpt-6.1-terra` | $1 | $0.05 | $5 | $1.25 | $2.50 |
+| `gpt-6-luna` | $0.10 | $0.01 | $0.50 | $0.125 | $0.25 |
+
+The harness subtracts cache reads and writes from total input before pricing the remainder. It counts reasoning within reported output and uses reported input for search content. Each distinct completed Codex web search call adds **$0.01**. A single call can contain multiple queries. Starting, updating and completing the same call incurs one fee. The cost ledger stores counts without the queries. For example, 1,000 Astra input tokens including 400 cached tokens, 100 output tokens and three web calls cost $0.00896 in tokens plus $0.03 in fees, or $0.03896 total.
+
+The tracker prefers a reported model, then the configured model. If neither is available, it tries the Codex default and labels that model as inferred. Set `--model` for reproducibility. The standard estimate excludes provider-specific discounts, speed and long-context adjustments, and third-party charges such as direct X API access during novelty screening. Actual invoices can differ. Dollar tracking leaves the dispatch budget, `--raw-tokens` and `--usage-cap` unchanged.
+
 ## Resume a campaign
 
 Repeat the original command with the same name, topic, root and configuration. Raise `--cap` or `--tokens` to extend a budget. For example, use `--cap 14` to allow two additional launches after twelve. The elapsed timer restarts. Call and token counts persist.

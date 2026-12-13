@@ -1,0 +1,294 @@
+"""Standard API-equivalent USD estimates, independent of the dispatch budget."""
+
+import json
+from collections import defaultdict
+from decimal import Decimal
+
+# https://developers.openai.com/api/docs/pricing
+# Integer billionths of a dollar per token. One USD per million = 1,000 here.
+AS_OF = "2026-12-12"
+NANO = 1_000_000_000
+SEARCH = 10_000_000  # $10 / 1,000 standard web search calls
+# input, cached input, output, 30-minute cache write, 12-hour cache write
+PRICES = {
+    "gpt-6.3-astra": (8000, 400, 40000, 10000, 20000),
+    "gpt-6.2-astra": (8000, 400, 40000, 10000, 20000),
+    "gpt-6.2-sol": (2000, 100, 10000, 2500, 5000),
+    "gpt-6.1-terra": (1000, 50, 5000, 1250, 2500),
+    "gpt-6-luna": (100, 10, 500, 125, 250),
+}
+
+
+def valid(n):
+    return type(n) is int and n >= 0
+
+
+def codex_usage(stdout, success):
+    """Use the latest cumulative turn counters and distinct completed search IDs."""
+    totals = {}
+    started, completed = set(), set()
+    incomplete = not success
+    turn_done = False
+    model = None
+    for line in stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError:
+            incomplete = True
+            continue
+        if not isinstance(event, dict):
+            incomplete = True
+            continue
+        kind = event.get("type")
+        if kind in ("thread.started", "turn.started", "turn.completed") and isinstance(
+            event.get("model"), str
+        ):
+            model = event["model"]
+        if kind == "turn.started":
+            turn_done = False
+        elif kind == "turn.completed":
+            turn_done = True
+            data = event.get("usage")
+            if isinstance(data, dict):
+                totals = {k: v for k, v in data.items() if valid(v)}
+                if isinstance(data.get("model"), str):
+                    model = data["model"]
+                if any(
+                    k in data and not valid(data[k])
+                    for k in (
+                        "cached_input_tokens",
+                        "cache_write_input_tokens",
+                        "web_search_calls",
+                    )
+                ):
+                    incomplete = True
+                if isinstance(data.get("cache_write_ttl"), str):
+                    totals["cache_write_ttl"] = data["cache_write_ttl"]
+            else:
+                incomplete = True
+        elif kind == "turn.failed":
+            incomplete = True
+        elif kind in ("item.started", "item.completed", "item.updated"):
+            item = event.get("item")
+            if not isinstance(item, dict):
+                incomplete = True
+                continue
+            if item.get("type") not in ("web_search", "web_search_call"):
+                continue
+            key = item.get("call_id") or item.get("id")
+            if not isinstance(key, str) or not key:
+                incomplete = True
+                continue
+            if kind == "item.completed" and item.get("status") not in (
+                "failed",
+                "cancelled",
+                "incomplete",
+            ):
+                completed.add(key)
+            else:
+                started.add(key)
+    # No raw queries, private text or result contents enter the cost ledger.
+    if model:
+        totals["model"] = model
+    reported = totals.get("web_search_calls")
+    if reported is not None and reported < len(completed):
+        incomplete = True
+    totals["web_search_calls"] = max(len(completed), reported or 0)
+    if incomplete or not turn_done or started - completed:
+        totals["partial_stream"] = True
+    return totals
+
+
+def estimate(model, usage, *, web, synthetic=False, legacy=False):
+    """A missing component leaves total_usd null. Known charges remain visible."""
+    reasons = []
+    reported = usage.get("model")
+    if isinstance(reported, str) and reported:
+        model = reported
+    price = PRICES.get(model)
+    calls = usage.get("web_search_calls", None if web else 0)
+    inp = usage.get("input_tokens")
+    cached = usage.get("cached_input_tokens", 0)
+    out = usage.get("output_tokens")
+    writes = usage.get("cache_write_input_tokens", 0)
+    parts = dict(
+        input=None, cached_input=None, cache_write=None, output=None, web_search=None
+    )
+    if synthetic:
+        parts = dict.fromkeys(parts, 0)
+        calls = 0
+    else:
+        if usage.get("partial_stream"):
+            reasons.append("incomplete event stream")
+        if valid(calls):
+            parts["web_search"] = calls * SEARCH
+        else:
+            calls = None
+            reasons.append("missing search count")
+        if price is None:
+            reasons.append("unpriced model")
+        elif not (
+            all(valid(i) for i in (inp, cached, writes, out))
+            and inp > 0
+            and out > 0
+            and cached + writes <= inp
+        ):
+            reasons.append("missing or invalid token usage")
+        else:
+            parts.update(
+                input=(inp - cached - writes) * price[0],
+                cached_input=cached * price[1],
+                output=out * price[2],
+            )
+            ttl = usage.get("cache_write_ttl")
+            if not writes:
+                parts["cache_write"] = 0
+            elif ttl in ("30m", "12h"):
+                parts["cache_write"] = writes * price[3 if ttl == "30m" else 4]
+            else:
+                reasons.append("unknown cache write duration")
+    total = sum(x for x in parts.values() if x is not None)
+    tokens = [v for k, v in parts.items() if k != "web_search"]
+    return dict(
+        basis="simulation" if synthetic else "standard_api_estimate",
+        model=model,
+        rate_date=AS_OF,
+        inferred_model=bool(usage.get("inferred_model")),
+        cache_write_input_tokens=writes if valid(writes) else None,
+        cache_write_ttl=usage.get("cache_write_ttl")
+        if usage.get("cache_write_ttl") in ("30m", "12h")
+        else None,
+        legacy=legacy,
+        web_search_calls=calls,
+        **{k + "_usd": None if v is None else v / NANO for k, v in parts.items()},
+        token_usd=None if None in tokens else sum(tokens) / NANO,
+        known_usd=total / NANO,
+        total_usd=None if reasons else total / NANO,
+        incomplete=reasons,
+    )
+
+
+def attach(rows):
+    """Load the price snapshot saved at completion. Old rows have no search log."""
+    for row in rows:
+        saved = row.pop("snapshot")
+        if saved is not None:
+            row["api_cost"] = json.loads(saved)
+        else:
+            row["api_cost"] = estimate(
+                row["model"],
+                dict(
+                    input_tokens=row["input"],
+                    cached_input_tokens=row["cached"],
+                    output_tokens=row["output"],
+                ),
+                web=True,
+                legacy=True,
+            )
+    return rows
+
+
+def summary(rows):
+    costs = [r["api_cost"] for r in rows]
+
+    def add(*keys):
+        # Sum decimal USD values without float accumulation or per-call cent rounding.
+        return float(
+            sum(
+                Decimal(str(c[key]))
+                for c in costs
+                for key in keys
+                if c[key] is not None
+            )
+        )
+
+    missing = sum(c["total_usd"] is None for c in costs)
+    return dict(
+        launches=len(rows),
+        incomplete_launches=missing,
+        known_web_search_calls=sum(c["web_search_calls"] or 0 for c in costs),
+        known_web_search_usd=add("web_search_usd"),
+        unknown_web_counts=sum(
+            c["web_search_calls"] is None
+            or "incomplete event stream" in c["incomplete"]
+            for c in costs
+        ),
+        known_token_usd=add(
+            "input_usd", "cached_input_usd", "cache_write_usd", "output_usd"
+        ),
+        known_usd=add("known_usd"),
+        total_usd=None if missing else add("total_usd"),
+    )
+
+
+def group(rows, key):
+    groups = defaultdict(list)
+    for r in rows:
+        groups[key(r)].append(r)
+    return {k: summary(v) for k, v in groups.items()}
+
+
+def money(n):
+    if n is None:
+        return "unknown"
+    return "$" + f"{n:.9f}".rstrip("0").rstrip(".") if n else "$0.00"
+
+
+def display(s):
+    if s["total_usd"] is None:
+        return f"{money(s['known_usd'])} known, {s['incomplete_launches']} incomplete"
+    return money(s["total_usd"])
+
+
+def markdown(rows, title):
+    s = summary(rows)
+    web = f"{s['known_web_search_calls']} observed web calls cost {money(s['known_web_search_usd'])}."
+    if s["unknown_web_counts"] and not s["known_web_search_calls"]:
+        web = "Web search fees are unknown."
+    elif s["unknown_web_counts"]:
+        web += f" Web counts are incomplete for {s['unknown_web_counts']} launches."
+    lines = [
+        f"# {title}",
+        "",
+        "**Standard API equivalent** " + display(s),
+        "",
+        f"Known token costs total {money(s['known_token_usd'])}. " + web,
+        "",
+    ]
+    jobs = group(rows, lambda r: r["job"])
+    if len(jobs) > 1:
+        lines += [f"- {name} · {display(job)}" for name, job in jobs.items()]
+        lines.append("")
+    lines += [
+        "| Job | ID | Step | Role | Model | Tokens (USD) | Web calls | Web (USD) | Total (USD) |",
+        "|---|---:|---|---|---|---:|---:|---:|---:|",
+    ]
+    for r in rows:
+        c = r["api_cost"]
+        model = str(c["model"]).replace("|", "/").replace("\n", " ")
+        calls = c["web_search_calls"]
+        fields = [
+            r["job"] or "unknown",
+            str(r["id"]),
+            r["step"] or "unknown",
+            r["role"] or "unknown",
+            model + (" (inferred)" if c["inferred_model"] else ""),
+            money(c["token_usd"]),
+            str(calls) if calls is not None else "unknown",
+            money(c["web_search_usd"]),
+            money(c["total_usd"]),
+        ]
+        lines.append("| " + " | ".join(fields) + " |")
+    lines += [
+        "",
+        "These estimates use standard API prices. Subscription usage and provider invoices may differ.",
+    ]
+    issues = defaultdict(list)
+    for r in rows:
+        for reason in r["api_cost"]["incomplete"]:
+            issues[reason].append(str(r["id"]))
+    for issue, ids in issues.items():
+        lines.append(f"\n- {issue.capitalize()} for launch IDs {', '.join(ids)}.")
+    return "\n".join(lines) + "\n"

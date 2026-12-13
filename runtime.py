@@ -15,6 +15,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+import costs
+
 
 class Pause(RuntimeError):
     """Stop dispatch without losing work or resetting a campaign budget."""
@@ -85,6 +87,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS calls(
                 id INTEGER PRIMARY KEY, campaign, job, step, role, model, started, duration,
                 state, charged, input, cached, output, reserve, prompt_bytes);
+            CREATE TABLE IF NOT EXISTS api_costs(
+                ticket INTEGER PRIMARY KEY REFERENCES calls(id), snapshot TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS by_campaign ON calls(campaign);
             CREATE VIRTUAL TABLE IF NOT EXISTS notes USING fts5(job UNINDEXED,kind,title,body,source UNINDEXED);
             CREATE TABLE IF NOT EXISTS mail(job,sender,recipient,event,body,at);
@@ -161,15 +165,22 @@ class Store:
                     limit -= n
         return found
 
-    def report(self, campaign):
+    def cost_rows(self, campaign=None):
+        query = """SELECT calls.*, api_costs.snapshot FROM calls
+                   LEFT JOIN api_costs ON calls.id=api_costs.ticket"""
+        params = ()
+        if campaign is not None:
+            query += " WHERE calls.campaign=?"
+            params = (campaign,)
         with self.db() as db:
-            rows = [
-                dict(r)
-                for r in db.execute(
-                    "SELECT * FROM calls WHERE campaign=? ORDER BY id", (campaign,)
-                )
-            ]
+            return costs.attach(
+                [dict(r) for r in db.execute(query + " ORDER BY calls.id", params)]
+            )
+
+    def report(self, campaign):
+        rows = self.cost_rows(campaign)
         return dict(
+            api_cost=costs.summary(rows),
             calls=len(rows),
             raw_tokens=sum((r["input"] or 0) + (r["output"] or 0) for r in rows),
             tokens_charged=sum(r["charged"] for r in rows),
@@ -216,16 +227,19 @@ class Budget:
             raise Pause("Wall clock limit reached")
         return min(left, self.timeout)
 
+    def _used(self):
+        with self.store.db() as db:
+            return db.execute(
+                "SELECT count(*), coalesce(sum(charged),0) FROM calls WHERE campaign=?",
+                (self.name,),
+            ).fetchone()
+
     def free(self):
-        stats = self.store.report(self.name)
-        return self.cap - stats["calls"]
+        return self.cap - self._used()[0]
 
     def capacity(self, reserve):
-        stats = self.store.report(self.name)
-        return min(
-            self.cap - stats["calls"],
-            (self.tokens - stats["tokens_charged"]) // reserve,
-        )
+        launches, used = self._used()
+        return min(self.cap - launches, (self.tokens - used) // reserve)
 
     def begin(self, job, step, role, model, message, reserve):
         if self.window:
@@ -265,7 +279,7 @@ class Budget:
                 ),
             ).lastrowid
 
-    def end(self, ticket, start, usage, external=False):
+    def end(self, ticket, start, usage, external=False, *, web=False, synthetic=False):
         with self.store.db() as db:
             reserve, model, step = db.execute(
                 "SELECT reserve, model, step FROM calls WHERE id=?", (ticket,)
@@ -277,6 +291,11 @@ class Budget:
                 and inp > 0
                 and out > 0
                 and cache <= inp
+            )
+            api_cost = costs.estimate(model, usage, web=web, synthetic=synthetic)
+            db.execute(
+                "INSERT INTO api_costs(ticket,snapshot) VALUES(?,?)",
+                (ticket, encode(api_cost)),
             )
             db.execute(
                 "UPDATE calls SET duration=?,state=?,charged=?,input=?,cached=?,output=? WHERE id=?",
@@ -328,10 +347,12 @@ def process(cmd, root, timeout, stdin="", env=None, monitor=None):
                     raise
                 stdin = None
                 monitor()
-    except BaseException:
+    except BaseException as exc:
         with contextlib.suppress(ProcessLookupError):
             os.killpg(p.pid, signal.SIGKILL)
-        p.communicate()
+        partial, _ = p.communicate()
+        if isinstance(exc, (Pause, subprocess.TimeoutExpired)):
+            exc.partial_stdout = partial
         raise
     return p.returncode, stdout, stderr
 
@@ -344,10 +365,12 @@ def agent(prompt, schema, route, timeout, web, usage, monitor=None):
         if "command" in route:
             req = encode(dict(prompt=prompt, schema=schema, model=model, web=web))
             rc, out, err = process(route["command"], root, timeout, req)
-            if rc:
-                raise Pause("Adapter failed: " + err[-350:])
-            data = json.loads(out)
-            usage.update(data.get("usage", {}))
+            try:
+                data = json.loads(out)
+                usage.update(data.get("usage", {}))
+            finally:
+                if rc:
+                    raise Pause("Adapter failed: " + err[-350:])
             return data["result"]
         write(root / "contract.json", schema)
         cmd = (
@@ -391,16 +414,18 @@ def agent(prompt, schema, route, timeout, web, usage, monitor=None):
             cmd += ["--model", model]
         if route.get("effort"):
             cmd += ["-c", "model_reasoning_effort=" + encode(route["effort"])]
-        rc, out, err = process(cmd + ["-"], root, timeout, prompt, monitor=monitor)
-        for line in out.splitlines():
-            try:
-                packet = json.loads(line)
-            except ValueError:
-                continue
-            if packet.get("type") == "turn.completed":
-                for k, v in (packet.get("usage") or {}).items():
-                    if isinstance(v, int):
-                        usage[k] = usage.get(k, 0) + v
+        try:
+            rc, out, err = process(cmd + ["-"], root, timeout, prompt, monitor=monitor)
+        except (Pause, subprocess.TimeoutExpired) as exc:
+            usage.update(costs.codex_usage(getattr(exc, "partial_stdout", ""), False))
+            raise
+        usage.update(costs.codex_usage(out, rc == 0))
+        if not model and not usage.get("model") and usage.get("input_tokens"):
+            from meter import default_model
+
+            if inferred := default_model():
+                usage["model"] = inferred
+                usage["inferred_model"] = True
         if rc:
             raise Pause("Codex failed: " + err[-350:])
         return json.loads((root / "reply.json").read_text())

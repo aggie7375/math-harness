@@ -60,6 +60,8 @@ A trusted local program can handle requests for another provider. The first elem
 
 The adapter receives a JSON object on standard input with `prompt`, `schema`, `model` and `web`. Return one JSON object on standard output. Its `result` must satisfy the supplied schema. Its `usage` must contain positive integer `input_tokens` and `output_tokens`, with optional `cached_input_tokens`. Honor the web flag and send diagnostics to standard error.
 
+For [API cost tracking](../CREDITS.md#api-cost-tracking), return the actual `model` in `usage` if it differs from the route. Send `web_search_calls` as a nonnegative integer for web-enabled launches, including zero when no searches ran. An omitted count leaves the search fee unknown. Include cache reads and writes in `input_tokens` and report them separately as `cached_input_tokens` and `cache_write_input_tokens`. For writes, include `cache_write_ttl` of `"30m"` or `"12h"`. Include reasoning in `output_tokens`. The harness applies its standard OpenAI price table only to recognized models and uses the standard web call rate for reported calls.
+
 Adapters execute as your user. Review them before use and keep credentials out of route files. The harness stores prompts and results locally. Protect the run directory as you would other research data.
 
 ## Run experiments
