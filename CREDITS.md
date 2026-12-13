@@ -96,7 +96,10 @@ The run's `usage.json` includes a campaign ledger, durations, prompt sizes, repo
 | `--seconds` | 3,600 | Limits elapsed time per invocation. |
 | `--timeout` | 480 | Limits seconds per model process. |
 | `--context` | 30,000 | Limits characters in one worker prompt. Optional notes are omitted before mandatory inputs. |
+| `--adaptive-extra` | 0 | Allow up to this many additional solver attempts on productive branches. Total solver ceiling is 100. |
 | `--experiments` | 3 | Limits distinct local experiments per investigation. |
+
+For example, `--plan --profile economy --adaptive-extra 2` shows five base solver launches and a maximum of seven. The director awards one extra slot at a time after a distinct, supported advance in the latest batch. It holds back four launch reservations for mandatory review and two more with Lean. The option never increases discovery, investigation or campaign limits. On continuation the new cumulative `--search` takes precedence. Inspect `allocation-*.json` for the decision and `usage.json` for actual launches.
 
 The controller reserves capacity in SQLite before dispatch. On completion, it replaces the reservation with a measured charge. Missing telemetry retains the reservation and stops further dispatch. `raw_tokens` counts reported input plus output, including cached input only once. `tokens_charged` counts budget units, including reservations.
 
@@ -169,6 +172,8 @@ For an automatic continuation, `--cap` remains a combined cumulative limit. Comp
 
 The `continuation` entry in `usage.json` gives incremental costs and charged units. The top-level ledger includes the entire investigation. Under `continuations/<search-limit>/`, the director archives the previous reports, records the extension's meter samples in `window.json` when enabled and writes per-worker estimates to `additional.md`.
 
+For new proof searches `usage.json` → `proof_search` reports solver prompt bytes, provisional deductions per investigation dollar, quarantine counts, cross-branch assignments and extra slots. The rate is null for unknown or zero total cost. Compare like profiles and scopes, including unsuccessful runs. A provisional deduction may be false. Only independent review can establish proof quality.
+
 ## Offline dispatch audit
 
 Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy responses and the actual scheduler. These scenarios supply a fully assessed exact question and bypass live web requests. They do not measure broad discovery costs. The byte counts measure UTF-8 prompt text. They exclude schemas, tool calls, internal instructions and model output.
@@ -176,9 +181,9 @@ Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy re
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
 | Existing resolution found at the first source check | 2 | 5,111 |
-| Two branches, first draft accepted | 10 | 27,159 |
-| First draft rejected and repaired | 12 | 31,718 |
-| Same repair with the full literature checklist | 12 | 40,776 |
+| Two branches, first draft accepted | 10 | 26,179 |
+| First draft rejected and repaired | 12 | 30,738 |
+| Same repair with the full literature checklist | 12 | 39,796 |
 | Completed investigation resumed | 0 | 0 |
 | Same target selected under another name | 1 | 2,489 |
 

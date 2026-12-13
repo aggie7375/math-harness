@@ -122,6 +122,47 @@ def telemetry(usage, web, failure):
     )
 
 
+def repeated_actions(rows):
+    """Conservative matches only. Separate launch purposes without retaining queries."""
+    first = {}
+    local = {}
+    repeats = []
+    for row in rows:
+        t = row.get("telemetry") or {}
+        purpose = t.get("purpose") or {}
+        name = purpose.get("purpose") if isinstance(purpose, dict) else None
+        for s in t.get("searches") or []:
+            action = s.get("action")
+            q = tuple(s.get("query_hashes") or ())
+            sources = tuple(s.get("sources") or ())
+            size = s.get("result_bytes")
+            if (
+                not s.get("completed")
+                or not action
+                or not sources
+                or size is None
+                or (not q and action not in ("open", "open_page"))
+            ):
+                continue
+            key = (action, q, sources, size)
+            current = dict(ticket=row.get("id"), purpose=name or row.get("role"))
+            launch = (current["ticket"], key)
+            if key in first:
+                prior = local.get(launch, first[key])
+                repeats.append(
+                    dict(
+                        action=action,
+                        first=prior,
+                        repeat=current,
+                        within_launch=prior["ticket"] == current["ticket"],
+                    )
+                )
+            else:
+                first[key] = current
+            local[launch] = current
+    return repeats
+
+
 def observed(rows):
     info = [row.get("telemetry") or {} for row in rows]
     queries = [
@@ -141,6 +182,7 @@ def observed(rows):
     )
     return dict(
         actions=dict(Counter(s.get("action") or "unknown" for s in completed)),
+        matching_actions=repeated_actions(rows),
         repeat_candidates=sum(bool(s.get("possible_repeat")) for s in completed),
         web_calls_with_queries=sum(bool(s["query_hashes"]) for s in completed),
         known_web_calls=known_searches,
@@ -482,6 +524,19 @@ def markdown(rows, title):
                 "A dash means no observation. Reasoning is included in output. One search call may contain several queries.",
             ]
         )
+    if repeats := repeated_actions(rows):
+        lines.extend(
+            [
+                "",
+                "## Possible repeated web actions",
+                "Repeated actions may serve independent reviews. All observed fees remain included.",
+            ]
+        )
+        for item in repeats:
+            a, b = item["first"], item["repeat"]
+            lines.append(
+                f"- {item['action']} · {a['ticket']} ({a['purpose']}) → {b['ticket']} ({b['purpose']})"
+            )
     issues = defaultdict(list)
     for r in rows:
         for reason in r["api_cost"]["incomplete"]:

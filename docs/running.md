@@ -104,6 +104,24 @@ The pool stores assessed statements, primary sources, field, ratings, recommende
 
 Previous attempts and prior determinations remain excluded from broad discovery. Temporary rejections cool down for four hours. An out-of-band result affects only the same profile. Exclusions do not establish a mathematical result. Keep the run directory private, including rejected outputs and public-source extracts.
 
+## Coordinate proof search
+
+New profiled jobs use `proof-v2.json` to preserve the worker contract on replay. Each branch gets a method and a concrete check to perform. A direct proof should check its hypotheses or boundary cases. An algebraic reduction should check reversibility or divisibility. A counterexample search should identify tested witnesses, exclusions or a search obstruction. An experiment should specify inputs and a falsifier.
+
+The director screens the submitted fields for explicit withdrawals, corrections, conflicting parity, changes in quantified scope and missing support. It checks the method report for strategy-specific language. These are textual heuristics. They can miss errors or flag valid arguments. A flagged report closes its branch and leaves a reason in `register.json`. The original packet remains available for inspection. The director withholds the argument from follow-ups, synthesis and shared notes. It also screens synthesized drafts and repairs before review.
+
+A distinct, supported advance earns one point, a method check adds one and a successful local experiment on that branch adds one. A duplicate deduction or a withheld report scores zero. Scores affect scheduling only. The register records the scope, checks, obstacle and source hash of each provisional deduction. Later nonblind batches can see up to two whole deductions from other roots and compact finite test receipts. At most one worker per batch receives an explicit request to reconcile two results. The director reuses that solver slot without a separate synthesis launch. Blind workers receive no shared register, prior notes or sibling tests.
+
+A partial advance can propose a self-contained `suggested_lemma` or mark a next step with `Lemma:`. The director checks task overlap, depth and room for a child and parent follow-up. The child receives a direct proof assignment. The parent must rederive the result. Explicit dependency lists still support more complex decompositions. Optional `--adaptive-extra` grants are described in [Budgets](../CREDITS.md).
+
+Inspect saved outputs without contacting a model or writing to the job.
+
+```sh
+python3 -B harness.py --audit-proof runs/live/graphs01
+```
+
+Use a completed profiled job directory. The audit checks worker output hashes against the saved status, then reports flags by ticket. Historical reports lacking `method_check` are marked separately. A new continuation of an older profiled job replays the original inputs before screening the historical deductions for reuse. The original source freshness requirements apply.
+
 ## When proof search stops
 
 Each profiled worker reports a deduction, remaining obstacle and progress relative to its preceding attempt. The director treats a repeated deduction as a reformulation. Two successive reports of blockage or reformulation close that branch. Two independent roots reporting the same unresolved obstacle without progress can stop together. Other branches remain eligible. Exact and near-text matches are heuristics and can miss equivalences or stop a promising route. Check the recorded arguments in `tree.json`.
@@ -168,7 +186,7 @@ A trusted local program can handle requests for another provider. The first elem
 }
 ```
 
-Broad scouts return `candidates` and `exclusions`. Exact scouts supply ratings directly. The assessor returns `assessments` indexed to its input. Respect `web=false` for assessment and repair. Profiled solvers include `progress`, `deduction` and `obstacle`. Read the schema on each request because legacy jobs and calibration use different contracts.
+Broad scouts return `candidates` and `exclusions`. Exact scouts supply ratings directly. The assessor returns `assessments` indexed to its input. Respect `web=false` for assessment and repair. Profiled solvers include `progress`, `deduction` and `obstacle`. New workers also require nonempty strings for `method_check` and `suggested_lemma`. Use `none` for an inapplicable field. For an advance give a concrete method check using the terms in the assignment. Read the schema on each request because legacy jobs and calibration use different contracts.
 
 The adapter receives a JSON object on standard input with `prompt`, `schema`, `model` and `web`. Return one JSON object on standard output. Its `result` must satisfy the supplied schema. Its `usage` must contain positive integer `input_tokens` and `output_tokens`, with optional `cached_input_tokens`. Honor the web flag and send diagnostics to standard error.
 
@@ -184,7 +202,7 @@ List the recipes available to the current Python interpreter.
 python3 harness.py --tools
 ```
 
-The composite-value search works with the Python standard library. For the other Python recipes, install the [optional packages](../requirements-optional.txt) in a virtual environment. The pinned versions were tested on Apple Silicon with CPython 3.14.
+The composite-value search and exact coefficient checks use the Python standard library. For additional Python recipes, install the [optional packages](../requirements-optional.txt) in a virtual environment. The pinned versions were tested on Apple Silicon with CPython 3.14.
 
 ```sh
 python3 -m venv .venv
@@ -196,11 +214,18 @@ python harness.py --tools
 | Recipe | Operation | Dependency |
 |---|---|---|
 | `composite` | Find a composite polynomial value and a divisor in an integer interval | Standard library |
+| `unimodality` | Test up to 2,048 integer coefficients in ascending degree order for a fall followed by a rise | Standard library |
+| `gaussian_ratio` | Multiply Gaussian binomials and require exact division. Check degree, symmetry, sign, value at one and first differences. | Standard library |
+| `q_narayana` | Check a box of up to 1,500 parameter triples with exact integer coefficients | Standard library |
 | `poly_factor` | Factor an integer polynomial | SymPy |
 | `graph` | Compute clique number, triangle count and connectivity | NetworkX |
 | `sat` | Check a formula in conjunctive normal form | PySAT |
 | `smt` | Solve a bounded integer polynomial equation | Z3 |
 | `sage`, `pari`, `wolfram` | Factor an integer | Sage, PARI/GP or Wolfram Engine, installed separately |
+
+For `gaussian_ratio` use `[[[4,2]],[[3,1]]]` to divide the Gaussian binomial G(4,2) by G(3,1). Each list holds up to eight factors with upper index at most 60. The combined degree limit is 1,600.
+
+For `q_narayana` use `[[0,8],[0,8],[0,8]]` for inclusive ranges of m, a and b. Set n = m + a + b and k = a. The recipe checks G(2m,m)G(n,a)G(n,b)/G(n,m), using Gaussian symmetry. Each parameter is at most 30 and n is at most 40. For the recognized arXiv 2505.09821 formula and a nonblind counterexample or experiment route, the director automatically checks this 729-triple box within the experiment allowance. Set `--experiments 0` to disable computation. A violating result gives the parameter values and adjacent coefficients at a fall and a later rise.
 
 The [experiment runner](../lab.py) validates inputs and uses fixed operations in a subprocess with a temporary working directory and resource limits. A worker supplies a recipe name and data. Arbitrary worker code is never passed to the interpreter. An unsuccessful finite search cannot prove a universal claim.
 
@@ -222,7 +247,7 @@ Three consecutive outcomes of `duplicate`, `skipped` or `uncertain` stop the loo
 
 ## Reuse evidence and tune strategy order
 
-Workers share a SQLite database for each mode under the run root. Full-text search retrieves complete notes about previous attempts, formal statements, experiments and obstacles. The controller omits low-priority notes when space is limited. If mandatory context alone exceeds the configured limit, the run pauses. Recheck retrieved material before relying on it. Local reservations coordinate processes sharing the same directory.
+Workers share a SQLite database for each mode under the run root. Full-text search retrieves complete notes about previous attempts, formal statements, experiments and obstacles. The director requires matching source identifiers or distinctive subject terms in the saved target. Generic quantifiers and conjecture numbers alone do not qualify. It checks source packets before reusing unverified deductions and obstacles. New worker prompts allow up to 900 characters of complete notes initially and 400 on later turns. The controller omits low-priority notes when space is limited. If mandatory context alone exceeds the configured limit, the run pauses. Recheck retrieved material before relying on it. Local reservations coordinate processes sharing the same directory.
 
 To compare strategies, supply representative questions with exact short answers. Keep evaluation material separate from research prompts. The example command launches six workers on a fresh campaign.
 

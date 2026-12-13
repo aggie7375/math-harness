@@ -40,6 +40,10 @@ Delegate a lemma only when its statement is sufficiently precise for another wor
 
 ## Evaluate progress
 
+Read `register.json` alongside the original argument. Check each quantifier, parity restriction and boundary case against the conclusion and the proposed next step. Withheld reports remain in their original packets for audit. Re-derive a shared lemma before relying on it. Preserve independence for blind attempts and reviewers.
+
+For exact polynomial tests, verify the parameter mapping and quotient first. A fall followed by a later rise refutes unimodality for that polynomial. Check the coefficients independently and verify that the inputs satisfy the conjecture. Record a successful finite box with all bounds.
+
 Inspect the latest deduction and obstacle on each branch. If the same conclusion appears with a different proof, check whether the new argument removes a hypothesis or resolves a gap. Compare a shared obstruction with the exact obligation before increasing the profile. A broader search is useful when there is a concrete alternative to test.
 
 ## Review the argument

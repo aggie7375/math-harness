@@ -16,6 +16,24 @@ test_refuse_changed_configuration_and_invalid_limits (test_continuation.Continua
 test_replay_extension_and_repeated_limits (test_continuation.ContinuationTests.test_replay_extension_and_repeated_limits) ... ok
 test_require_fresh_intact_review (test_continuation.ContinuationTests.test_require_fresh_intact_review) ... ok
 test_resume_interrupted_search_preserves_charges (test_continuation.ContinuationTests.test_resume_interrupted_search_preserves_charges) ... ok
+test_exact_polynomials (test_coordination.Checks.test_exact_polynomials) ... ok
+test_method_checks (test_coordination.Checks.test_method_checks) ... ok
+test_repeated_web_actions_preserve_purpose (test_coordination.Checks.test_repeated_web_actions_preserve_purpose) ... ok
+test_retractions_and_scope (test_coordination.Checks.test_retractions_and_scope) ... ok
+test_review_compaction_preserves_distinct_scope (test_coordination.Checks.test_review_compaction_preserves_distinct_scope) ... ok
+test_adaptive_extra_and_replay (test_coordination.Coordination.test_adaptive_extra_and_replay) ... ok
+test_adaptive_extra_reserves_reviews (test_coordination.Coordination.test_adaptive_extra_reserves_reviews) ... ok
+test_automatic_finite_test (test_coordination.Coordination.test_automatic_finite_test) ... ok
+test_automatic_lemma_returns_to_parent (test_coordination.Coordination.test_automatic_lemma_returns_to_parent) ... ok
+test_blind_isolation (test_coordination.Coordination.test_blind_isolation) ... ok
+test_cross_branch_link_and_resume (test_coordination.Coordination.test_cross_branch_link_and_resume) ... ok
+test_identical_deductions_score_once (test_coordination.Coordination.test_identical_deductions_score_once) ... ok
+test_inconsistent_repair_ends_review (test_coordination.Coordination.test_inconsistent_repair_ends_review) ... ok
+test_legacy_continuation_screens_old_evidence (test_coordination.Coordination.test_legacy_continuation_screens_old_evidence) ... ok
+test_memory_subject_and_source (test_coordination.Coordination.test_memory_subject_and_source) ... ok
+test_no_extra_for_stalled_or_duplicate (test_coordination.Coordination.test_no_extra_for_stalled_or_duplicate) ... ok
+test_no_lemma_without_merge_capacity (test_coordination.Coordination.test_no_lemma_without_merge_capacity) ... ok
+test_withdrawn_never_reaches_notes_or_review (test_coordination.Coordination.test_withdrawn_never_reaches_notes_or_review) ... ok
 test_adapter_search_count (test_costs.CostTests.test_adapter_search_count) ... ok
 test_astra_reference_and_model_rates (test_costs.CostTests.test_astra_reference_and_model_rates) ... ok
 test_campaign_reporting_and_historical_snapshots (test_costs.CostTests.test_campaign_reporting_and_historical_snapshots) ... ok
@@ -142,6 +160,6 @@ test_topic_phrases_replace_notation (test_pursuit.Automatic.test_topic_phrases_r
 test_until_selected_crosses_default_without_new_target_after_success (test_pursuit.Automatic.test_until_selected_crosses_default_without_new_target_after_success) ... ok
 
 ----------------------------------------------------------------------
-Ran 141 tests in 7.561s
+Ran 159 tests in 8.557s
 
 OK

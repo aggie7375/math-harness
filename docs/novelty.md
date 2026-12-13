@@ -61,6 +61,10 @@ A new pooled selection bypasses the query cache and refreshes the public screen.
 
 Broad discovery saves `lead-<hash>.json` for each distinct search plan. The winner can reuse that receipt for the initial review. The assessor gets up to two relevant abstracts per lead. It has no web access. A repair receives only the affected item and context. Standalone preflight and the independent final refresh bypass the shared query cache. Valid completed stage receipts can still be replayed on resume.
 
+New profiled reviews merge duplicate evidence with the same URL and matching content, retaining source attribution. Different abstracts remain separate. The reviewer sees successful source coverage and required gaps. Scouts and reviewers are asked to avoid repeated queries, opens and in-page searches within their own assignments. The independent review and final refresh still run.
+
+Inspect `usage.json` → `observed.matching_actions` and `costs.md` for possible repeated provider actions by ticket and purpose. Matches use action, available query hashes, redacted source identifiers and result size. Matching page opens can lack query hashes. A match can reflect an independent check. Missing details limit detection. No estimated fee is subtracted.
+
 Query receipts include the service, normalized query hash, result count, size of the serialized records and hashed source links when available. These public lookups are separate from billable model web calls. The harness cannot intercept or cache a provider's internal searches. [Usage telemetry](../CREDITS.md#api-cost-tracking) records only the details exposed by the provider.
 
 ## Sources and limits

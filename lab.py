@@ -7,12 +7,18 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from functools import lru_cache
+from itertools import product
+from math import comb
 from pathlib import Path
 
 if __name__ != "__main__":
     from runtime import encode, process
 
 RECIPES = {
+    "q_narayana": "[[m0,m1],[a0,a1],[b0,b1]] inclusive 0..30, <=1500 triples, m+a+b<=40. Check G(2m,m)G(n,a)G(n,b)/G(n,m) for n=m+a+b, G Gaussian. Exact symmetry and unimodality.",
+    "gaussian_ratio": "[[[n,k],...],[[n,k],...]] numerator and denominator of Gaussian products, n<=60, <=8 factors each, total degree<=1600. Exact division, symmetry and first differences.",
+    "unimodality": "[coefficients in ascending degree] exact adjacent comparisons, up to 2048 integers",
     "poly_factor": "[constant,linear,...] -> integer polynomial factorization (SymPy)",
     "composite": "[[constant,linear,...],first,last] -> first composite value with divisor or no witness in interval",
     "graph": "[n,[[u,v],...]] -> clique number, triangle count, connectivity (NetworkX), vertices 0..n-1",
@@ -32,7 +38,10 @@ def available():
         "smt": "z3",
     }
     tools = {"sage": "sage", "pari": "gp", "wolfram": "wolframscript"}
-    result = {"composite": RECIPES["composite"]}
+    result = {
+        k: RECIPES[k]
+        for k in ("composite", "q_narayana", "gaussian_ratio", "unimodality")
+    }
     for key, name in libs.items():
         try:
             if importlib.util.find_spec(name):
@@ -57,7 +66,126 @@ def coeffs(xs):
     return [number(x) for x in xs]
 
 
+@lru_cache(1500)
+def gaussian(n, k):
+    if k == 0 or k == n:
+        return (1,)
+    if k > n - k:
+        return gaussian(n, n - k)
+    left, right = gaussian(n - 1, k), gaussian(n - 1, k - 1)
+    out = list(left) + [0] * k
+    for j, c in enumerate(right, n - k):
+        out[j] += c
+    return tuple(out)
+
+
+def multiply(a, b):
+    out = [0] * (len(a) + len(b) - 1)
+    for i, c in enumerate(a):
+        for j, d in enumerate(b):
+            out[i + j] += c * d
+    return out
+
+
+def exact_division(numerator, denominator):
+    if not denominator or denominator[0] != 1:
+        raise ValueError("expected unit constant term")
+    out = []
+    for i in range(len(numerator) - len(denominator) + 1):
+        c = numerator[i]
+        out.append(c)
+        for j, d in enumerate(denominator):
+            numerator[i + j] -= c * d
+    if any(numerator):
+        raise ValueError("nonzero remainder")
+    return out
+
+
+def shape(p):
+    # A fall followed by a strict rise is a complete, reproducible witness.
+    fall = None
+    for j in range(1, len(p)):
+        if p[j] < p[j - 1] and fall is None:
+            fall = j
+        if fall is not None and p[j] > p[j - 1]:
+            return dict(
+                unimodal=False,
+                fall=[fall, p[fall - 1], p[fall]],
+                rise=[j, p[j - 1], p[j]],
+            )
+    return dict(unimodal=True)
+
+
+def quotient(top, bottom):
+    degree = 0
+    products = []
+    values = []
+    for factors in (top, bottom):
+        if not isinstance(factors, list) or len(factors) > 8:
+            raise ValueError("expected up to eight factors")
+        p = [1]
+        value = 1
+        for n, k in factors:
+            number(n, 0, 60)
+            number(k, 0, n)
+            degree += k * (n - k)
+            if degree > 1600:
+                raise ValueError("degree limit")
+            p = multiply(p, gaussian(n, k))
+            value *= comb(n, k)
+        products.append(p)
+        values.append(value)
+    coefficients = exact_division(*products)
+    if not coefficients or sum(coefficients) * values[1] != values[0]:
+        raise ValueError("q=1 mismatch")
+    return dict(
+        degree=len(coefficients) - 1,
+        symmetric=coefficients == coefficients[::-1],
+        minimum=min(coefficients),
+        value_at_one=sum(coefficients),
+        **shape(coefficients),
+    )
+
+
+def narayana(args):
+    if type(args) is not list or len(args) != 3:
+        raise ValueError("expected m,a,b ranges")
+    count = 1
+    ranges = []
+    for lo, hi in args:
+        number(lo, 0, 30)
+        number(hi, lo, 30)
+        ranges.append(range(lo, hi + 1))
+        count *= hi - lo + 1
+    if count > 1500 or sum(r.stop - 1 for r in ranges) > 40:
+        raise ValueError("range limit")
+    checked = 0
+    for m, a, b in product(*ranges):
+        n = m + a + b
+        result = quotient([[2 * m, m], [n, a], [n, b]], [[n, m]])
+        if (
+            result["degree"] != m * m + 2 * a * b
+            or not result["symmetric"]
+            or result["minimum"] < 0
+        ):
+            raise ValueError("unexpected degree, symmetry or sign")
+        checked += 1
+        if not result["unimodal"]:
+            return dict(
+                checked=checked, witness=dict(m=m, a=a, b=b, n=n, k=a, **result)
+            )
+    return dict(checked=checked, witness=None, scope="finite box only")
+
+
 def calculate(name, args):
+    if name == "unimodality":
+        if type(args) is not list or not 1 <= len(args) <= 2048:
+            raise ValueError("expected a nonempty coefficient list")
+        return shape([number(c, -(10**80), 10**80) for c in args])
+    if name == "q_narayana":
+        return narayana(args)
+    if name == "gaussian_ratio":
+        return quotient(*args)
     if name == "poly_factor":
         import sympy
 

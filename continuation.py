@@ -163,6 +163,8 @@ def extend(args):
             ):
                 raise ValueError("Continuation cannot reduce campaign limits")
             tree = read(folder / "tree.json")
+            if args.search <= tree["attempts"]:
+                raise ValueError("Increase --search beyond all consumed attempts")
             verify_history(folder, status, tree["attempts"])
             if not any(
                 not n["parent"] and n["status"] in ("partial", "pruned")
@@ -175,6 +177,7 @@ def extend(args):
                 dict(
                     **limits,
                     start=tree["attempts"],
+                    coordinated=bool(cfg.profile),
                     start_calls=usage["calls"],
                     start_charged=usage["tokens_charged"],
                     utc=stamp(),

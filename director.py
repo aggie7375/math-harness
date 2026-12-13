@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import costs
+import deductions
 import discovery
 import fixture
 import lab
@@ -45,6 +46,7 @@ class Config:
     workers: int = 2
     depth: int = 2
     search: int = 5
+    adaptive_extra: int = 0
     strategies: int = 2
     repairs: int = 1
     experiments: int = 3
@@ -82,6 +84,9 @@ class Config:
             and 0 <= self.depth <= 5
             and 1 <= self.strategies <= 4
             and self.strategies <= self.search <= 100
+            and type(self.adaptive_extra) is int
+            and 0 <= self.adaptive_extra <= 100 - self.search
+            and (not self.adaptive_extra or self.profile and not self.demo)
             and 0 <= self.repairs <= 5
             and 0 <= self.lean_repairs <= 5
             and 0 <= self.experiments <= 30
@@ -230,6 +235,14 @@ class Run:
         self.events = []
         self.novelty = {}
         self.selection = None
+        self.coordinated = bool(
+            cfg.profile
+            and not cfg.demo
+            and (
+                not (self.dir / "run.json").exists()
+                or (self.dir / "proof-v2.json").is_file()
+            )
+        )
         self.staged = bool(
             cfg.profile
             and not cfg.demo
@@ -275,7 +288,31 @@ class Run:
             if cfg.profile:
                 contract, instructions = profiles.contract(role, contract)
 
+        coordinated_worker = role == "worker" and "method" in inputs
+        if coordinated_worker:
+            contract = profiles.obj(
+                dict(
+                    **contract["properties"],
+                    method_check=dict(type="string"),
+                    suggested_lemma=dict(type="string"),
+                )
+            )
+            instructions = deductions.GUIDE
+        if self.coordinated and role == "scout" and not self.provider:
+            instructions += "\nUse supplied evidence first. Avoid duplicate searches, opens and finds within this assignment. Verify the primary statement."
+
         def check(data):
+            if coordinated_worker:
+                if not isinstance(data, dict) or any(
+                    not isinstance(data.get(k), str) or not data[k].strip()
+                    for k in ("method_check", "suggested_lemma")
+                ):
+                    raise ValueError("Missing method check or lemma field")
+                data = {
+                    k: v
+                    for k, v in data.items()
+                    if k not in ("method_check", "suggested_lemma")
+                }
             if special:
                 if (
                     scouting.diagnose(role, data, inputs)["accepted"] != data
@@ -303,6 +340,8 @@ class Run:
 
             if "public_search" in inputs:
                 instr += "\n" + novelty.REVIEW
+                if self.coordinated:
+                    instr += "\n" + novelty.EFFICIENCY
             instr += "\n" + (
                 (RESOURCES / "prior-art-venues.md").read_text()
                 if cfg.full_venues
@@ -534,6 +573,18 @@ class Run:
                 ["## Search progress", f"{report['attempts']} solver attempts"]
             )
             lines.extend(f"- {k} — {why}" for k, why in report["stops"].items())
+            if self.tree.active:
+                register = self.tree.register
+                write(self.dir / "register.json", register.export())
+                report.update(
+                    register=register.summary(), adaptive_extra_used=self.tree.bonus
+                )
+                lines.extend(
+                    [
+                        "[Provisional deductions and quarantine](register.json)",
+                        f"{len(register.entries)} distinct provisional deductions, {len(register.quarantine)} withheld reports, {self.tree.bonus} extra solver slots granted.",
+                    ]
+                )
             if recommended := summary["progress"].get("recommended_profile"):
                 advice = f"Consider the {recommended} profile for further work."
                 lines.append(advice)
@@ -555,6 +606,12 @@ class Run:
                 )
         for step, record in sorted(self.records.items(), key=lambda x: x[1]["ticket"]):
             lines.extend(["## " + step, "SHA-256 " + record["output_hash"]])
+            if self.tree and step in self.tree.register.quarantine:
+                lines.append(
+                    "Withheld from reuse. See original packet for audit. "
+                    + ", ".join(self.tree.register.quarantine[step])
+                )
+                continue
             for k, v in record["output"].items():
                 lines.extend(
                     [
@@ -580,6 +637,16 @@ class Run:
             )
         if self.tree:
             notes = []
+            for entry in reversed(self.tree.register.entries):
+                if entry["branch"].startswith("blind"):
+                    continue
+                notes.append(
+                    (
+                        "unverified deduction",
+                        encode(entry),
+                        self.name + "/" + entry["step"] + ".json",
+                    )
+                )
             for k, n in self.tree.nodes.items():
                 outcomes["branches"][k] = dict(
                     strategy=n["strategy"],
@@ -589,7 +656,11 @@ class Run:
                     tokens=sum(x["expense"] for x in n["history"]),
                     obstacles=n["obstacles"],
                 )
-                if "answer" not in n:
+                if (
+                    "answer" not in n
+                    or deductions.issues(n["answer"])
+                    or (self.tree.active and k.startswith("blind"))
+                ):
                     continue
                 o = n["answer"]
                 link = self.name + "/" + n["history"][-1]["step"] + ".json"
@@ -681,6 +752,8 @@ class Run:
                     "campaign_cap",
                 ):
                     conf.pop(key)
+            if not self.cfg.adaptive_extra:
+                conf.pop("adaptive_extra")
             if not self.cfg.exclude_ids:
                 conf.pop("exclude_ids")
             if self.cfg.profile is None:
@@ -709,6 +782,8 @@ class Run:
                     raise ValueError("Changed configuration. Use a fresh name.")
             if self.staged:
                 write(self.dir / "discovery-v2.json", dict(version=2))
+            if self.coordinated:
+                write(self.dir / "proof-v2.json", dict(version=2))
             write(f, conf)
             try:
                 if suite:
@@ -775,6 +850,21 @@ class Run:
                 rows = [r for r in report["records"] if r["job"] == self.name]
                 report["investigation_api_cost"] = costs.summary(rows)
                 report["observed"] = costs.observed(rows)
+                if self.tree and self.tree.active:
+                    total_usd = report["investigation_api_cost"]["total_usd"]
+                    metrics = self.tree.register.summary()
+                    report["proof_search"] = dict(
+                        **metrics,
+                        adaptive_extra_used=self.tree.bonus,
+                        solver_prompt_bytes=sum(
+                            row["prompt_bytes"]
+                            for row in rows
+                            if row["role"] == "worker"
+                        ),
+                        provisional_per_usd=round(metrics["provisional"] / total_usd, 4)
+                        if total_usd
+                        else None,
+                    )
                 if self.budget.window:
                     report["meter"] = meter.guarded(self.budget.window)
                 elif self.baseline is not None:
@@ -866,7 +956,9 @@ class Run:
                 report = self.screen_sources(step, spec)
             if report["decision"] != "review":
                 return dict(decision="uncertain", closest=novelty.reason(report))
-            context["public_search"] = novelty.summary(report)
+            context["public_search"] = novelty.summary(
+                report, deduplicate=self.coordinated
+            )
         result = self.ask(step, "priority", target=frozen, **context)
         if report and result["decision"] == "clear":
             missing = novelty.missing_fallbacks(report, result["search_log"])
@@ -893,7 +985,7 @@ class Run:
         scout_input = {"request": self.topic}
         if "topic" in self.novelty:
             scout_input["public_search"] = novelty.summary(
-                self.novelty["topic"], scout=True
+                self.novelty["topic"], scout=True, deduplicate=self.coordinated
             )
         profile = self.cfg.profile
         if profile:
@@ -1002,6 +1094,9 @@ class Run:
         draft = self.tree.run()
         if cfg.blind and not self.tree.nodes["blind"]["history"]:
             raise Pause("Blind attempt not completed")
+        if self.tree.active and draft and (flags := deductions.issues(draft)):
+            self.tree.register.quarantine[self.tree.draft_step] = flags
+            draft = None
         if not draft or draft["decision"] != "candidate":
             return self.finish(
                 "partial",
@@ -1055,6 +1150,11 @@ class Run:
                 checker=check,
                 alternative_lemmas=alternates,
             )
+            if self.tree.active and (flags := deductions.issues(draft)):
+                self.tree.register.quarantine[f"repair-{n}"] = flags
+                return self.finish(
+                    "blocked", "Inconsistent repair withheld before review."
+                )
             if draft["decision"] != "candidate":
                 return self.finish(draft["decision"], draft["next_step"])
         write(self.dir / "draft.json", draft)

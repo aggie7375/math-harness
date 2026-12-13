@@ -49,7 +49,12 @@ def answer(
     state="partial", deduction="none", obstacle="factorization", label="blocked"
 ):
     return dict(
-        fixture.worker(state), progress=label, deduction=deduction, obstacle=obstacle
+        fixture.worker(state),
+        method_check="Tested n=40 by substitution and checked the boundary",
+        suggested_lemma="none",
+        progress=label,
+        deduction=deduction,
+        obstacle=obstacle,
     )
 
 

@@ -842,7 +842,10 @@ def excerpt(text, limit):
     return text[: limit - end - 5] + " […] " + text[-end:]
 
 
-def summary(report, *, scout=False):
+EFFICIENCY = """Use the supplied coverage and terms to plan searches. Avoid repeating an identical query, open or find within your review unless a failure or new evidence warrants it. Explain retries in search_log. Preserve mandatory domain fallbacks, independent checks and the fresh final review."""
+
+
+def summary(report, *, scout=False, deduplicate=False):
     """Supply the actual evidence inline. Workers have no access to the run directory."""
     leads = []
     for row in report["hits"]:
@@ -860,6 +863,23 @@ def summary(report, *, scout=False):
                 lead["truncated"] = True
         else:
             lead["excerpt"] = row["excerpt"]
+        if deduplicate:
+            # Keep distinct scopes and versions even when titles match.
+            prior = next(
+                (
+                    p
+                    for p in leads
+                    if p.get("url")
+                    and {k: v for k, v in p.items() if k != "sources"}
+                    == {k: v for k, v in lead.items() if k != "sources"}
+                ),
+                None,
+            )
+            if prior:
+                prior["sources"] = sorted(
+                    set(prior.get("sources", []) + lead.get("sources", []))
+                )
+                continue
         leads.append(lead)
         if len(leads) == 5:
             break
@@ -873,8 +893,19 @@ def summary(report, *, scout=False):
                 paper["local_text"] = excerpt(local, 500 if scout else 2200)
             else:
                 paper["text_unavailable"] = True
-            papers.append(paper)
+            if not deduplicate or paper not in papers:
+                papers.append(paper)
+    coverage = {}
+    if deduplicate:
+        coverage["checked_sources"] = sorted(
+            k
+            for k, rows in report.get("queries", {}).items()
+            if rows
+            and DOMAINS.get(k, k) not in report["gaps"]
+            and all("error" not in row for row in rows)
+        )
     return dict(
+        **coverage,
         gaps=report["gaps"],
         decision=report["decision"],
         papers=papers,

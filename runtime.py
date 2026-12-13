@@ -5,7 +5,6 @@ import fcntl
 import hashlib
 import json
 import os
-import re
 import signal
 import sqlite3
 import subprocess
@@ -16,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import costs
+import deductions
 
 
 class Pause(RuntimeError):
@@ -147,38 +147,25 @@ class Store:
 
     def recall(self, query, omit="", limit=2600):
         # Retain complete facts only, never truncate a quantifier or equation.
-        words = list(
-            dict.fromkeys(
-                w.lower()
-                for w in re.findall(r"\w{3,}", query)
-                if w.lower()
-                not in {
-                    "the",
-                    "for",
-                    "and",
-                    "are",
-                    "that",
-                    "with",
-                    "from",
-                    "this",
-                    "which",
-                    "there",
-                    "every",
-                }
-            )
-        )[:40]
+        words = (
+            sorted(deductions.source_ids(query))
+            + sorted(deductions.terms(query), key=lambda w: (-len(w), w))[:40]
+        )
         if not words:
             return []
         q = " OR ".join('"' + w + '"' for w in words)
         found = []
         with self.db() as db:
             for r in db.execute(
-                "SELECT job,kind,body,source FROM notes WHERE notes MATCH ? AND job!=? ORDER BY bm25(notes,0,1,0.25,2,0),rowid LIMIT 40",
+                "SELECT job,kind,body,source,title FROM notes WHERE notes MATCH ? AND job!=? ORDER BY bm25(notes,0,1,0.25,2,0),rowid LIMIT 40",
                 (q, omit),
             ):
-                n = len(encode(dict(r)))
-                if n <= limit:
-                    found.append(dict(r))
+                note = dict(r)
+                if not deductions.relevant(query, note.pop("title")):
+                    continue
+                n = len(encode(note))
+                if n <= limit and deductions.safe_note(self.path.parent, note):
+                    found.append(note)
                     limit -= n
         return found
 

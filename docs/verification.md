@@ -8,6 +8,11 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Proof consistency | Withdrawn results stay out of downstream evidence. An inconsistent repair stops before review. | `test_withdrawn_never_reaches_notes_or_review`, `test_inconsistent_repair_ends_review` |
+| Coordination | Provisional findings cross branches only after a batch. Blind workers remain isolated. | `test_cross_branch_link_and_resume`, `test_blind_isolation` |
+| Automatic lemmas and budgets | A child returns to its parent. Adaptive attempts require useful progress and review capacity. | `test_automatic_lemma_returns_to_parent`, `test_adaptive_extra_reserves_reviews` |
+| Exact coefficients | A 1,331-triple box passes finite checks. Inexact division is rejected. | `test_exact_polynomials` |
+| Historical jobs | Old workers replay unchanged before new continuation prompts use screened evidence. | `test_legacy_continuation_screens_old_evidence` |
 | Dynamic subagents | A worker delegates a lemma, its child delegates again, and dependent workers receive completed results. | `test_decomposition_recursive` |
 | Parallel exploration | Four simultaneous workers enter a synchronization barrier with distinct direct, counterexample, algebra and experiment assignments. | `test_four_strategy_dispatch` |
 | Lean verification | The compiler rejects an invalid proof. A scripted correction passes compilation, the axiom audit and both kernel checks. | `test_real_lean` |

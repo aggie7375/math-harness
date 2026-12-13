@@ -42,6 +42,8 @@ def measure():
                         progress="pending" if pending else "advance",
                         deduction="none" if pending else result["proof"],
                         obstacle="none",
+                        method_check="Tested n=40 by checking divisibility by 41",
+                        suggested_lemma="none",
                     )
                 if case == "prior" and role == "priority":
                     result["decision"] = "prior"

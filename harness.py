@@ -171,6 +171,11 @@ def main():
         metavar="NAME",
         help="Show saved campaign or investigation costs by worker without launching models",
     )
+    choice.add_argument(
+        "--audit-proof",
+        type=Path,
+        help="Check a completed profiled job directory offline",
+    )
     choice.add_argument("--tools", action="store_true")
     p.add_argument(
         "--plan",
@@ -247,6 +252,7 @@ def main():
         "workers",
         "depth",
         "search",
+        "adaptive_extra",
         "strategies",
         "repairs",
         "experiments",
@@ -294,6 +300,13 @@ def main():
         if not (args.root / "live/research.sqlite").is_file():
             p.error("No live research history under this root")
         print(json.dumps(pool_records(Store(args.root / "live")), indent=2))
+        return
+    if args.audit_proof:
+        from replay import audit_proof
+
+        if args.live or args.plan or args.preflight:
+            p.error("Audit saved proofs separately from a run")
+        print(json.dumps(audit_proof(args.audit_proof), indent=2))
         return
     if args.replay_scout or args.discovery_history:
         if args.live or args.plan or args.preflight:
@@ -386,6 +399,7 @@ def main():
                 getattr(args, k) is not None
                 for k in (
                     "workers",
+                    "adaptive_extra",
                     "strategies",
                     "depth",
                     "repairs",
@@ -473,6 +487,7 @@ def main():
             2
             + (2 if cfg.profile else 0)
             + cfg.search
+            + cfg.adaptive_extra
             + 1
             + 2
             + cfg.repairs * 3
@@ -500,6 +515,8 @@ def main():
                     target_difficulty=profiles.BANDS.get(cfg.profile),
                     strategies=cfg.strategies,
                     solver_launches=cfg.search,
+                    adaptive_extra=cfg.adaptive_extra,
+                    max_solver_launches=cfg.search + cfg.adaptive_extra,
                     depth=cfg.depth,
                     draft_repairs=cfg.repairs,
                     cost_cap_usd=cfg.cost_cap / costs.NANO if cfg.cost_cap else None,

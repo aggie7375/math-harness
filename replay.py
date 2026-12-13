@@ -5,6 +5,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 import runpy
 import subprocess
 import sys
@@ -93,3 +94,55 @@ def checks():
 
 if __name__ == "__main__":
     print(json.dumps(checks(), ensure_ascii=False, indent=2))
+
+
+def audit_proof(folder):
+    """Read only the supplied job. Re-evaluate saved outputs without dispatch."""
+    import deductions
+    from director import valid_name
+    from runtime import digest, encode
+
+    tree = json.loads((folder / "tree.json").read_text())
+    status = json.loads((folder / "status.json").read_text())
+    rows = []
+    for key, n in tree["nodes"].items():
+        for item in n["history"]:
+            step = valid_name(item["step"])
+            packet = json.loads((folder / (step + ".json")).read_text())
+            a = packet["output"]
+            sha = digest(encode(a))
+            if (
+                step != packet["step"]
+                or packet["role"] != "worker"
+                or sha != packet["output_hash"]
+                or sha != status["evidence"][step]
+            ):
+                raise ValueError("Evidence mismatch for " + step)
+            if "progress" not in a:
+                raise ValueError("Use a completed profiled investigation")
+            # Include automated receipts supplied on the first turn.
+            prompt = (folder / (step + ".prompt.txt")).read_text()
+            context = json.loads(prompt.rsplit("Input data\n", 1)[-1])
+            tested = any("output" in x for x in context.get("experiments", []))
+            rows.append(
+                dict(
+                    ticket=packet["ticket"],
+                    step=step,
+                    branch=key,
+                    flags=deductions.inspect_packet(a, n["strategy"], tested),
+                    legacy_method="method_check" not in a,
+                    output_hash=sha,
+                )
+            )
+    expected = {
+        k
+        for k in status["evidence"]
+        if re.fullmatch(r"(?:branch[0-9]+|blind)(?:L[0-9]+)*-[0-9]+", k)
+    }
+    if len(rows) != tree["attempts"] or {r["step"] for r in rows} != expected:
+        raise ValueError("Incomplete solver history")
+    return dict(
+        attempts=len(rows),
+        flagged=sum(bool(r["flags"]) for r in rows),
+        reports=sorted(rows, key=lambda r: r["ticket"]),
+    )

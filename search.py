@@ -6,6 +6,8 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import deductions
+import lab
 import progress
 from lab import experiment
 from roles import STRATEGIES, VARIANTS
@@ -46,7 +48,16 @@ class Search:
         self.r, self.target, self.plan = run, target, plan
         self.nodes = {}
         self.experiments = {}
-        self.tools = plan["tools"]
+        self.tools = dict(plan["tools"])
+        self.active = run.coordinated
+        self.register = deductions.Register()
+        self.bonus = 0
+        self.eligible = None
+        self.join = {}
+        self.shared = {}
+        self.draft_step = None
+        self.pending = 0
+        self.reserved = 0
         self.limit = run.cfg.search
         self.width = run.cfg.workers
         self.total = 0
@@ -56,7 +67,9 @@ class Search:
         self.replay_until = max(self.stages, default=0)
         self.extension = False
         self.prior_steps = {}
-        self.per_node = 4
+        self.per_node = (
+            max(4, self.limit) if self.active and run.cfg.adaptive_extra else 4
+        )
         self.started = time.monotonic()
 
     def add(self, key, task, strategy, variant, parent=None, needs=()):
@@ -121,7 +134,9 @@ class Search:
         solved = sum(self.nodes[k]["status"] == "candidate" for k in n["children"])
         diff = {"easy": 1, "medium": 0, "hard": -1}[n.get("difficulty", "medium")]
         return (
-            4 * solved
+            (2 * n["history"][-1].get("score", 0) if n["history"] else 0)
+            + (5 if n.get("automatic_lemma") and not n["history"] else 0)
+            + 4 * solved
             + 2 * len(n["experiments"])
             + diff
             + int(n["parent"] is not None)
@@ -189,6 +204,36 @@ class Search:
                 " Pursue the unresolved case or try a different construction."
                 " Give a concrete new deduction or report stalled. Do not repeat prior work."
             )
+        if self.active:
+            context["method"] = deductions.METHODS[strategy]
+            if not key.startswith("blind") and not n["parent"] and n["history"]:
+                other_tests = {
+                    k
+                    for branch in self.roots
+                    if not branch.startswith("blind") and branch != key
+                    for k in self.nodes[branch]["experiments"]
+                }
+                optional = [
+                    self.experiments[k]
+                    for k in sorted(other_tests)
+                    if k not in n["experiments"] and "output" in self.experiments[k]
+                ]
+                if receipts := compact(optional, 550):
+                    context["other_finite_tests"] = receipts
+            context["recipes"] = self.recipes(n)
+            if "notes" in context:
+                context["notes"] = compact(
+                    context["notes"], 900 if not n["history"] else 400
+                )
+            if not key.startswith("blind") and self.shared.get(key):
+                context["provisional"] = self.shared[key]
+            if key in self.join:
+                context["synthesize"] = self.join[key]
+            if n["history"] and n["history"][-1].get("flags"):
+                context["recheck"] = n["history"][-1]["flags"]
+                context["approach"] += (
+                    " Rebuild independently. Previous report withheld for consistency review."
+                )
         response = self.r.ask(
             step,
             "worker",
@@ -198,6 +243,139 @@ class Search:
             **context,
         )
         return step, response
+
+    def test_recipe(self, n, name, args):
+        key = digest(encode([name, args]))
+        if key in n["experiments"]:
+            self.settle(n, "stalled", "repeated experiment")
+            return
+        if key not in self.experiments:
+            if len(self.experiments) >= self.r.cfg.experiments:
+                self.settle(n, "partial", "experiment limit")
+                return
+            receipt = dict(name=name, arguments=args)
+            cached = self.r.dir / ("experiment-" + key + ".json")
+            if cached.exists():
+                saved = json.loads(cached.read_text())
+                if saved["hash"] != digest(encode(saved["data"])) or any(
+                    saved["data"].get(k) != v for k, v in receipt.items()
+                ):
+                    raise Pause("Experiment receipt changed")
+                receipt = saved["data"]
+            try:
+                if not cached.exists():
+                    receipt["output"] = experiment(
+                        name,
+                        args,
+                        min(12, self.r.budget.remaining()),
+                    )
+            except (ValueError, subprocess.TimeoutExpired, OSError) as exc:
+                receipt["error"] = str(exc)[:400]
+            if not cached.exists():
+                write(cached, dict(data=receipt, hash=digest(encode(receipt))))
+            self.experiments[key] = receipt
+        n["experiments"].append(key)
+        self.r.event("lab", n["id"], "experiment", self.experiments[key])
+
+    def recipes(self, n):
+        if not self.r.cfg.experiments:
+            return {}
+        if self.limit - self.total <= 1 and not n["experiments"]:
+            return {}
+        text = (self.target["statement"] + " " + n["task"]).casefold()
+        keys = {"smt", "sat"}
+        if re.search("graph|tree|clique|ramsey|cycle", text):
+            keys.add("graph")
+        if re.search("polynom|gaussian|narayana|unimodal|coefficient|q-binomial", text):
+            keys.update(("poly_factor", "unimodality", "gaussian_ratio"))
+        if (
+            "narayana" in text
+            or "2505.09821" in text
+            or "2505.09821" in self.target["identity"]
+        ):
+            keys.add("q_narayana")
+        if re.search("prime|divisib|composite|factor|integer", text) or len(keys) == 2:
+            keys.update(("composite", "pari", "sage", "wolfram", "poly_factor"))
+        return {k: self.tools[k] for k in sorted(keys & self.tools.keys())}
+
+    def prime_experiment(self):
+        text = re.sub(r"\s+", "", self.target["statement"]).casefold()
+        if not (
+            self.r.cfg.experiments
+            and "2505.09821" in deductions.source_ids(self.target["identity"])
+            and "g(2m,m)g(n,k)g(n,k+m)/g(n,m)" in text
+            and "unimodal" in text
+        ):
+            return
+        for key in self.roots:
+            n = self.nodes[key]
+            if len(self.experiments) >= self.r.cfg.experiments:
+                return
+            if n["strategy"] in ("experiment", "counter") and not key.startswith(
+                "blind"
+            ):
+                self.test_recipe(n, "q_narayana", [[0, 8], [0, 8], [0, 8]])
+                break
+
+    def prepare(self, batch):
+        self.join = {}
+        self.shared = {}
+        for n in batch:
+            key = n["id"]
+            evidence = [
+                {k: e[k] for k in ("step", "deduction", "boundary")}
+                for e in self.register.visible(n)
+            ]
+            self.shared[key] = compact(evidence, 1200)[:2]
+            if not self.join:
+                step = key + "-" + str(len(n["history"]) + 1)
+                if task := self.register.combine(n, self.shared[key], step):
+                    self.join[key] = task
+
+    def screen(self, n, a, step, index=-1):
+        tested = any("output" in self.experiments[k] for k in n["experiments"])
+        flags = deductions.inspect_packet(a, n["strategy"], tested)
+        self.register.record(
+            n,
+            a,
+            step,
+            self.r.records[step]["output_hash"],
+            flags,
+            tested=tested,
+            index=index,
+        )
+        return flags
+
+    def decompose(self, n, a):
+        if (
+            not n["history"][-1]["score"]
+            or n["children"]
+            or n["depth"] >= self.r.cfg.depth
+            or self.limit - self.total - self.pending - self.reserved < 2
+            or n["id"].startswith("blind")
+        ):
+            return False
+        task = deductions.lemma(a, n["task"])
+        if not task or any(
+            progress.similar(task, m["task"]) for m in self.nodes.values()
+        ):
+            return False
+        gate = self.r.dir / ("lemma-plan-" + n["history"][-1]["step"] + ".json")
+        if not gate.exists():
+            if self.total < self.replay_until:
+                raise Pause("Missing lemma allocation")
+            room = (
+                self.r.budget.capacity(self.r.cfg.reserve)
+                >= 6 + 2 * int(self.r.cfg.lean) + self.reserved
+            )
+            write(gate, dict(granted=room))
+        if not json.loads(gate.read_text())["granted"]:
+            return False
+        self.reserved += 2
+        n["status"] = "waiting"
+        child = self.add(n["id"] + "L0", task, "direct", n["variant"], n["id"])
+        child["automatic_lemma"] = True
+        return True
 
     def handle(self, n, step, a):
         self.total += 1
@@ -212,7 +390,22 @@ class Search:
         )
         n.update(answer=proof(a), difficulty=a["difficulty"])
         state = a["decision"]
-        if self.r.cfg.profile and (reason := progress.record(n, a)):
+        reason = progress.record(n, a) if self.r.cfg.profile else None
+        if self.active:
+            flags = self.screen(n, a, step)
+            if flags:
+                self.settle(n, "partial", "withheld: " + ", ".join(flags))
+                return
+            if (
+                state == "partial"
+                and len(n["history"]) >= 2
+                and all(
+                    h["progress"] in ("blocked", "reformulation")
+                    for h in n["history"][-2:]
+                )
+            ):
+                reason = "two attempts without a new deduction"
+        if reason:
             self.settle(n, "partial", reason)
             return
         if state in ("candidate", "stalled"):
@@ -221,47 +414,20 @@ class Search:
         if len(n["history"]) - self.prior_steps.get(n["id"], 0) >= self.per_node:
             self.settle(n, "partial", "per-node iteration limit")
             return
+        if self.active and state == "partial" and self.decompose(n, a):
+            return
         if state == "experiment":
             try:
                 args = json.loads(a["arguments"])
-                key = digest(encode([a["experiment"], args]))
-                if key in n["experiments"]:
-                    self.settle(n, "stalled", "repeated experiment")
-                    return
-                if key not in self.experiments:
-                    if len(self.experiments) >= self.r.cfg.experiments:
-                        self.settle(n, "partial", "experiment limit")
-                        return
-                    receipt = dict(name=a["experiment"], arguments=args)
-                    cached = self.r.dir / ("experiment-" + key + ".json")
-                    if cached.exists():
-                        saved = json.loads(cached.read_text())
-                        if saved["hash"] != digest(encode(saved["data"])) or any(
-                            saved["data"].get(k) != v for k, v in receipt.items()
-                        ):
-                            raise Pause("Experiment receipt changed")
-                        receipt = saved["data"]
-                    try:
-                        if not cached.exists():
-                            receipt["output"] = experiment(
-                                a["experiment"],
-                                args,
-                                min(12, self.r.budget.remaining()),
-                            )
-                    except (ValueError, subprocess.TimeoutExpired, OSError) as exc:
-                        receipt["error"] = str(exc)[:400]
-                    if not cached.exists():
-                        write(cached, dict(data=receipt, hash=digest(encode(receipt))))
-                    self.experiments[key] = receipt
-                n["experiments"].append(key)
-                self.r.event("lab", n["id"], "experiment", self.experiments[key])
+                self.test_recipe(n, a["experiment"], args)
             except (ValueError, RecursionError):
                 self.settle(n, "partial", "invalid experiment arguments")
         elif state == "delegate":
             if (
                 n["depth"] >= self.r.cfg.depth
                 or n["children"]
-                or len(a["lemmas"]) + 1 > self.limit - self.total
+                or len(a["lemmas"]) + 1
+                > self.limit - self.total - (self.pending if self.active else 0)
             ):
                 self.settle(n, "partial", "depth or redelegation limit")
                 return
@@ -303,6 +469,32 @@ class Search:
         # part of each worker prompt, and changing them invalidates its hash.
         self.limit = self.stages[self.total]
         self.extension = True
+        self.eligible = None
+        if not self.active and any(
+            stage["start"] == self.total and stage.get("coordinated")
+            for stage in self.r.stages
+        ):
+            # Preserve old input hashes until the first new dispatch. Rebuild from immutable packets.
+            self.active = True
+            self.plan = dict(self.plan, memory=[])
+            self.tools.update(
+                {
+                    name: lab.RECIPES[name]
+                    for name in ("unimodality", "q_narayana", "gaussian_ratio")
+                }
+            )
+            for n in self.nodes.values():
+                n["obstacles"] = []
+                for index, h in enumerate(n["history"]):
+                    a = self.r.records[h["step"]]["output"]
+                    if (
+                        not self.screen(n, a, h["step"], index)
+                        and a["decision"] == "partial"
+                    ):
+                        n["obstacles"].append(a["next_step"])
+                if not n.get("answer") and n["history"]:
+                    n["status"] = "partial"
+            self.prime_experiment()
         self.prior_steps = {k: len(n["history"]) for k, n in self.nodes.items()}
         self.per_node = max(
             4, (self.limit - self.total + len(self.roots) - 1) // len(self.roots)
@@ -316,9 +508,39 @@ class Search:
             "director", "*", "continuation", dict(start=self.total, limit=self.limit)
         )
 
+    def maybe_extra(self):
+        if not self.active or self.extension or self.bonus >= self.r.cfg.adaptive_extra:
+            return False
+        eligible = [
+            key
+            for key in self.schedule[-1]
+            if self.nodes[key]["status"] == "ready"
+            and self.nodes[key]["history"][-1].get("score", 0) >= 2
+        ]
+        if not eligible:
+            return False
+        path = self.r.dir / f"allocation-{self.total}.json"
+        if not path.exists():
+            if self.total < self.replay_until:
+                raise Pause("Missing historical allocation")
+            room = self.r.budget.capacity(self.r.cfg.reserve) > 4 + 2 * int(
+                self.r.cfg.lean
+            )
+            write(path, dict(granted=room, eligible=eligible))
+        saved = json.loads(path.read_text())
+        if saved["eligible"] != eligible or not saved["granted"]:
+            return False
+        self.eligible = eligible
+        self.limit += 1
+        self.bonus += 1
+        self.per_node += 1
+        return True
+
     def checkpoint(self):
         if self.total < self.replay_until:
             return
+        if self.active:
+            write(self.r.dir / "register.json", self.register.export())
         write(
             self.r.dir / "tree.json",
             dict(
@@ -339,8 +561,12 @@ class Search:
                 strategy,
                 variant,
             )
+        if self.active:
+            self.prime_experiment()
         self.checkpoint()
-        while self.total < self.limit or self.total in self.stages:
+        while (
+            self.total < self.limit or self.total in self.stages or self.maybe_extra()
+        ):
             if self.total in self.stages:
                 self.extend()
             self.refresh()
@@ -348,6 +574,7 @@ class Search:
                 n
                 for n in self.nodes.values()
                 if n["status"] == "ready"
+                and (self.eligible is None or n["id"] in self.eligible)
                 and all(self.nodes[k]["status"] == "candidate" for k in n["needs"])
             ]
             if not ready:
@@ -384,8 +611,13 @@ class Search:
             self.schedule.append([n["id"] for n in batch])
             for n in batch:
                 n["priority"] = self.priority(n)
+            if self.active:
+                self.prepare(batch)
             responses = parallel([lambda n=n: self.work(n) for n in batch], self.width)
+            self.pending = len(batch)
+            self.reserved = 0
             for n, (step, ans) in zip(batch, responses):
+                self.pending -= 1
                 self.handle(n, step, ans)
             if self.r.cfg.profile:
                 for n in progress.shared(self.nodes, self.roots, self.prior_steps):
@@ -404,7 +636,15 @@ class Search:
         self.checkpoint()
         roots = [self.nodes[k] for k in self.roots if self.nodes[k]["history"]]
         candidates = [n for n in roots if n["status"] == "candidate"]
-        partials = [n for n in roots if n["status"] == "partial"]
+        partials = [
+            n
+            for n in roots
+            if n["status"] == "partial"
+            and "answer" in n
+            and (not self.active or n["history"][-1].get("score", 0) > 0)
+        ]
+        if candidates:
+            self.draft_step = candidates[0]["history"][-1]["step"]
         if self.r.cfg.profile:
             partials = [
                 n
@@ -432,8 +672,9 @@ class Search:
             write(gate, {"synthesize": room})
         if not json.loads(gate.read_text())["synthesize"]:
             return candidates[0]["answer"]
+        self.draft_step = "synthesis" + suffix
         return self.r.ask(
-            "synthesis" + suffix,
+            self.draft_step,
             "synthesis",
             target=self.target,
             branches=evidence,

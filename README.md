@@ -46,6 +46,8 @@ Economy allows up to five fresh rounds of three leads. Balanced allows eight of 
 
 For a recognized specific conjecture, the scout assesses that question alone. A difficulty mismatch is reported without changing the target. Difficulty scores are estimates of obstacles.
 
+The solver limits in the table are the defaults. To let the director spend up to two more solver attempts on productive branches, add `--adaptive-extra 2` to the plan and run. The [budget rules](CREDITS.md) still protect review capacity and enforce the existing launch limits.
+
 ## Plan an investigation
 
 Preview the limits before spending model credits.
@@ -93,6 +95,8 @@ Replace `--plan` with `--live` to run it. After five attempts, a search limit of
 | Formal verification | With `--lean`, the harness compiles a theorem, audits its axioms, replays it and checks the exported proof with Lean4Lean. A worker compares the formal statement with the intended claim. |
 | Handoff | The director saves the argument, review history, limitations and remaining obligations. The strongest live outcome is `human_review`. Nothing is published automatically. |
 
+After each batch, the director screens deductions for withdrawals, conflicting scope and evidence of the assigned method. It can ask a worker to combine compatible results or assign a narrower lemma to a child. Blind workers stay isolated. The [proof search guide](docs/running.md#coordinate-proof-search) describes scoring, evidence sharing and offline inspection.
+
 The director stops branches that repeat an obstacle or fail to produce new deductions. Other approaches can continue. A partial result can include a recommendation to try a higher profile. Escalation requires a separate decision.
 
 Workers can retrieve relevant notes from earlier investigations. A separate calibration command uses labeled questions to reorder strategy and prompt combinations for a research area. The [verification guide](docs/verification.md) explains the scope and tests for all eight capabilities.
@@ -108,6 +112,7 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | `discovery.json` | Candidate decisions, validation counts, query reuse and discovery costs through initial review |
 | `attempts/<ticket>.json` | Local discovery responses, field errors, usage and hashes, including rejected responses |
 | `selection.json` and `calibration.json` | Candidate ratings, selected question and the historical adjustments used for this run |
+| `register.json` | Provisional facts and lemmas with source hashes, scores, cross-branch assignments and withheld reports |
 | `tree.json` | Branches, deductions, obstacles, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |
 | `novelty-*.json` | Public queries, ranked leads, abstracts, available paper excerpts and coverage gaps |
