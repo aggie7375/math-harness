@@ -12,7 +12,7 @@ python3 harness.py --plan --topic "Open questions in graph theory"
 
 ## Choose a profile
 
-| Profile | Concurrent workers | Strategies | Solver launches | Depth | Draft repairs | Campaign launches | Token allowance |
+| Profile | Concurrent workers | Strategies | Solver launches | Depth | Draft repairs | Campaign launches | Budget units |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `economy` | 2 | 2 | 5 | 2 | 1 | 12 | 90,000 |
 | `balanced` | 3 | 3 | 8 | 2 | 1 | 18 | 160,000 |
@@ -22,6 +22,24 @@ The solver limit covers the proof tree and all its descendants for one investiga
 
 For one approach with no proof repair, use `--workers 1 --strategies 1 --search 2 --repairs 0 --cap 8`. To inspect a target before investing in proof search, use `--cap 2`. If the target clears the initial review, the director pauses before starting solvers.
 
+## Monitor the five-hour window
+
+Use a Codex CLI signed in through ChatGPT with a five-hour usage window. Previewing the plan does not contact the account.
+
+```sh
+python3 harness.py --live --name graph01 --area graphs \
+  --topic "Open problems on roots of graph polynomials" \
+  --profile economy --model gpt-6.3-astra --usage-cap 15
+```
+
+`--usage-cap` accepts **2–100 additional percentage points**. Starting at 30% used with a cap of 15 sets a ceiling of 45% used. The ceiling never exceeds 100%. The campaign shares one baseline across workers, queued targets and restarts.
+
+The controller reads the Codex account meter through the local app server before and after each launch and polls roughly every five seconds during execution. It leaves one point for reporting delays and requires another point for each active or proposed worker. At one point below the ceiling it stops active worker processes. A delayed meter update or a request already in progress can still exceed the target. A stopped worker may have consumed usage even if its token report is missing.
+
+The meter includes other activity on the same account. For a clean measurement, avoid concurrent sessions. Compare `five_hour.baseline`, `latest` and `used_points` in `usage.json`. The log in `runs/live/<name>.window.json` preserves samples across the campaign. Rounded percentages cannot establish an exact per-worker bill.
+
+The guard pauses when readings are unavailable, the window resets or a reading decreases. For a transient outage, resume with the same cap after access returns. Use a new campaign after a reset. The guard is optional and unavailable for demos and external adapters.
+
 ## Interpret usage
 
 The run's `usage.json` includes a campaign ledger, durations, prompt sizes, reported token counts, cache hits and uncertain charges. Use `python3 harness.py --stats` for totals across live runs in the same root.
@@ -29,14 +47,27 @@ The run's `usage.json` includes a campaign ledger, durations, prompt sizes, repo
 | Control | Default | Behavior |
 |---|---:|---|
 | `--cap` | 12 | Counts launches, including failed attempts. |
-| `--tokens` | 90,000 | Limits new reservations based on remaining campaign tokens. |
+| `--tokens` | 90,000 | Limits reservations in the campaign’s accounting units. |
+| `--raw-tokens` | Off | Count all input and output tokens equally. |
+| `--usage-cap` | Off | Guard the increase in the five-hour Codex meter. |
 | `--reserve` | 8,000 | Reserves at least this many tokens per worker. Large prompts increase the reservation. |
 | `--seconds` | 3,600 | Limits elapsed time per invocation. |
 | `--timeout` | 480 | Limits seconds per model process. |
 | `--context` | 30,000 | Limits characters in one worker prompt. Optional notes are omitted before mandatory inputs. |
 | `--experiments` | 3 | Limits distinct local experiments per investigation. |
 
-The controller reserves capacity in SQLite before dispatch. It replaces the reservation with reported input plus output tokens after completion. Cached input is already included in input usage. Missing telemetry leaves the reservation in place and stops further dispatch in that invocation. Billing depends on model rates, cache discounts, reasoning and tools.
+The controller reserves capacity in SQLite before dispatch. On completion, it replaces the reservation with a measured charge. Missing telemetry retains the reservation and stops further dispatch. `raw_tokens` counts reported input plus output, including cached input only once. `tokens_charged` counts budget units, including reservations.
+
+For recognized, explicitly selected Codex models, one budget unit is the standard cost of one Astra output token. The scheduler applies [OpenAI’s standard credit rates](https://learn.chatgpt.com/docs/pricing) to each worker and rounds the result up once. Cached input is a subset of total input.
+
+| Model | Uncached input | Cached input | Output |
+|---|---:|---:|---:|
+| `gpt-6.3-astra`, `gpt-6.2-astra` | 0.20 | 0.01 | 1 |
+| `gpt-6.2-sol` | 0.05 | 0.0025 | 0.25 |
+
+For example, 10,000 uncached input tokens, 50,000 cached input tokens and 2,000 output tokens cost 4,500 budget units. These estimates exclude speed multipliers and separate tool charges. Subscription percentages come directly from the meter.
+
+Unspecified models, unknown models, external adapters and runs with `--raw-tokens` use one unit per reported token. **For an existing raw-token limit, specify `--raw-tokens` on a new campaign.** A weighted allowance can admit many more raw tokens. Keep the accounting mode fixed on resume. Historical charges stay in the ledger at their original values.
 
 ## Resume a campaign
 

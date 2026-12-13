@@ -1,3 +1,14 @@
+test_budgeted_full_run (test_budgets.BudgetTests.test_budgeted_full_run) ... ok
+test_cap_across_resume (test_budgets.BudgetTests.test_cap_across_resume) ... ok
+test_final_receipt_survives_lost_meter (test_budgets.BudgetTests.test_final_receipt_survives_lost_meter) ... ok
+test_guard_interrupts_running_process (test_budgets.BudgetTests.test_guard_interrupts_running_process) ... ok
+test_guard_stops_active_worker_and_concurrent_launch (test_budgets.BudgetTests.test_guard_stops_active_worker_and_concurrent_launch) ... ok
+test_minimal_worker (test_budgets.BudgetTests.test_minimal_worker) ... ok
+test_previous_scout (test_budgets.BudgetTests.test_previous_scout) ... ok
+test_raw_and_invalid (test_budgets.BudgetTests.test_raw_and_invalid) ... ok
+test_unmeterable_configs (test_budgets.BudgetTests.test_unmeterable_configs) ... ok
+test_window_absolute_limit (test_budgets.BudgetTests.test_window_absolute_limit) ... ok
+test_window_fails_closed (test_budgets.BudgetTests.test_window_fails_closed) ... ok
 test_bound_context (test_harness.Tests.test_bound_context) ... ok
 test_budget_includes_failed_attempts (test_harness.Tests.test_budget_includes_failed_attempts) ... ok
 test_budget_resume_cache_tamper (test_harness.Tests.test_budget_resume_cache_tamper) ... ok
@@ -40,6 +51,6 @@ test_stale (test_harness.Tests.test_stale) ... ok
 test_stalls_terminate (test_harness.Tests.test_stalls_terminate) ... ok
 
 ----------------------------------------------------------------------
-Ran 39 tests in 3.109s
+Ran 50 tests in 3.238s
 
 OK

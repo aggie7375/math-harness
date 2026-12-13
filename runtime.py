@@ -50,6 +50,32 @@ def lock(path):
         yield
 
 
+# Published standard Codex rates in credits per million tokens.
+# A unit is the cost of one Astra output token. Round up once per call.
+RATES = {
+    "gpt-6.3-astra": (200, 10, 1000),
+    "gpt-6.2-astra": (200, 10, 1000),
+    "gpt-6.2-sol": (50, 2.5, 250),
+}
+
+
+def charge(usage, model):
+    inp, cached, out = (
+        usage.get(k, 0)
+        for k in ("input_tokens", "cached_input_tokens", "output_tokens")
+    )
+    if model not in RATES:
+        return inp + out
+    normal, discount, output = RATES[model]
+    # Rates use half-credit increments. Keep the ceiling exact even for large totals.
+    cost = (
+        (inp - cached) * int(2 * normal)
+        + cached * int(2 * discount)
+        + out * int(2 * output)
+    )
+    return (cost + 1999) // 2000
+
+
 class Store:
     def __init__(self, home):
         home.mkdir(exist_ok=True, parents=True)
@@ -145,6 +171,7 @@ class Store:
             ]
         return dict(
             calls=len(rows),
+            raw_tokens=sum((r["input"] or 0) + (r["output"] or 0) for r in rows),
             tokens_charged=sum(r["charged"] for r in rows),
             uncertain=sum(r["state"] != "measured" for r in rows),
             records=rows,
@@ -152,7 +179,18 @@ class Store:
 
 
 class Budget:
-    def __init__(self, store, name, cap, tokens, seconds, parallel, timeout):
+    def __init__(
+        self,
+        store,
+        name,
+        cap,
+        tokens,
+        seconds,
+        parallel,
+        timeout,
+        usage_cap=None,
+        raw=False,
+    ):
         self.store, self.name, self.cap, self.tokens, self.parallel, self.timeout = (
             store,
             name,
@@ -161,6 +199,15 @@ class Budget:
             parallel,
             timeout,
         )
+        path = store.path.parent / (name + ".window.json")
+        if path.exists() and usage_cap is None:
+            raise Pause("Resume with the original --usage-cap")
+        self.window = None
+        if usage_cap is not None:
+            from meter import Window
+
+            self.window = Window(path, usage_cap)
+        self.raw = raw
         self.deadline = time.monotonic() + seconds
 
     def remaining(self):
@@ -181,6 +228,16 @@ class Budget:
         )
 
     def begin(self, job, step, role, model, message, reserve):
+        if self.window:
+            self.window.start(step)
+        try:
+            return self._reserve(job, step, role, model, message, reserve)
+        except BaseException:
+            if self.window:
+                self.window.finish(step)
+            raise
+
+    def _reserve(self, job, step, role, model, message, reserve):
         self.remaining()
         with self.store.db() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -208,11 +265,11 @@ class Budget:
                 ),
             ).lastrowid
 
-    def end(self, ticket, start, usage):
+    def end(self, ticket, start, usage, external=False):
         with self.store.db() as db:
-            reserve = db.execute(
-                "SELECT reserve FROM calls WHERE id=?", (ticket,)
-            ).fetchone()[0]
+            reserve, model, step = db.execute(
+                "SELECT reserve, model, step FROM calls WHERE id=?", (ticket,)
+            ).fetchone()
             keys = ("input_tokens", "cached_input_tokens", "output_tokens")
             inp, cache, out = (usage.get(k, 0) for k in keys)
             measured = (
@@ -226,17 +283,24 @@ class Budget:
                 (
                     round(time.monotonic() - start, 3),
                     "measured" if measured else "unknown",
-                    inp + out if measured else reserve,
+                    charge(usage, None if self.raw or external else model)
+                    if measured
+                    else reserve,
                     inp if measured else None,
                     cache if measured else None,
                     out if measured else None,
                     ticket,
                 ),
             )
+        if self.window:
+            self.window.finish(step)
         return measured
 
 
-def process(cmd, root, timeout, stdin="", env=None):
+POLL_SECONDS = 5
+
+
+def process(cmd, root, timeout, stdin="", env=None, monitor=None):
     p = subprocess.Popen(
         cmd,
         cwd=root,
@@ -249,7 +313,21 @@ def process(cmd, root, timeout, stdin="", env=None):
         env=env,
     )
     try:
-        stdout, stderr = p.communicate(stdin, timeout=timeout)
+        deadline = time.monotonic() + timeout
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise subprocess.TimeoutExpired(cmd, timeout)
+            try:
+                stdout, stderr = p.communicate(
+                    stdin, timeout=min(POLL_SECONDS, left) if monitor else left
+                )
+                break
+            except subprocess.TimeoutExpired:
+                if not monitor or time.monotonic() >= deadline:
+                    raise
+                stdin = None
+                monitor()
     except BaseException:
         with contextlib.suppress(ProcessLookupError):
             os.killpg(p.pid, signal.SIGKILL)
@@ -258,7 +336,7 @@ def process(cmd, root, timeout, stdin="", env=None):
     return p.returncode, stdout, stderr
 
 
-def agent(prompt, schema, route, timeout, web, usage):
+def agent(prompt, schema, route, timeout, web, usage, monitor=None):
     """An external adapter speaks JSON on stdin/stdout. No model chooses an executable."""
     with tempfile.TemporaryDirectory(prefix="math-worker-") as tmp:
         root = Path(tmp)
@@ -297,13 +375,23 @@ def agent(prompt, schema, route, timeout, web, usage):
                 "reply.json",
             ]
         )
+        # Keep isolated workers focused on their assigned math and explicit evidence.
+        for feature in ("memories", "plugins", "image_generation", "multi_agent_v2"):
+            cmd += ["--disable", feature]
+        for setting in (
+            "skills.include_instructions=false",
+            "skills.max_context_tokens=1",
+            "memories.use_memories=false",
+            "project_doc_max_bytes=0",
+        ):
+            cmd += ["-c", setting]
         if not web:
             cmd += ["-c", 'web_search="disabled"']
         if model:
             cmd += ["--model", model]
         if route.get("effort"):
             cmd += ["-c", "model_reasoning_effort=" + encode(route["effort"])]
-        rc, out, err = process(cmd + ["-"], root, timeout, prompt)
+        rc, out, err = process(cmd + ["-"], root, timeout, prompt, monitor=monitor)
         for line in out.splitlines():
             try:
                 packet = json.loads(line)

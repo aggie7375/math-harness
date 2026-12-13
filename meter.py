@@ -1,0 +1,157 @@
+"""Five-hour Codex account limits. No prompts or credentials are sent to the meter."""
+
+import contextlib
+import json
+import os
+import select
+import subprocess
+import tempfile
+import threading
+import time
+
+from runtime import POLL_SECONDS, Pause, encode, stamp, write
+
+
+def read_window():
+    """Read just the Codex primary window over the local app-server protocol."""
+    deadline = time.monotonic() + 12
+    with (
+        tempfile.TemporaryDirectory() as directory,
+        subprocess.Popen(
+            ["codex", "app-server", "--listen", "stdio://"],
+            cwd=directory,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        ) as server,
+    ):
+        pending = b""
+
+        def rpc(method, params, number=None):
+            nonlocal pending
+            request = dict(jsonrpc="2.0", method=method, params=params)
+            if number is not None:
+                request["id"] = number
+            server.stdin.write((encode(request) + "\n").encode())
+            server.stdin.flush()
+            if number is None:
+                return
+            while time.monotonic() < deadline:
+                if b"\n" not in pending:
+                    if not select.select(
+                        [server.stdout], [], [], max(0, deadline - time.monotonic())
+                    )[0]:
+                        break
+                    block = os.read(server.stdout.fileno(), 65536)
+                    if not block or len(pending) > 2**20:
+                        break
+                    pending += block
+                    continue
+                line, pending = pending.split(b"\n", 1)
+                packet = json.loads(line)
+                if packet.get("id") == number:
+                    return packet["result"]
+            raise Pause("No timely response from Codex usage meter")
+
+        try:
+            rpc(
+                "initialize",
+                {"clientInfo": {"name": "math_harness", "version": "1.0"}},
+                1,
+            )
+            rpc("initialized", {})
+            result = rpc("account/rateLimits/read", {}, 2)
+            entry = (result.get("rateLimitsByLimitId") or {}).get("codex") or result[
+                "rateLimits"
+            ]
+            if entry.get("limitId") not in (None, "codex"):
+                raise Pause("Wrong Codex usage bucket")
+            return entry["primary"]
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                server.kill()
+
+
+class Window:
+    """Serialize samples across sibling workers. Persist the original baseline on resume."""
+
+    def __init__(self, path, cap):
+        self.path = path
+        self.lock = threading.Lock()
+        self.active = set()
+        self.last = 0
+        self.error = None
+        self.data = (
+            json.loads(path.read_text()) if path.exists() else dict(cap=cap, samples=[])
+        )
+        if self.data["cap"] != cap:
+            raise Pause("Resume with the original --usage-cap or start a new campaign")
+
+    def _sample(self, event):
+        if self.error:
+            raise Pause(self.error)
+        try:
+            r = read_window()
+            used, reset = r["usedPercent"], r["resetsAt"]
+            if (
+                r["windowDurationMins"] != 300
+                or type(used) not in (int, float)
+                or not 0 <= used <= 100
+                or type(reset) is not int
+                or reset <= time.time()
+            ):
+                raise Pause("Invalid or expired five-hour window")
+            d = self.data
+            if not d["samples"]:
+                d.update(
+                    baseline=used, resets_at=reset, ceiling=min(100, used + d["cap"])
+                )
+            if reset != d["resets_at"] or used < d.get("latest", used):
+                raise Pause(
+                    "Codex usage window changed or decreased. Start a new campaign"
+                )
+            d.update(latest=used, used_points=round(used - d["baseline"], 4))
+            d["samples"].append(dict(utc=stamp(), event=event, used=used))
+            write(self.path, d)
+            self.last = time.monotonic()
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            OSError,
+            Pause,
+            subprocess.SubprocessError,
+        ) as exc:
+            self.error = (
+                str(exc)
+                if isinstance(exc, Pause)
+                else "Cannot verify Codex five-hour usage"
+            )
+            raise Pause(self.error) from exc
+        return d["ceiling"] - used
+
+    def start(self, step):
+        with self.lock:
+            remaining = self._sample("before " + step)
+            # Leave one point for reporting lag and a point for each concurrent call.
+            if remaining < 2 + len(self.active):
+                raise Pause("Five-hour usage cap has insufficient headroom")
+            self.active.add(step)
+
+    def poll(self):
+        with self.lock:
+            if self.error:
+                raise Pause(self.error)
+            if time.monotonic() - self.last >= POLL_SECONDS:
+                self._sample("active")
+            if self.data["latest"] >= self.data["ceiling"] - 1:
+                raise Pause("Stopping active worker near the five-hour usage cap")
+
+    def finish(self, step):
+        with self.lock:
+            self.active.discard(step)
+            # Save completed work before propagating any telemetry failure.
+            with contextlib.suppress(Pause):
+                self._sample("after " + step)

@@ -273,7 +273,7 @@ class Tests(unittest.TestCase):
             b.begin("B", "y", "worker", "m", "test", 8000)
 
     def test_cli_meter_and_tools(self):
-        def fake(cmd, root, timeout, stdin):
+        def fake(cmd, root, timeout, stdin, monitor=None):
             self.assertIn("read-only", cmd)
             self.assertIn("multi_agent", cmd)
             self.assertNotIn("--search", cmd)

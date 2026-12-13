@@ -13,7 +13,18 @@ import lab
 from formal import Lean, formalize
 from learning import benchmark, policy
 from roles import BASE, ROLES, VENUES, schema, validate
-from runtime import Budget, Pause, Store, agent, digest, encode, lock, stamp, write
+from runtime import (
+    Budget,
+    Pause,
+    Store,
+    agent,
+    charge,
+    digest,
+    encode,
+    lock,
+    stamp,
+    write,
+)
 from search import Search, compact
 
 
@@ -38,6 +49,8 @@ class Config:
     reserve: int = 8000
     cap: int = 12
     tokens: int = 90000
+    usage_cap: int | None = None
+    raw_tokens: bool = False
     seconds: int = 3600
     timeout: int = 480
     full_venues: bool = False
@@ -63,6 +76,15 @@ class Config:
             > 0
         ):
             raise ValueError("Invalid worker, search or budget limits")
+        if self.usage_cap is not None and (
+            type(self.usage_cap) is not int
+            or not 2 <= self.usage_cap <= 100
+            or self.demo
+            or any(isinstance(r, dict) and "command" in r for r in self.routes.values())
+        ):
+            raise ValueError(
+                "--usage-cap requires Codex CLI workers and 2 to 100 percentage points"
+            )
         if self.blind and self.strategies < 2:
             raise ValueError("Blind attempts require two strategies")
         for r in self.routes.values():
@@ -96,6 +118,8 @@ def new_budget(cfg, name):
         cfg.seconds,
         cfg.workers,
         cfg.timeout,
+        cfg.usage_cap,
+        cfg.raw_tokens,
     )
 
 
@@ -221,11 +245,17 @@ class Run:
                     )
                 else:
                     result = agent(
-                        message, contract, model, self.budget.remaining(), web, usage
+                        message,
+                        contract,
+                        model,
+                        self.budget.remaining(),
+                        web,
+                        usage,
+                        monitor=self.budget.window.poll if self.budget.window else None,
                     )
                 validate(role, result)
             finally:
-                measured = self.budget.end(ticket, start, usage)
+                measured = self.budget.end(ticket, start, usage, "command" in model)
                 if not measured:
                     self.unmetered = True
             if not measured:
@@ -244,10 +274,17 @@ class Run:
                 output_hash=digest(encode(result)),
                 output=result,
                 usage=usage,
-                expense=usage["input_tokens"] + usage["output_tokens"],
+                expense=charge(
+                    usage,
+                    None
+                    if cfg.raw_tokens or "command" in model
+                    else model.get("model"),
+                ),
                 ticket=ticket,
             )
             write(path, packet)
+            if self.budget.window and self.budget.window.error:
+                raise Pause(self.budget.window.error)
         with self.guard:
             self.records[step] = packet
         return packet["output"]
@@ -369,6 +406,7 @@ class Run:
                     "root",
                     "cap",
                     "tokens",
+                    "usage_cap",
                     "seconds",
                     "timeout",
                     "context",
@@ -382,6 +420,7 @@ class Run:
             f = self.dir / "run.json"
             if f.exists() and f.read_text() != encode(conf):
                 previous = json.loads(f.read_text())
+                previous.setdefault("raw_tokens", False)
                 adding_lean = not previous.get("lean") and self.cfg.lean
                 if adding_lean:
                     previous.update(
@@ -416,6 +455,11 @@ class Run:
                     token_allowance=self.budget.tokens,
                     call_limit=self.budget.cap,
                 )
+                report["accounting"] = (
+                    "raw" if self.cfg.raw_tokens else "standard rates where known"
+                )
+                if self.budget.window:
+                    report["five_hour"] = self.budget.window.data
                 write(self.dir / "usage.json", report)
                 write(self.dir / "messages.json", self.events)
 

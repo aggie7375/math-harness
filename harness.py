@@ -110,6 +110,16 @@ def main():
     p.add_argument("--area", default="general")
     p.add_argument("--routes", type=Path)
     p.add_argument("--model")
+    p.add_argument(
+        "--usage-cap",
+        type=int,
+        help="Maximum additional five-hour Codex usage in percentage points (2-100)",
+    )
+    p.add_argument(
+        "--raw-tokens",
+        action="store_true",
+        help="Count all tokens equally instead of applying known model rates",
+    )
     p.add_argument("--blind", action="store_true")
     p.add_argument("--full-venues", action="store_true")
     p.add_argument("--lean", action="store_true")
@@ -194,6 +204,10 @@ def main():
                     campaign_call_limit=cfg.cap,
                     max_simultaneous_calls=cfg.workers,
                     token_allowance=cfg.tokens,
+                    usage_cap_points=cfg.usage_cap,
+                    accounting="raw"
+                    if cfg.raw_tokens
+                    else "standard rates where known",
                     reservation_floor=cfg.reserve,
                     wall_seconds=cfg.seconds,
                     warning="Some paths pause before completion."

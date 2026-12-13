@@ -19,6 +19,10 @@ Choose one input and add `--plan` for a budget preview or `--live` to allow mode
 
 The default adapter starts a fresh Codex CLI process for each worker. It expects ephemeral execution, a JSON output schema, JSONL usage events and web search for source work. Only the scout, literature reviewer and referee receive web access through this adapter. The director schedules child tasks and runs approved experiments.
 
+Workers use a temporary directory and skip user configuration, Codex memory injection, project instructions, plugin tools, image generation and the automatic skills instructions. The skills catalog has a one-token budget. Explicit task data, mathematical notes and the response schema still reach the worker. The harness retains its own shared research memory.
+
+For a signed-in Codex CLI, add `--usage-cap 15` to limit additional five-hour account usage. See [meter behavior and weighted accounting](../CREDITS.md#monitor-the-five-hour-window). Use `--raw-tokens` to keep a one-for-one token allowance.
+
 Use `--model` to select a single available model. For separate models, copy [routes.example.json](../routes.example.json) to `routes.local.json` and replace the placeholders. The director applies the default route, then the role route, then the specialty route. More specific fields take precedence.
 
 | Route type | Keys |

@@ -24,13 +24,15 @@ Preview the limits before spending model credits.
 python3 harness.py --plan --topic "Open problems on roots of graph polynomials"
 ```
 
-Live investigations require a signed-in Codex CLI or a configured provider adapter. The following command permits up to ten worker launches. A single launch may include several requests. **The token allowance controls dispatch and cannot guarantee a maximum bill.**
+Live investigations require a signed-in Codex CLI or a configured provider adapter. The following command uses GPT-6.3 Astra with the Economy profile. It monitors the signed-in Codex account and allows up to 15 additional percentage points of five-hour usage.
 
 ```sh
 python3 harness.py --live --name graph01 --area graphs \
   --topic "Open problems on roots of graph polynomials" \
-  --cap 10 --tokens 75000
+  --model gpt-6.3-astra --profile economy --usage-cap 15
 ```
+
+The [usage guard](CREDITS.md#monitor-the-five-hour-window) checks before and after each launch and polls active workers. Other account activity counts too. Meter updates can lag, so the guard cannot guarantee a hard billing ceiling. Omit `--usage-cap` for external providers.
 
 To investigate one specific conjecture, include a primary source, version, statement number and exact question in `--topic`. Use only material you are authorized to send to the selected model providers.
 
@@ -56,7 +58,7 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | `dossier.md` | Statements, proofs, source reports, objections and decisions |
 | `tree.json` | Branches, dependencies, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |
-| `usage.json` | Campaign launches, token accounting, durations and cache hits |
+| `usage.json` | Campaign launches, raw tokens, weighted charges, durations, cache hits and optional five-hour readings |
 | `status.json` or `pause.json` | Final outcome or reason the run paused |
 
 ## Further reading
