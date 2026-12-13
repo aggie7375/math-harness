@@ -96,6 +96,13 @@ def extend(args):
             cap=cap,
             tokens=tokens,
             usage_cap=args.usage_cap,
+            cost_cap=args.cost_cap
+            if args.cost_cap is not None
+            else (
+                last.get("cost_cap")
+                if resuming
+                else usage.get("cost_guard", {}).get("limit_nano")
+            ),
             lean_bin=args.lean_bin,
         )
         if not 1 <= args.search <= 100:
@@ -109,14 +116,23 @@ def extend(args):
         limits = dict(
             search=args.search, cap=cap, tokens=tokens, usage_cap=cfg.usage_cap
         )
+        if cfg.cost_cap is not None:
+            limits["cost_cap"] = cfg.cost_cap
         status = read(folder / "status.json")
         if resuming:
-            if any(last[k] != v for k, v in limits.items()):
+            increased = cfg.cost_cap is not None and cfg.cost_cap > last.get(
+                "cost_cap", 0
+            )
+            if any(last.get(k) != v for k, v in limits.items() if k != "cost_cap") or (
+                cfg.cost_cap != last.get("cost_cap") and not increased
+            ):
                 raise ValueError("Resume with the same continuation limits")
             if status.get("continuation") == args.search:
                 print("Already completed", status["status"], folder / "dossier.md")
                 return
             verify_history(folder, status, last["start"])
+            if increased:
+                last["cost_cap"] = cfg.cost_cap
         else:
             if args.search <= (last["search"] if last else cfg.search):
                 raise ValueError("Increase the cumulative --search limit")
@@ -128,7 +144,10 @@ def extend(args):
                 raise ValueError(
                     "Extend a completed partial search. Resume paused work with its existing limits."
                 )
-            if cap < usage["call_limit"] or tokens < usage["token_allowance"]:
+            if cap < usage["call_limit"] or (
+                usage["token_allowance"] is not None
+                and tokens < usage["token_allowance"]
+            ):
                 raise ValueError("Continuation cannot reduce campaign limits")
             tree = read(folder / "tree.json")
             verify_history(folder, status, tree["attempts"])
@@ -154,8 +173,13 @@ def extend(args):
                     dict(
                         **stages[-1],
                         model=cfg.model,
+                        cost_cap_usd=cfg.cost_cap / 1_000_000_000
+                        if cfg.cost_cap
+                        else None,
                         remaining_calls=cap - usage["calls"],
-                        remaining_tokens=tokens - usage["tokens_charged"],
+                        remaining_tokens=None
+                        if tokens is None
+                        else tokens - usage["tokens_charged"],
                         resuming=resuming,
                     ),
                     indent=2,
@@ -198,7 +222,7 @@ def extend(args):
                 "messages.json",
             ):
                 write(saved / filename, (folder / filename).read_text())
-            write(history, stages)
+        write(history, stages)
         run = Run(cfg, name, topic, budget, stages=stages)
         outcome = run.run()
         write(

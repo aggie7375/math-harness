@@ -28,6 +28,18 @@ The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, and pu
 
 Use public topics only. Short search terms go to external services. The reviewer compares follow-up abstracts first. A claim covering the full conjecture stops solver spending. A result restricted to some cases can guide further work. When the scope is unclear, the optional `pypdf` package can supply text from public Zenodo papers.
 
+## Choose a research profile
+
+A profile sets the difficulty of questions the scout looks for and the size of the proof search. Economy is the default. Token, dollar and five-hour guards are **off by default** for new campaigns. You can combine them with any profile.
+
+| Profile | Target score | Parallel workers | Strategies | Solver attempts | Total launches |
+|---|---:|---:|---:|---:|---:|
+| Economy | 0–35 | 2 | 2 | 5 | 12 |
+| Balanced | 36–65 | 3 | 3 | 8 | 18 |
+| Intensive | 66–100 | 4 | 4 | 14 | 32 |
+
+For broad requests, one scout assesses up to three questions. The director [scores and ranks candidates](docs/running.md#how-target-selection-works) and skips discovery if none fits. For a specific conjecture, it keeps your question and reports a difficulty mismatch. The score is a heuristic. It cannot predict whether a proof exists within the search budget.
+
 ## Plan an investigation
 
 Preview the limits before spending model credits.
@@ -36,13 +48,19 @@ Preview the limits before spending model credits.
 python3 harness.py --plan --topic "Open problems on roots of graph polynomials"
 ```
 
-Live investigations require a signed-in Codex CLI or a configured provider adapter. The following command uses GPT-6.3 Astra with the Economy profile. It monitors the signed-in Codex account and allows up to 15 additional percentage points of five-hour usage.
+Live investigations require a signed-in Codex CLI or a configured provider adapter. To let the harness choose a question, supply a profile on its own. The first example runs until completion, a structural or time limit, or a pause. The second adds an optional five-hour guard.
+
+```sh
+python3 harness.py --live --profile economy --name discovery01
+```
 
 ```sh
 python3 harness.py --live --name graph01 --area graphs \
   --topic "Open problems on roots of graph polynomials" \
   --model gpt-6.3-astra --profile economy --usage-cap 15
 ```
+
+To guard estimated API spending, add `--cost-cap 10` for a cumulative $10 target including web searches. Add `--tokens 90000` for a weighted token allowance. The [cost guard](CREDITS.md#guard-estimated-api-cost) checks reservations before dispatch. Workers already running can exceed an estimate.
 
 The [usage guard](CREDITS.md#monitor-the-five-hour-window) checks before and after each launch and polls active workers. Other account activity counts too. Meter updates can lag, so the guard cannot guarantee a hard billing ceiling. Omit `--usage-cap` for external providers.
 
@@ -62,12 +80,14 @@ Replace `--plan` with `--live` to run it. After five attempts, a search limit of
 
 | Stage | What happens |
 |---|---|
-| Selection | A scout proposes a precise target. A separate worker checks prior work, competing claims and the scope of the question. |
+| Selection | A scout assesses difficulty and identifies concrete approaches. A separate worker checks prior work, competing claims and the scope of the question. |
 | Search | Workers pursue direct proofs, counterexamples, algebraic reductions or computational experiments. A worker can delegate smaller lemmas and specify dependencies. |
 | Scheduling | The director ranks open branches, prunes failed dependencies and returns control to parent tasks. All descendants share the campaign budget. |
 | Review | A referee examines the argument. A separate checker receives the draft without the referee's opinion. Revisions require another review. |
 | Formal verification | With `--lean`, the harness compiles a theorem, audits its axioms, replays it and checks the exported proof with Lean4Lean. A worker compares the formal statement with the intended claim. |
 | Handoff | The director saves the argument, review history, limitations and remaining obligations. The strongest live outcome is `human_review`. Nothing is published automatically. |
+
+The director stops branches that repeat an obstacle or fail to produce new deductions. Other approaches can continue. A partial result can include a recommendation to try a higher profile. Escalation requires a separate decision.
 
 Workers can retrieve relevant notes from earlier investigations. A separate calibration command uses labeled questions to reorder strategy and prompt combinations for a research area. The [verification guide](docs/verification.md) explains the scope and tests for all eight capabilities.
 
@@ -78,7 +98,8 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | File | Contents |
 |---|---|
 | `dossier.md` | Statements, proofs, source reports, objections and decisions |
-| `tree.json` | Branches, dependencies, experiments and scheduling decisions |
+| `selection.json` and `calibration.json` | Candidate ratings, selected question and the historical adjustments used for this run |
+| `tree.json` | Branches, deductions, obstacles, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |
 | `novelty-*.json` | Public queries, ranked leads, abstracts, available paper excerpts and coverage gaps |
 | `costs.md` | Estimated API cost for this investigation, with token costs, web search fees and totals for each worker launch |
@@ -91,7 +112,7 @@ The harness tracks [API costs](CREDITS.md#api-cost-tracking) automatically. Revi
 python3 harness.py --costs graph01
 ```
 
-For totals across live runs, use `python3 harness.py --stats`. The reports apply standard API prices to observed usage. They flag missing data and keep dollar estimates separate from the five-hour subscription meter.
+For totals across live runs, use `python3 harness.py --stats`. [Record independent reviews](docs/running.md#record-independent-reviews) to track success rates, costs per outcome, strategy performance and prediction accuracy. The reports apply standard API prices to observed usage. They flag missing data and keep dollar estimates separate from the five-hour subscription meter.
 
 ## Further reading
 

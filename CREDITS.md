@@ -12,15 +12,30 @@ python3 harness.py --plan --topic "Open questions in graph theory"
 
 ## Choose a profile
 
-| Profile | Concurrent workers | Strategies | Solver launches | Depth | Draft repairs | Campaign launches | Budget units |
+| Profile | Target difficulty | Concurrent workers | Strategies | Solver launches | Depth | Draft repairs | Campaign launches |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `economy` | 2 | 2 | 5 | 2 | 1 | 12 | 90,000 |
-| `balanced` | 3 | 3 | 8 | 2 | 1 | 18 | 160,000 |
-| `intensive` | 4 | 4 | 14 | 3 | 2 | 27 | 260,000 |
+| `economy` | 0–35 | 2 | 2 | 5 | 2 | 1 | 12 |
+| `balanced` | 36–65 | 3 | 3 | 8 | 2 | 1 | 18 |
+| `intensive` | 66–100 | 4 | 4 | 14 | 3 | 2 | 32 |
+
+Profiles control [target selection](docs/running.md#how-target-selection-works) and search structure. New campaigns have no default token, API dollar or five-hour ceiling. The harness keeps accounting even with the spending guards disabled. The account meter is read only when requested. The wall clock, search limits and launch count remain in force.
 
 The solver limit covers the proof tree and all its descendants for one investigation. The campaign launch cap covers every stage across all queued targets, including source checks, reviewers, repairs, synthesis and formalization. A campaign may pause before exhausting the solver limit to preserve room for review.
 
 For one approach with no proof repair, use `--workers 1 --strategies 1 --search 2 --repairs 0 --cap 8`. To inspect a target before investing in proof search, use `--cap 2`. If the target clears the initial review, the director pauses before starting solvers.
+
+## Guard estimated API cost
+
+```sh
+python3 harness.py --plan --profile intensive --model gpt-6.3-astra --cost-cap 10
+python3 harness.py --live --profile intensive --model gpt-6.3-astra --cost-cap 10 --name deep01
+```
+
+`--cost-cap` accepts a positive USD amount. The guard counts the campaign's existing API estimates, including completed web calls, and reserves funds for concurrent workers in one SQLite transaction. If the next reservation would exceed the target, dispatch pauses. Resume with a higher cumulative amount if appropriate. A saved guard cannot be silently dropped.
+
+The reservation uses the token reservation floor or a larger prompt-based estimate. Weighted units use the Astra output rate. Raw units use the selected model's output rate. Web-enabled roles reserve one additional search fee. With the default 8,000-unit floor, an Astra worker reserves at least $0.32, or $0.33 with search. The final reported usage replaces the reservation and can include many searches. Running workers can overrun the estimate. Set a provider-side limit if you need an enforceable billing ceiling.
+
+Use a [priced model](#rates-and-assumptions). With no routes or model specified, the guard tries to resolve the Codex default before starting. Unpriced routes, missing prior cost data and unfinished reservations from an earlier invocation block guarded dispatch. Check `cost_guard` in `usage.json` for the remaining estimate. A negative balance indicates an overrun. The dollar target is independent of subscription usage.
 
 ## Monitor the five-hour window
 
@@ -47,7 +62,8 @@ The run's `usage.json` includes a campaign ledger, durations, prompt sizes, repo
 | Control | Default | Behavior |
 |---|---:|---|
 | `--cap` | 12 | Counts launches, including failed attempts. |
-| `--tokens` | 90,000 | Limits reservations in the campaign’s accounting units. |
+| `--cost-cap` | Off | Guard estimated API charges across all campaign launches, including web fees. |
+| `--tokens` | Off | Limits reservations in the campaign’s accounting units. |
 | `--raw-tokens` | Off | Count all input and output tokens equally. |
 | `--usage-cap` | Off | Guard the increase in the five-hour Codex meter. |
 | `--reserve` | 8,000 | Reserves at least this many tokens per worker. Large prompts increase the reservation. |
@@ -115,21 +131,21 @@ When a [partial search continues](docs/running.md#continue-a-partial-search), th
 python3 harness.py --live --continue graph01 --search 15 --cap 24 --tokens 200000 --usage-cap 15
 ```
 
-Choose a higher cumulative `--search` limit. Leave `--cap` and `--tokens` unchanged or raise them to accommodate the work and review reserves. Previously metered investigations require an explicit `--usage-cap`. Each new extension starts its own five-hour guard at the first new launch. A retry must keep the same limits and baseline. The account window itself continues normally.
+Choose a higher cumulative `--search` limit. Leave `--cap` and `--tokens` unchanged or raise them to accommodate the work and review reserves. Previously metered investigations require an explicit `--usage-cap`. Each new extension starts its own five-hour guard at the first new launch. A retry keeps its five-hour baseline, search limit, launch limit and token allowance. An existing dollar guard carries over across extensions. You may explicitly raise the cumulative dollar target after a cost pause. The account window itself continues normally.
 
 The `continuation` entry in `usage.json` gives incremental costs and charged units. The top-level ledger includes the entire investigation. Under `continuations/<search-limit>/`, the director archives the previous reports, records the extension's meter samples in `window.json` when enabled and writes per-worker estimates to `additional.md`.
 
 ## Offline dispatch audit
 
-Run `python3 audit_costs.py` to repeat these scenarios using scripted responses and the actual scheduler. The byte counts measure UTF-8 prompt text. They exclude schemas, tool calls, internal instructions and model output.
+Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy responses and the actual scheduler. The byte counts measure UTF-8 prompt text. They exclude schemas, tool calls, internal instructions and model output.
 
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
-| Existing resolution found at the first source check | 2 | 4,709 |
-| Two branches, first draft accepted | 10 | 24,705 |
-| First draft rejected and repaired | 12 | 29,264 |
-| Same repair with the full literature checklist | 12 | 38,322 |
+| Existing resolution found at the first source check | 2 | 5,111 |
+| Two branches, first draft accepted | 10 | 27,159 |
+| First draft rejected and repaired | 12 | 31,718 |
+| Same repair with the full literature checklist | 12 | 40,776 |
 | Completed investigation resumed | 0 | 0 |
-| Same target selected under another name | 1 | 2,087 |
+| Same target selected under another name | 1 | 2,489 |
 
 The compact checklist saved 9,058 prompt bytes in the repair example. This measures input size only. Use `--full-venues` for the [detailed search protocol](resources/prior-art-venues.md) when coverage matters more than prompt length.

@@ -6,6 +6,7 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import progress
 from lab import experiment
 from roles import STRATEGIES, VARIANTS
 from runtime import Pause, digest, encode, write
@@ -166,6 +167,11 @@ class Search:
                         " Focus on remaining cases. Verify any prior claims you use"
                         " and justify the full target."
                     )
+        if self.r.cfg.profile and n["history"]:
+            last = n["history"][-1]
+            context["last_progress"] = {
+                k: last[k] for k in ("deduction", "obstacle", "progress")
+            }
         # If follow-ups differ from the initial question, retrieve related facts from other jobs.
         if n["parent"] and not key.startswith("blind"):
             local = self.r.dir / (key + ".notes.json")
@@ -206,6 +212,9 @@ class Search:
         )
         n.update(answer=proof(a), difficulty=a["difficulty"])
         state = a["decision"]
+        if self.r.cfg.profile and (reason := progress.record(n, a)):
+            self.settle(n, "partial", reason)
+            return
         if state in ("candidate", "stalled"):
             self.settle(n, state, a["boundary"])
             return
@@ -281,7 +290,9 @@ class Search:
         else:
             marker = re.sub(r"\s+", " ", a["next_step"].strip())
             if marker in n["obstacles"] or (
-                not self.extension and len(n["obstacles"]) >= 2
+                not self.r.cfg.profile
+                and not self.extension
+                and len(n["obstacles"]) >= 2
             ):
                 self.settle(n, "partial", "no further progress")
                 return
@@ -376,6 +387,10 @@ class Search:
             responses = parallel([lambda n=n: self.work(n) for n in batch], self.width)
             for n, (step, ans) in zip(batch, responses):
                 self.handle(n, step, ans)
+            if self.r.cfg.profile:
+                for n in progress.shared(self.nodes, self.roots, self.prior_steps):
+                    if n["status"] == "ready":
+                        self.settle(n, "partial", "shared obstacle")
             self.refresh()
             self.checkpoint()
             if any(self.nodes[k]["status"] == "candidate" for k in self.roots) and (
@@ -390,6 +405,14 @@ class Search:
         roots = [self.nodes[k] for k in self.roots if self.nodes[k]["history"]]
         candidates = [n for n in roots if n["status"] == "candidate"]
         partials = [n for n in roots if n["status"] == "partial"]
+        if self.r.cfg.profile:
+            partials = [
+                n
+                for n in partials
+                if n.get("reason")
+                not in ("shared obstacle", "two attempts without a new deduction")
+                and any(h["progress"] == "advance" for h in n["history"])
+            ]
         if not candidates and len(partials) < 2:
             return None
         if len(candidates) == 1 and not partials:

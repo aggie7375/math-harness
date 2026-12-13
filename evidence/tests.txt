@@ -90,8 +90,24 @@ test_standalone_preflight (test_novelty.NoveltyTests.test_standalone_preflight) 
 test_title_and_author_terms_survive_formal_restatement (test_novelty.NoveltyTests.test_title_and_author_terms_survive_formal_restatement) ... ok
 test_version_followup_is_bounded_and_ignores_unrelated_dois (test_novelty.NoveltyTests.test_version_followup_is_bounded_and_ignores_unrelated_dois) ... ok
 test_zenodo_history_recovers_when_datacite_is_unavailable (test_novelty.NoveltyTests.test_zenodo_history_recovers_when_datacite_is_unavailable) ... ok
+test_concurrent_cost_reservations_and_missing_charges (test_profiles.ProfileTests.test_concurrent_cost_reservations_and_missing_charges) ... ok
+test_dollar_reservations_include_web_and_persist (test_profiles.ProfileTests.test_dollar_reservations_include_web_and_persist) ... ok
+test_exact_question_preserved (test_profiles.ProfileTests.test_exact_question_preserved) ... ok
+test_feedback_changes_only_close_ranking (test_profiles.ProfileTests.test_feedback_changes_only_close_ranking) ... ok
+test_no_match_stops_before_review (test_profiles.ProfileTests.test_no_match_stops_before_review) ... ok
+test_only_human_labels_change_calibration (test_profiles.ProfileTests.test_only_human_labels_change_calibration) ... ok
+test_productive_sibling_survives (test_profiles.ProfileTests.test_productive_sibling_survives) ... ok
+test_profiles_and_independent_guards (test_profiles.ProfileTests.test_profiles_and_independent_guards) ... ok
+test_ranking_and_boundaries (test_profiles.ProfileTests.test_ranking_and_boundaries) ... ok
+test_rephrases_do_not_earn_repeat_attempts (test_profiles.ProfileTests.test_rephrases_do_not_earn_repeat_attempts) ... ok
+test_shared_obstacle_and_continuation (test_profiles.ProfileTests.test_shared_obstacle_and_continuation) ... ok
+test_stale_cost_hold_blocks_restart (test_profiles.ProfileTests.test_stale_cost_hold_blocks_restart) ... ok
+test_tight_cost_guard_then_explicit_increase (test_profiles.ProfileTests.test_tight_cost_guard_then_explicit_increase) ... ok
+test_token_limit_optional_but_sticky (test_profiles.ProfileTests.test_token_limit_optional_but_sticky) ... ok
+test_unchanged_inputs_and_tampered_evidence (test_profiles.ProfileTests.test_unchanged_inputs_and_tampered_evidence) ... ok
+test_unscoped_profile_discovery (test_profiles.ProfileTests.test_unscoped_profile_discovery) ... ok
 
 ----------------------------------------------------------------------
-Ran 91 tests in 4.524s
+Ran 107 tests in 6.951s
 
 OK

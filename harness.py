@@ -10,6 +10,8 @@ import costs
 import fixture
 import lab
 import novelty
+import outcomes
+import profiles
 from director import Config, Run, new_budget, valid_name
 from learning import analytics
 from replay import rescreen
@@ -62,8 +64,13 @@ def campaign(
             else:
                 result = run.run(suite)
             screen = run.dir / "screen.json"
+            selection = run.dir / "selection.json"
             identity = (
-                json.loads(screen.read_text())["output"]["identity"]
+                (json.loads(selection.read_text())["selected"] or {}).get(
+                    "identity", "skipped"
+                )
+                if selection.exists()
+                else json.loads(screen.read_text())["output"]["identity"]
                 if screen.exists()
                 else ("benchmark" if suite else "preflight")
             )
@@ -93,7 +100,7 @@ def campaign(
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    choice = p.add_mutually_exclusive_group(required=True)
+    choice = p.add_mutually_exclusive_group()
     choice.add_argument("--demo", action="store_true")
     choice.add_argument("--topic")
     choice.add_argument(
@@ -106,6 +113,23 @@ def main():
     choice.add_argument("--queue", type=Path, help="JSON list of public topics")
     choice.add_argument("--benchmark", type=Path)
     choice.add_argument("--stats", action="store_true")
+    choice.add_argument(
+        "--record",
+        metavar="NAME",
+        help="Record an independent human assessment for a completed search",
+    )
+    p.add_argument("--verdict", choices=["verified", "unsuccessful"])
+    p.add_argument("--evidence", help="Reference to the independent review")
+    p.add_argument(
+        "--difficulty", type=int, help="Human assessment of difficulty on a 0-100 scale"
+    )
+    p.add_argument("--credit", help="Strategy credited by independent review")
+    p.add_argument(
+        "--cost-cap",
+        type=costs.parse_cap,
+        metavar="USD",
+        help="Optional cumulative estimated API cost guard, including search fees",
+    )
     choice.add_argument(
         "--costs",
         metavar="NAME",
@@ -144,7 +168,9 @@ def main():
     p.add_argument("--lean-bin")
     p.add_argument("--project", help="Trusted prebuilt Mathlib project")
     p.add_argument(
-        "--profile", choices=["economy", "balanced", "intensive"], default="economy"
+        "--profile",
+        choices=list(profiles.LIMITS),
+        help="Target difficulty and search structure (default economy)",
     )
     p.add_argument(
         "--continuous",
@@ -170,6 +196,28 @@ def main():
     ):
         p.add_argument("--" + key.replace("_", "-"), type=int)
     args = p.parse_args()
+    if args.record:
+        if args.live or args.plan or args.preflight:
+            p.error("Record a review separately from research")
+        print(
+            json.dumps(
+                outcomes.record(
+                    Store(args.root / "live"),
+                    valid_name(args.record),
+                    args.verdict,
+                    args.evidence,
+                    args.difficulty,
+                    args.credit,
+                ),
+                indent=2,
+            )
+        )
+        return
+    if any(
+        v is not None
+        for v in (args.verdict, args.evidence, args.difficulty, args.credit)
+    ):
+        p.error("Use --record NAME for review feedback")
     if args.preflight:
         if not args.topic or args.live or args.plan:
             p.error(
@@ -217,7 +265,7 @@ def main():
             args.live == args.plan
             or args.continuous
             or args.cycles != 1
-            or args.profile != "economy"
+            or args.profile is not None
             or args.name != "example"
             or args.area != "general"
             or args.raw_tokens
@@ -244,22 +292,22 @@ def main():
                 "Use --continue NAME with --live or --plan and the new limits. Research settings are inherited."
             )
         return extend(args)
-    if args.profile == "economy":
-        opts = {}
-    elif args.profile == "balanced":
-        opts = dict(workers=3, strategies=3, search=8, cap=18, tokens=160000)
-    else:
-        opts = dict(
-            workers=4,
-            strategies=4,
-            search=14,
-            depth=3,
-            repairs=2,
-            cap=27,
-            tokens=260000,
+    if not any(
+        (args.topic, args.demo, args.queue, args.benchmark, args.slice is not None)
+    ):
+        if not args.profile:
+            p.error(
+                "Supply a topic, queue, slice, benchmark or explicit research profile"
+            )
+        args.topic = (
+            "Open mathematical conjectures"
+            if args.area == "general"
+            else "Open questions in " + args.area
         )
+    args.profile = args.profile or "economy"
+    opts = profiles.LIMITS[args.profile].copy()
     if args.demo:
-        opts.update(cap=18, tokens=160000)
+        opts.update(cap=18)
     routes = json.loads(args.routes.read_text()) if args.routes else {}
     opts.update(
         {
@@ -268,6 +316,25 @@ def main():
             if k in Config.__dataclass_fields__ and k != "routes" and v is not None
         }
     )
+    if args.demo or args.benchmark:
+        opts["profile"] = None
+    elif args.live:
+        # Preserve the prompt contract and original token guard for pre-profile jobs.
+        folder = args.root / "live" / valid_name(args.name)
+        if (folder / "run.json").exists() and "profile" not in json.loads(
+            (folder / "run.json").read_text()
+        ):
+            opts["profile"] = None
+            if args.tokens is None and (folder / "usage.json").exists():
+                opts["tokens"] = json.loads((folder / "usage.json").read_text())[
+                    "token_allowance"
+                ]
+    if args.cost_cap and not args.plan and not args.model and not routes:
+        from meter import default_model
+
+        opts["model"] = default_model()
+        if not opts["model"]:
+            p.error("Could not identify the model for the cost guard. Specify --model.")
     cfg = Config(**opts, routes=routes)
     if args.plan:
         worst = (
@@ -282,6 +349,13 @@ def main():
         print(
             json.dumps(
                 dict(
+                    profile=cfg.profile,
+                    target_difficulty=profiles.BANDS.get(cfg.profile),
+                    strategies=cfg.strategies,
+                    solver_launches=cfg.search,
+                    depth=cfg.depth,
+                    draft_repairs=cfg.repairs,
+                    cost_cap_usd=cfg.cost_cap / costs.NANO if cfg.cost_cap else None,
                     max_calls_per_target=worst,
                     campaign_call_limit=cfg.cap,
                     max_simultaneous_calls=cfg.workers,
@@ -294,7 +368,7 @@ def main():
                     wall_seconds=cfg.seconds,
                     warning="Some paths pause before completion."
                     if cfg.cap < worst
-                    else "Token and time limits also apply.",
+                    else "Wall time and any optional spending guards still apply.",
                 ),
                 indent=2,
             )

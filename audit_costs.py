@@ -8,6 +8,7 @@ from pathlib import Path
 
 import fixture
 from director import Config, Run
+from profiles import WEIGHTS
 
 
 def measure():
@@ -20,6 +21,28 @@ def measure():
 
             def reply(step, role):
                 result = fixture.respond(step, role)
+                if role == "scout":
+                    result.pop("decision")
+                    comparison = result.pop("comparison")
+                    item = dict(
+                        result,
+                        family="identity",
+                        ratings=dict.fromkeys(WEIGHTS, 15),
+                        rationale="Arithmetic",
+                    )
+                    return dict(
+                        decision="select",
+                        comparison=comparison,
+                        scope="exact",
+                        candidates=[item],
+                    )
+                if role == "worker":
+                    pending = result["decision"] in ("experiment", "delegate")
+                    result.update(
+                        progress="pending" if pending else "advance",
+                        deduction="none" if pending else result["proof"],
+                        obstacle="none",
+                    )
                 if case == "prior" and role == "priority":
                     result["decision"] = "prior"
                 if case == "clean" and step == "referee-0":
@@ -28,7 +51,10 @@ def measure():
 
             home = "repair" if case in ("duplicate", "cached") else case
             cfg = Config(
-                root=Path(folder) / home, demo=False, full_venues=case == "full_venues"
+                root=Path(folder) / home,
+                profile="economy",
+                demo=False,
+                full_venues=case == "full_venues",
             )
             r = Run(
                 cfg,

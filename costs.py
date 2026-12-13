@@ -292,3 +292,45 @@ def markdown(rows, title):
     for issue, ids in issues.items():
         lines.append(f"\n- {issue.capitalize()} for launch IDs {', '.join(ids)}.")
     return "\n".join(lines) + "\n"
+
+
+def parse_cap(value):
+    """Parse decimal USD to integer billionths, with no rounding up."""
+    import re
+
+    if not re.fullmatch(r"(?:[0-9]{1,9}(?:\.[0-9]{1,9})?|\.[0-9]{1,9})", value):
+        raise ValueError("Use positive USD with at most nine decimal places")
+    n = int(Decimal(value) * NANO)
+    if not n:
+        raise ValueError("The cost cap must be positive")
+    return n
+
+
+def reserve(db, campaign, cap, model, role, reserve_units, raw, web):
+    """Run inside the same immediate transaction as the launch reservation."""
+    if model not in PRICES:
+        raise ValueError(
+            "Cost guard requires a priced model. Set --model or configure the route."
+        )
+    total = 0
+    for row in db.execute(
+        """SELECT state,snapshot,hold FROM calls
+        LEFT JOIN api_costs ON api_costs.ticket=calls.id
+        LEFT JOIN cost_holds ON cost_holds.ticket=calls.id WHERE campaign=?""",
+        (campaign,),
+    ):
+        state, snapshot, hold = row
+        if state == "pending" and hold is not None:
+            total += hold
+            continue
+        amount = json.loads(snapshot)["total_usd"] if snapshot else None
+        if amount is None:
+            raise ValueError("Cannot enforce cost cap with incomplete campaign costs")
+        total += int(Decimal(str(amount)) * NANO)
+    rate = PRICES[model][2] if raw else PRICES["gpt-6.3-astra"][2]
+    hold = reserve_units * rate + (SEARCH if web else 0)
+    if total + hold > cap:
+        raise ValueError(
+            f"Cost cap reached or insufficient for another {role} reservation ({money(hold / NANO)})"
+        )
+    return hold

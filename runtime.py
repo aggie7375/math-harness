@@ -89,9 +89,12 @@ class Store:
                 state, charged, input, cached, output, reserve, prompt_bytes);
             CREATE TABLE IF NOT EXISTS api_costs(
                 ticket INTEGER PRIMARY KEY REFERENCES calls(id), snapshot TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS cost_holds(ticket INTEGER PRIMARY KEY REFERENCES calls(id),hold INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS limits(campaign PRIMARY KEY,tokens,cost_cap);
             CREATE INDEX IF NOT EXISTS by_campaign ON calls(campaign);
             CREATE VIRTUAL TABLE IF NOT EXISTS notes USING fts5(job UNINDEXED,kind,title,body,source UNINDEXED);
             CREATE TABLE IF NOT EXISTS mail(job,sender,recipient,event,body,at);
+            CREATE TABLE IF NOT EXISTS feedback(job PRIMARY KEY,review TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS results(job PRIMARY KEY,subject,selector,plan,status,notes);
             CREATE TABLE IF NOT EXISTS ratings(task,area,policy,score,expense,PRIMARY KEY(task,area,policy));
             """)
@@ -202,6 +205,7 @@ class Budget:
         usage_cap=None,
         raw=False,
         window_path=None,
+        cost_cap=None,
     ):
         self.store, self.name, self.cap, self.tokens, self.parallel, self.timeout = (
             store,
@@ -220,6 +224,19 @@ class Budget:
 
             self.window = Window(path, usage_cap)
         self.raw = raw
+        self.cost_cap = cost_cap
+        with self.store.db() as db:
+            self.start_ticket = db.execute(
+                "SELECT coalesce(max(id),0) FROM calls"
+            ).fetchone()[0]
+            prior = db.execute(
+                "SELECT tokens,cost_cap FROM limits WHERE campaign=?", (name,)
+            ).fetchone()
+            if prior:
+                if prior["tokens"] is not None and tokens is None:
+                    raise Pause("Keep --tokens on a guarded campaign")
+                if prior["cost_cap"] is not None and cost_cap is None:
+                    raise Pause("Keep --cost-cap on a guarded campaign")
         self.deadline = time.monotonic() + seconds
 
     def remaining(self):
@@ -240,6 +257,8 @@ class Budget:
 
     def capacity(self, reserve):
         launches, used = self._used()
+        if self.tokens is None:
+            return self.cap - launches
         return min(self.cap - launches, (self.tokens - used) // reserve)
 
     def begin(self, job, step, role, model, message, reserve):
@@ -262,9 +281,42 @@ class Budget:
             ).fetchone()
             if count >= self.cap:
                 raise Pause("Campaign call cap reached")
-            if used + reserve > self.tokens:
+            prior = db.execute(
+                "SELECT tokens,cost_cap FROM limits WHERE campaign=?", (self.name,)
+            ).fetchone()
+            if prior and (
+                (prior[0] is not None and self.tokens is None)
+                or (prior[1] is not None and self.cost_cap is None)
+            ):
+                raise Pause("Cannot remove a saved campaign guard")
+            if self.tokens is not None and used + reserve > self.tokens:
                 raise Pause("Insufficient token allowance for another reservation")
-            return db.execute(
+            if self.cost_cap is not None:
+                try:
+                    if db.execute(
+                        "SELECT 1 FROM calls WHERE campaign=? AND state='pending' AND id<=?",
+                        (self.name, self.start_ticket),
+                    ).fetchone():
+                        raise Pause(
+                            "Incomplete launch from an earlier invocation prevents cost accounting"
+                        )
+                    hold = costs.reserve(
+                        db,
+                        self.name,
+                        self.cost_cap,
+                        model,
+                        role,
+                        reserve,
+                        self.raw or model not in RATES,
+                        role in ("scout", "priority", "referee"),
+                    )
+                except ValueError as e:
+                    raise Pause(str(e)) from e
+            db.execute(
+                "INSERT OR REPLACE INTO limits VALUES(?,?,?)",
+                (self.name, self.tokens, self.cost_cap),
+            )
+            ticket = db.execute(
                 """INSERT INTO calls(campaign,job,step,role,model,started,state,charged,reserve,prompt_bytes)
                 VALUES (?,?,?,?,?,?,'pending',?,?,?)""",
                 (
@@ -279,6 +331,9 @@ class Budget:
                     len(message.encode()),
                 ),
             ).lastrowid
+            if self.cost_cap is not None:
+                db.execute("INSERT INTO cost_holds VALUES(?,?)", (ticket, hold))
+            return ticket
 
     def end(self, ticket, start, usage, external=False, *, web=False, synthetic=False):
         with self.store.db() as db:

@@ -15,7 +15,8 @@ Scope          Which objects, parameters, hypotheses and quantifiers apply?
 Success        What would constitute a complete answer?
 Prior work     What is already known? Which cases remain open?
 First test     What calculation or example would challenge the proposed approach?
-Budget         How many launches, tokens and minutes can the investigation use?
+Profile        Which difficulty range and search structure fit this question?
+Budget         Which spending guards and time limits should apply?
 ```
 
 If the investigation starts from a broad area, compare candidate questions by significance, the evidence that they remain open and the specificity of the proposed first step. Limit the investigation to one well-defined target at a time.
@@ -36,6 +37,10 @@ A search can establish what the reviewer examined. It cannot establish that no e
 | Computation | Which finite test would distinguish two explanations? | Inputs, outputs, a negative control and a statement of scope |
 
 Delegate a lemma only when its statement is sufficiently precise for another worker to use. Record the premises it needs and where its conclusion enters the larger proof. If a premise fails, return to the parent question and consider another route.
+
+## Evaluate progress
+
+Inspect the latest deduction and obstacle on each branch. If the same conclusion appears with a different proof, check whether the new argument removes a hypothesis or resolves a gap. Compare a shared obstruction with the exact obligation before increasing the profile. A broader search is useful when there is a concrete alternative to test.
 
 ## Review the argument
 

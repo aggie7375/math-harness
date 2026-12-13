@@ -15,6 +15,10 @@ The suite uses scripted model responses to exercise the director and scheduler w
 | Computational experiments | The standard library finds a composite witness. Optional tests cover factoring, graph properties, SAT and bounded integer equations. | `test_fixed_recipes` |
 | Proof search and backtracking | A failed prerequisite prunes a dependent lemma. The parent receives the failure and tries another argument. | `test_return_to_parent_after_failure` |
 | Adaptive allocation | When two partial branches compete for the final solver slot, the scheduler selects the higher-priority branch. | `test_priority_allocates_last_solver_slot` |
+| Difficulty selection | One scout ranks candidates for each profile, preserves an exact request and skips an empty band. | `test_ranking_and_boundaries`, `test_exact_question_preserved`, `test_no_match_stops_before_review` |
+| Progress monitoring | Branches with common obstacles stop while an independent productive branch continues. | `test_productive_sibling_survives` |
+| Spending controls | Parallel attempts share dollar reservations, count search charges and retain guard settings on resume. | `test_concurrent_cost_reservations_and_missing_charges`, `test_tight_cost_guard_then_explicit_increase` |
+| Outcome learning | Independent labels calibrate new work in the same field. Replaying an old run preserves its ranking. | `test_only_human_labels_change_calibration` |
 | Strategy calibration | A labeled benchmark changes the strategy and prompt used in the next investigation in the same area. | `test_calibration_changes_next_investigation` |
 
 The [search scheduler](../search.py) uses a bounded best-first heuristic. It considers progress on child tasks, experiment history, estimated difficulty, previous attempts, outstanding dependencies and token use. Backtracking operates on tasks and their dependency states. The scheduler does not enumerate every possible proof.
@@ -30,6 +34,8 @@ python3 replay.py
 The [regression suite](../test_harness.py) skips the real Lean test unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional computation libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
 
 The [novelty tests](../test_novelty.py) simulate scholarly and GitHub responses. They cover worker permissions, statement identifiers, abstract delivery, restricted results, version history, local document extraction and access failures. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).
+
+The [profile tests](../test_profiles.py) use local substitutes for models, account readings and public indexes. They verify the decision rules. Predictive accuracy and the savings from early stopping require independently reviewed research data.
 
 The [budget tests](../test_budgets.py) cover cache weighting, raw token accounting, concurrent launches, resumption, missing readings, resets and interruption of an active process. They use simulated account readings.
 

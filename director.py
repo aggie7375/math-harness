@@ -12,6 +12,9 @@ import costs
 import fixture
 import lab
 import novelty
+import outcomes
+import profiles
+import progress
 from formal import Lean, formalize
 from learning import benchmark, policy
 from roles import BASE, ROLES, VENUES, schema, validate
@@ -50,7 +53,9 @@ class Config:
     context: int = 30000
     reserve: int = 8000
     cap: int = 12
-    tokens: int = 90000
+    tokens: int | None = None
+    cost_cap: int | None = None
+    profile: str | None = None
     usage_cap: int | None = None
     raw_tokens: bool = False
     seconds: int = 3600
@@ -71,7 +76,7 @@ class Config:
                 self.cap,
                 self.reserve,
                 self.context,
-                self.tokens,
+                self.tokens if self.tokens is not None else 1,
                 self.seconds,
                 self.timeout,
             )
@@ -87,6 +92,12 @@ class Config:
             raise ValueError(
                 "--usage-cap requires Codex CLI workers and 2 to 100 percentage points"
             )
+        if self.cost_cap is not None and (
+            type(self.cost_cap) is not int or self.cost_cap <= 0 or self.demo
+        ):
+            raise ValueError("Use a positive cost cap for live work")
+        if self.profile is not None and self.profile not in profiles.LIMITS:
+            raise ValueError("Unknown profile")
         if self.blind and self.strategies < 2:
             raise ValueError("Blind attempts require two strategies")
         for r in self.routes.values():
@@ -123,6 +134,7 @@ def new_budget(cfg, name, *, window_path=None):
         cfg.usage_cap,
         cfg.raw_tokens,
         window_path=window_path,
+        cost_cap=cfg.cost_cap,
     )
 
 
@@ -157,6 +169,7 @@ class Run:
         self.unmetered = False
         self.events = []
         self.novelty = {}
+        self.selection = None
 
     def event(self, sender, recipient, kind, body):
         self.store.send(self.name, sender, recipient, kind, body)
@@ -177,11 +190,26 @@ class Run:
         valid_name(step)
         cfg = self.cfg
         contract = schema(role)
+        instructions = ROLES[role][2]
+        if cfg.profile:
+            contract, instructions = profiles.contract(role, contract)
+
+        def check(data):
+            if cfg.profile and role == "scout":
+                profiles.validate_scout(data)
+            else:
+                validate(
+                    role,
+                    profiles.validate_worker(data)
+                    if cfg.profile and role == "worker"
+                    else data,
+                )
+
         web = role in ("scout", "priority", "referee")
         access = "enabled and authorized" if web else "disabled"
         instr = (
             f"Your assigned role is {role}. Public web search is {access}.\n"
-            + ROLES[role][2]
+            + instructions
         )
         if role == "priority":
             from replay import RESOURCES
@@ -229,7 +257,7 @@ class Run:
                 and time.time() - packet["epoch"] > 14400
             ):
                 raise Pause("Source audit expired. Use a new name to rescreen.")
-            validate(role, packet["output"])
+            check(packet["output"])
             with self.guard:
                 self.cache_hits += 1
         else:
@@ -264,7 +292,7 @@ class Run:
                         usage,
                         monitor=self.budget.window.poll if self.budget.window else None,
                     )
-                validate(role, result)
+                check(result)
             finally:
                 measured = self.budget.end(
                     ticket,
@@ -334,6 +362,26 @@ class Run:
             "Lean evidence\n\n" + encode(summary["lean"]),
             "[API cost by worker](costs.md)",
         ]
+        if self.selection:
+            summary["selection"] = self.selection["selected"]
+            lines.extend(
+                [
+                    "## Target selection",
+                    profiles.describe(self.selection),
+                    "[Selection record](selection.json)",
+                ]
+            )
+        if self.tree:
+            summary["progress"] = progress.report(self.tree, self.selection, status)
+            report = summary["progress"]
+            lines.extend(
+                ["## Search progress", f"{report['attempts']} solver attempts"]
+            )
+            lines.extend(f"- {k} — {why}" for k, why in report["stops"].items())
+            if recommended := summary["progress"].get("recommended_profile"):
+                advice = f"Consider the {recommended} profile for further work."
+                lines.append(advice)
+                print(self.name, advice)
         if self.novelty:
             summary["novelty"] = {
                 stage: report["decision"] for stage, report in self.novelty.items()
@@ -367,6 +415,13 @@ class Run:
             ],
             "branches": {},
         }
+        if self.selection and self.tree:
+            outcomes.update(
+                assessment=self.selection["selected"],
+                profile=self.cfg.profile,
+                fingerprint=digest(encode(summary["evidence"])),
+                progress=summary["progress"],
+            )
         if self.tree:
             notes = []
             for k, n in self.tree.nodes.items():
@@ -451,6 +506,7 @@ class Run:
                     "cap",
                     "tokens",
                     "usage_cap",
+                    "cost_cap",
                     "seconds",
                     "timeout",
                     "context",
@@ -458,6 +514,8 @@ class Run:
                     "lean_bin",
                 )
             }
+            if self.cfg.profile is None:
+                conf.pop("profile")
             conf.update(
                 topic=self.topic, campaign=self.budget.name, suite=digest(encode(suite))
             )
@@ -497,8 +555,19 @@ class Run:
                     fresh_calls=self.calls,
                     synthetic=self.cfg.demo,
                     token_allowance=self.budget.tokens,
+                    cost_cap_usd=self.budget.cost_cap / costs.NANO
+                    if self.budget.cost_cap
+                    else None,
                     call_limit=self.budget.cap,
                 )
+                if self.budget.cost_cap:
+                    total = report["api_cost"]["total_usd"]
+                    report["cost_guard"] = dict(
+                        limit_nano=self.budget.cost_cap,
+                        remaining_usd=None
+                        if total is None
+                        else round(report["cost_cap_usd"] - total, 9),
+                    )
                 report["accounting"] = (
                     "raw" if self.cfg.raw_tokens else "standard rates where known"
                 )
@@ -587,9 +656,47 @@ class Run:
             scout_input["public_search"] = novelty.summary(
                 self.novelty["topic"], scout=True
             )
-        target = self.ask("screen", "scout", **scout_input)
-        if target["decision"] != "select":
-            return self.finish("skipped", target["comparison"])
+        profile = self.cfg.profile
+        if profile:
+            calibration = self.dir / "calibration.json"
+            if not calibration.exists():
+                if (self.dir / "screen.json").exists():
+                    raise Pause("Missing original calibration")
+                write(calibration, outcomes.calibration(self.store, self.cfg.area))
+            prior = json.loads(calibration.read_text())
+            scout_input.update(
+                profile=profile,
+                area=self.cfg.area,
+                difficulty_range=profiles.BANDS[profile],
+                weights=profiles.WEIGHTS,
+                specific_request="topic" in self.novelty,
+            )
+        report = self.ask("screen", "scout", **scout_input)
+        if profile:
+            self.selection, target = profiles.choose(
+                report, profile, prior, "topic" in self.novelty
+            )
+            path = self.dir / "selection.json"
+            if path.exists() and json.loads(path.read_text()) != self.selection:
+                raise ValueError("Selection changed. Inspect the original ranking.")
+            write(path, self.selection)
+            if not target:
+                return self.finish(
+                    "skipped",
+                    profiles.describe(self.selection) + ". " + report["comparison"],
+                )
+            print(
+                self.name, profiles.describe(self.selection).splitlines()[0], flush=True
+            )
+            tier = self.selection["selected"]["band"]
+            if tier != profile:
+                print(
+                    f"Specific target retained. Estimated difficulty fits {tier}. Using requested {profile} limits."
+                )
+        else:
+            target = report
+            if target["decision"] != "select":
+                return self.finish("skipped", target["comparison"])
         self.target = target
         frozen = {k: target[k] for k in ("identity", "statement", "primary")}
         key = digest("".join(target["identity"].casefold().split()))
@@ -651,8 +758,11 @@ class Run:
         seen = set()
         for n in range(cfg.repairs + 1):
             h = digest(encode(draft))
-            if draft["proof"].strip() in seen:
-                return self.finish("blocked", "Repair repeated an unchanged proof.")
+            if draft["proof"].strip() in seen or (
+                cfg.profile
+                and any(progress.similar(draft["proof"], old) for old in seen)
+            ):
+                return self.finish("blocked", "Repair repeated the prior proof.")
             seen.add(draft["proof"].strip())
             context = dict(target=frozen, draft=draft, draft_sha256=h)
             ref = self.ask(f"referee-{n}", "referee", **context)

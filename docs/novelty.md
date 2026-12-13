@@ -43,7 +43,7 @@ The automated `scope_hint` field helps prioritize comparisons. It cannot decide 
 
 ## When the checks run
 
-1. For a recognized named or numbered question, DOI or arXiv ID in a live topic, the initial search runs before the scout. A likely resolution can therefore cost **zero model launches**. A broad research area first needs a scout to identify the question.
+1. For a recognized named or numbered question, DOI or arXiv ID in a live topic, the initial search runs before the scout. A likely resolution can therefore cost **zero model launches**. For a broad area, a scout first assesses up to three candidates and the director [ranks them by profile](running.md#how-target-selection-works).
 2. The harness checks the selected statement, identity and primary source before proof search. It reuses the initial report when the search terms and identifiers match. Otherwise it searches again. A locator such as `#Conjecture-1` preserves the original title and authors when the scout restates the mathematics without them. The scout and reviewer receive source links and evidence directly in their prompts.
 3. For an unavailable service, the reviewer must log a domain-specific fallback query. Missing fallback records block solver dispatch. The reviewer must return `uncertain` for unresolved material gaps. A log entry alone cannot establish that a search was complete.
 4. A candidate that passes mathematical review receives a fresh check before handoff. A new conflict stops the handoff.
