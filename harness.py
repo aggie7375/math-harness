@@ -219,6 +219,11 @@ def main():
         help="Repeat until stop, stagnation or campaign budget",
     )
     p.add_argument(
+        "--until-solved",
+        action="store_true",
+        help="Keep one cleared target and adapt proof search until review, stagnation or a guard. No default investigation or wall limit.",
+    )
+    p.add_argument(
         "--until-selected",
         action="store_true",
         help="Remove the automatic round limit. Launch, time, spending and stagnation guards still apply.",
@@ -265,7 +270,41 @@ def main():
         "context",
     ):
         p.add_argument("--" + key.replace("_", "-"), type=int)
+    p.add_argument(
+        "--new-usage-window",
+        action="store_true",
+        help="Authorize one new five-hour window after the previous one expired, retaining the same cap on a paused --until-solved job.",
+    )
     args = p.parse_args()
+    if args.new_usage_window and (not args.until_solved or args.usage_cap is None):
+        p.error(
+            "Use --new-usage-window with --until-solved and the original --usage-cap"
+        )
+    if args.until_solved:
+        if (
+            args.live == args.plan
+            or args.demo
+            or args.benchmark
+            or args.queue
+            or args.slice is not None
+            or args.continue_name
+            or args.continuous
+            or args.cycles != 1
+            or args.preflight
+            or not (args.profile or args.topic)
+            or any(
+                v is not None
+                for v in (
+                    args.search,
+                    args.adaptive_extra,
+                    args.repairs,
+                    args.lean_repairs,
+                )
+            )
+        ):
+            p.error(
+                "Use --until-solved for one --profile or --topic with --live or --plan. Omit fixed search and repair counts. Use --cap or --cost-cap for a guard."
+            )
     automatic = bool(
         args.profile
         and not any(
@@ -430,6 +469,15 @@ def main():
         )
     args.profile = args.profile or "economy"
     opts = profiles.LIMITS[args.profile].copy()
+    if args.until_solved:
+        opts.update(
+            cap=None,
+            fixed_search_settings=[
+                k
+                for k in ("workers", "strategies", "depth")
+                if getattr(args, k) is not None
+            ],
+        )
     if args.demo:
         opts.update(cap=18)
     routes = json.loads(args.routes.read_text()) if args.routes else {}
@@ -456,6 +504,8 @@ def main():
                 campaign_cap=args.cap,
                 cap=args.investigation_cap
                 if args.investigation_cap is not None
+                else None
+                if args.until_solved
                 else profiles.LIMITS[args.profile]["cap"],
             )
         elif controls:
@@ -494,12 +544,8 @@ def main():
             + 2
             + (2 + cfg.lean_repairs if cfg.lean else 0)
         )
-        total = cfg.cap
+        total = cfg.combined_limit
         if cfg.automatic:
-            total = min(
-                cfg.cap + cfg.discovery_cap,
-                cfg.campaign_cap or cfg.cap + cfg.discovery_cap,
-            )
             worst = worst - 4 + cfg.discovery_cap
         print(
             json.dumps(
@@ -507,6 +553,11 @@ def main():
                     profile=cfg.profile,
                     automatic=cfg.automatic,
                     until_selected=cfg.until_selected,
+                    until_solved=cfg.until_solved,
+                    new_usage_window=cfg.new_usage_window,
+                    initial_solver_batch_budget=cfg.search,
+                    initial_workers=cfg.workers,
+                    fixed_search_settings=cfg.fixed_search_settings,
                     discovery_rounds=cfg.discovery_rounds,
                     discovery_launches=cfg.discovery_cap,
                     candidates_per_round=cfg.candidates_per_round,
@@ -514,15 +565,23 @@ def main():
                     combined_launch_limit=total,
                     target_difficulty=profiles.BANDS.get(cfg.profile),
                     strategies=cfg.strategies,
-                    solver_launches=cfg.search,
+                    solver_launches=None if cfg.until_solved else cfg.search,
                     adaptive_extra=cfg.adaptive_extra,
-                    max_solver_launches=cfg.search + cfg.adaptive_extra,
+                    max_solver_launches=None
+                    if cfg.until_solved
+                    else cfg.search + cfg.adaptive_extra,
                     depth=cfg.depth,
-                    draft_repairs=cfg.repairs,
+                    draft_repairs=None if cfg.until_solved else cfg.repairs,
                     cost_cap_usd=cfg.cost_cap / costs.NANO if cfg.cost_cap else None,
-                    max_calls_per_target=min(worst, total) if cfg.automatic else worst,
+                    max_calls_per_target=total
+                    if cfg.until_solved
+                    else min(worst, total)
+                    if cfg.automatic
+                    else worst,
                     campaign_call_limit=total,
-                    max_simultaneous_calls=cfg.workers,
+                    max_simultaneous_calls=4
+                    if cfg.until_solved and "workers" not in cfg.fixed_search_settings
+                    else cfg.workers,
                     token_allowance=cfg.tokens,
                     usage_cap_points=cfg.usage_cap,
                     measure_usage=bool(cfg.usage_cap or cfg.measure_usage),
@@ -535,7 +594,9 @@ def main():
                     else "standard rates where known",
                     reservation_floor=cfg.reserve,
                     wall_seconds=cfg.seconds,
-                    warning="Some paths pause before completion."
+                    warning="Open-ended proof search. Costs can accumulate until review, stagnation, a guard or manual stop. Discovery limits still apply."
+                    if cfg.until_solved
+                    else "Some paths pause before completion."
                     if total < worst
                     else "Wall time and any optional spending guards still apply.",
                 ),

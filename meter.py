@@ -181,6 +181,21 @@ class Window:
         if self.data["cap"] != cap:
             raise Pause("Resume with the original --usage-cap or start a new campaign")
 
+    def request_new_window(self):
+        """An explicit restart can authorize one subsequent window, never roll over automatically."""
+        previous = self.data
+        if not previous.get("samples") or previous["resets_at"] > time.time():
+            raise Pause("A prior expired five-hour baseline is required")
+        history = previous.get("previous_windows", [])
+        self.data = dict(
+            cap=previous["cap"],
+            samples=[],
+            previous_windows=[
+                *history,
+                {k: v for k, v in previous.items() if k != "previous_windows"},
+            ],
+        )
+
     def _sample(self, event):
         if self.error:
             raise Pause(self.error)
@@ -202,7 +217,7 @@ class Window:
                 )
             if reset != d["resets_at"] or used < d.get("latest", used):
                 raise Pause(
-                    "Codex usage window changed or decreased. Start a new campaign"
+                    "Codex usage window changed or decreased. Preserve the saved baseline and check the campaign's resume instructions."
                 )
             d.update(
                 latest=used,

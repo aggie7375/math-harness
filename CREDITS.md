@@ -40,6 +40,20 @@ python3 harness.py --plan --profile economy --until-selected --discovery-cap 14 
 
 With an explicit `--topic`, `--slice` or `--queue`, the profile's investigation limit covers all stages together by default. A specific question uses a combined scout after its preliminary screen. Use `--cap 2` to limit a specific run to two launches. A discovery repair can take one of those slots. All modes share optional campaign spending guards across stages.
 
+## Open-ended spending
+
+`--until-solved` is opt-in. For automatic discovery the profile's discovery allowance stays in place. For a specific `--topic` the director performs one selection pass. The profile determines the starting scale of proof search. It imposes no total solver, draft repair, Lean repair, investigation launch or wall-time limit in this mode. A plan shows `null` for absent ceilings. An explicit combined launch limit can still constrain every stage.
+
+```sh
+python3 -B harness.py --plan --profile economy --until-solved --cost-cap 10
+python3 -B harness.py --plan --profile balanced --until-solved --investigation-cap 40 --seconds 7200
+python3 -B harness.py --plan --profile intensive --until-selected --until-solved --cap 80 --usage-cap 15
+```
+
+Use `--cap` for a cumulative combined launch ceiling and `--investigation-cap` for post-clearance launches in automatic discovery. `--tokens` and `--cost-cap` remain cumulative. `--seconds` limits one invocation. The controller reserves four launches for review, plus two with Lean, before a solver batch. Repeated reviews, repairs, source renewals and web searches can increase costs. Stagnation checks are heuristics and cannot impose a spending ceiling.
+
+Track `usage.json` → `until_solved` and `until-solved.json` alongside the standard cost breakdown. The [run guide](docs/running.md#open-ended-proof-search) describes pauses, reviews and strategy rotation.
+
 ## Guard estimated API cost
 
 ```sh
@@ -73,7 +87,7 @@ Read `meter.used_points` in `usage.json`. The value is `null` when the window ch
 
 The meter includes other activity on the same account. For a clean measurement, avoid concurrent sessions. Compare `five_hour.baseline`, `latest` and `used_points` in `usage.json`. The log in `runs/live/<name>.window.json` preserves samples across the campaign. Rounded percentages cannot establish an exact per-worker bill.
 
-The guard pauses when readings are unavailable, the window resets or a reading decreases. For a transient outage, resume with the same cap after access returns. Use a new campaign after a reset. The guard is optional and unavailable for demos and external adapters.
+The guard pauses when readings are unavailable, the window resets or a reading decreases. For a transient outage, resume with the same cap after access returns. For ordinary runs use a new campaign after a reset. A paused `--until-solved` job can accept one new five-hour allowance when explicitly restarted with `--new-usage-window` and its original `--usage-cap` after expiry. The next dispatch samples the new baseline. Prior readings remain in `five_hour.previous_windows`. The current `meter` describes the current window. The harness never grants another window automatically. The guard is optional and unavailable for demos and external adapters.
 
 ## Interpret usage
 
@@ -86,6 +100,8 @@ The run's `usage.json` includes a campaign ledger, durations, prompt sizes, repo
 | `--investigation-cap` | 12 | Automatic investigation launches after clearance. |
 | `--discovery-rounds` | 5 | Fresh automatic rounds. Mutually exclusive with `--until-selected`. |
 | `--candidates-per-round` | 3 | Reduce automatic batch width within the chosen profile. |
+| `--until-solved` | Off | Keep one cleared question and expand proof search across waves. No default investigation or wall-time limit. |
+| `--new-usage-window` | Off | Authorize one subsequent expired-window restart for an open-ended job with the same cap. |
 | `--until-selected` | Off | Remove the automatic round limit. Three consecutive fresh rounds without a newly assessed lead stop discovery. |
 | `--cost-cap` | Off | Guard estimated API charges across all campaign launches, including web fees. |
 | `--tokens` | Off | Limits reservations in the campaign’s accounting units. |
@@ -156,7 +172,7 @@ The tracker prefers a reported model, then the configured model. If neither is a
 
 For a campaign that has never been extended with `--continue`, repeat the original command with the same name, topic, root and configuration. Raise `--cap` or `--tokens` to extend a budget. For example, use `--cap 14` to allow two additional launches after twelve. The elapsed timer restarts. Call and token counts persist.
 
-The controller validates cached inputs and output hashes. Discovery and source reviews expire after four hours. Start a new campaign after expiry. To add formalization to a recent single investigation, repeat its command with `--lean` and a configured toolchain. Allow two additional launches for the formal proof and statement comparison, plus one per repair.
+The controller validates cached inputs and output hashes. Discovery and source reviews expire after four hours. Start a new bounded campaign after expiry. Open-ended jobs with a pinned target can renew the clearance in place. To add formalization to a recent single investigation, repeat its command with `--lean` and a configured toolchain. Allow two additional launches for the formal proof and statement comparison, plus one per repair.
 
 ## Continuation budgets
 

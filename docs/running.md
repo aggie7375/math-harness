@@ -104,6 +104,36 @@ The pool stores assessed statements, primary sources, field, ratings, recommende
 
 Previous attempts and prior determinations remain excluded from broad discovery. Temporary rejections cool down for four hours. An out-of-band result affects only the same profile. Exclusions do not establish a mathematical result. Keep the run directory private, including rejected outputs and public-source extracts.
 
+## Open-ended proof search
+
+Choose `--until-solved` to keep the selected difficulty and allow proof search to grow. It works with all three profiles and with a specific `--topic`. The following previews demonstrate independent choices of discovery and proof-search policy.
+
+```sh
+python3 -B harness.py --plan --profile economy --area graphs --until-solved --name graphs-open --model gpt-6.3-astra --usage-cap 15
+python3 -B harness.py --plan --profile balanced --until-selected --until-solved --cost-cap 10
+python3 -B harness.py --plan --profile intensive --until-solved --lean --cap 80
+```
+
+Replace `--plan` with `--live` for an authorized run. Without a guard, repeated advances and revisions can keep spending indefinitely. [Choose spending controls](../CREDITS.md#open-ended-spending) before launch. `--until-selected` removes the automatic discovery round limit only. A search can still end before any proof worker starts.
+
+### How the search adapts
+
+1. **Fix the question.** After clearance, `until-target.json` records the original statement, source, selection, initial review and evidence hashes. The director never moves to another question during proof search.
+2. **Start at the chosen scale.** Economy begins with two workers and five solver attempts per first wave. Balanced starts with three and eight. Intensive starts with four and fourteen. A wave is a group of solver batches on the same proof tree. A candidate can end a wave early.
+3. **Change approach.** The director carries forward productive branches and unfinished dependencies. It replaces exhausted branches with less-used methods, rotates proof instructions and shares compact objections. Later waves allow at least two attempts per active strategy and increase concurrency and strategy count up to four, with depth up to five. Explicit `--workers`, `--strategies` and `--depth` fix their respective settings. The context limit, per-call timeout and `--experiments` allowance remain in force.
+4. **Review the candidate.** Every changed draft needs a fresh referee and independent checker. Repeated proofs, inconsistent repairs or persistent objections return the problem to search. The final literature check and integration decision still apply. With `--lean`, formal repairs must preserve the proposition. Repeated failures or a semantic mismatch prevent a successful handoff.
+5. **Stop on evidence.** Three consecutive waves without a new screened partial deduction or lemma end as `partial`. Three unsuccessful candidate waves without an intervening productive noncandidate wave also stop the search. Local progress scores can be wrong. `human_review` is the strongest automated outcome. A new prior claim, unresolved literature gap, integration hold or failed verification can end work earlier.
+
+Use a single profile or topic. Omit `--continuous`, additional cycles, queues, slices, benchmarks, `--continue`, `--search`, `--adaptive-extra`, `--repairs` and `--lean-repairs`. Ordinary bounded runs retain those options under their existing rules.
+
+### Stop and resume
+
+To request a stop for the first example, create `runs/live/graphs-open.stop`. Active calls may finish. After the stop is lifted, rerun the same command with the original root, name, profile, model, routes, verification settings and guards. Inspect `pause.json` first. Use a higher cumulative limit only when authorized. Completed attempts stay charged. Missing or changed checkpoint evidence blocks reuse. A completed stagnation result is terminal for this invocation history.
+
+After four hours the director rechecks the same target before further model work. It can renew the clearance without repeating discovery. A five-hour usage guard never silently rolls over. After expiry, explicit authorization for the next window permits adding `--new-usage-window` to the original command with the same `--usage-cap`. Keep the old window file intact. For example, preview the restart with `python3 -B harness.py --plan --profile economy --area graphs --until-solved --name graphs-open --model gpt-6.3-astra --usage-cap 15 --new-usage-window`.
+
+Inspect `until-solved.json` for the wave history, active methods by branch ID, budget changes and stop phase. Use `tree.json` to inspect branches, `register.json` to check provisional deductions and `usage.json` for actual costs. A retry of a completed job reuses its outcome.
+
 ## Coordinate proof search
 
 New profiled jobs use `proof-v2.json` to preserve the worker contract on replay. Each branch gets a method and a concrete check to perform. A direct proof should check its hypotheses or boundary cases. An algebraic reduction should check reversibility or divisibility. A counterexample search should identify tested witnesses, exclusions or a search obstruction. An experiment should specify inputs and a falsifier.
@@ -131,6 +161,8 @@ A pending experiment or lemma request can lead to further work. Failed dependenc
 The director records stop reasons and any `recommended_profile` in `status.json`. A harder initial estimate, repeated hard attempts or persistent obstacles can suggest escalation on an incomplete search. The director never increases the profile automatically. For a new profile, use a new investigation name and the exact statement. A continuation retains the existing profile.
 
 ## Continue a partial search
+
+This section applies to bounded campaigns. For `--until-solved`, follow [stop and resume](#stop-and-resume).
 
 Use `--continue NAME` for one live investigation that finished proof search with status `partial` before candidate review. Use the same storage root. The saved scout, initial literature review and public search receipts must still be valid within their four-hour lifetime. Expired evidence requires a fresh investigation.
 

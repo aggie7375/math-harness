@@ -243,9 +243,11 @@ class Budget:
         self.campaign_cap = None
         self.proof_reserve = 0
         self.token_reserve = 0
-        self.deadline = time.monotonic() + seconds
+        self.deadline = time.monotonic() + seconds if seconds is not None else None
 
     def remaining(self):
+        if self.deadline is None:
+            return self.timeout
         left = int(self.deadline - time.monotonic())
         if left < 1:
             raise BudgetExhausted("Wall clock limit reached")
@@ -261,10 +263,11 @@ class Budget:
 
     def available(self, counts, discovery=False):
         total, _, used = counts
+        limit = float("inf") if self.cap is None else self.cap
         if self.discovery_limit is None:
-            return self.cap - total
-        slots = self.discovery_limit - used if discovery else self.cap - (total - used)
-        if discovery and self.cap - (total - used) < self.proof_reserve:
+            return limit - total
+        slots = self.discovery_limit - used if discovery else limit - (total - used)
+        if discovery and limit - (total - used) < self.proof_reserve:
             return 0
         return (
             min(

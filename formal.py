@@ -213,7 +213,10 @@ def formalize(run, target, draft):
     old = None
     feedback = ""
     seen = set()
-    for i in range(run.cfg.lean_repairs + 1):
+    from itertools import count
+
+    failures = []
+    for i in count() if run.cfg.until_solved else range(run.cfg.lean_repairs + 1):
         if (
             i
             and not (run.dir / f"lean-{i}.json").exists()
@@ -247,6 +250,13 @@ def formalize(run, target, draft):
             old = result
             feedback = str(e)
             write(run.dir / f"lean-error-{i}.txt", feedback)
+            failures.append(feedback)
+            if (
+                run.cfg.until_solved
+                and len(failures) >= 3
+                and len(set(failures[-3:])) == 1
+            ):
+                return "lean_blocked", "Repeated Lean diagnostics. " + feedback
             continue
         run.formal_receipt = receipt
         decision = run.ask(

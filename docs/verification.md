@@ -8,6 +8,9 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Open-ended search | A scripted branch passes attempt 100. Each profile rotates stalled strategies without changing the selected target. | `test_breaks_past_100_and_caches`, `test_all_profiles_rotate_then_stop_without_rediscovery` |
+| Search recovery | A capped investigation resumes without a second discovery pass. Missing proof packets block relaunch. | `test_explicit_guard_and_resume`, `test_lost_solver_packet_cannot_trigger_repurchase` |
+| Renewals | An expired clearance is rechecked. A usage guard requires explicit authorization after a reset. | `test_renewal_conflict_stops_before_dispatch`, `test_new_meter_window_requires_expiry_and_explicit_opt_in` |
 | Proof consistency | Withdrawn results stay out of downstream evidence. An inconsistent repair stops before review. | `test_withdrawn_never_reaches_notes_or_review`, `test_inconsistent_repair_ends_review` |
 | Coordination | Provisional findings cross branches only after a batch. Blind workers remain isolated. | `test_cross_branch_link_and_resume`, `test_blind_isolation` |
 | Automatic lemmas and budgets | A child returns to its parent. Adaptive attempts require useful progress and review capacity. | `test_automatic_lemma_returns_to_parent`, `test_adaptive_extra_reserves_reviews` |

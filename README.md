@@ -48,6 +48,18 @@ For a recognized specific conjecture, the scout assesses that question alone. A 
 
 The solver limits in the table are the defaults. To let the director spend up to two more solver attempts on productive branches, add `--adaptive-extra 2` to the plan and run. The [budget rules](CREDITS.md) still protect review capacity and enforce the existing launch limits.
 
+## Keep working on one conjecture
+
+Use `--until-solved` with `economy`, `balanced` or `intensive`. The profile still selects the difficulty band and starting resources. Once a question clears review, the director stays on that question, expands the search and retries incomplete arguments. For example, preview an Economy investigation with a 15-point usage guard.
+
+```sh
+python3 -B harness.py --plan --profile economy --until-solved --name graphs-open --area graphs --model gpt-6.3-astra --usage-cap 15
+```
+
+Replace `--plan` with `--live` to launch. **Without optional guards, this mode has no total proof-attempt, investigation-launch or wall-time ceiling.** Costs can continue to accumulate. Add `--cost-cap`, `--cap`, `--tokens` or `--seconds` to set limits. The usual discovery limits apply. Combine with `--until-selected` to remove the discovery round limit too.
+
+A successful run ends at `human_review` after independent checks and a fresh literature review. Add `--lean` to require formal checks. The harness can also stop for stagnation, prior work, unresolved checks, a guard or a manual stop. No mode guarantees a solution. See [open-ended proof search](docs/running.md#open-ended-proof-search) for recovery and spending controls.
+
 ## Plan an investigation
 
 Preview the limits before spending model credits.
@@ -76,7 +88,7 @@ To investigate one specific conjecture, include a primary source, version, state
 
 ## Continue a partial search
 
-If `graph01` finished with a partial proof search, [continue the investigation](docs/running.md#continue-a-partial-search) within four hours of the source checks. Preview the extension first.
+For a standard bounded run, if `graph01` finished with a partial proof search, [continue the investigation](docs/running.md#continue-a-partial-search) within four hours of the source checks. Preview the extension first.
 
 ```sh
 python3 harness.py --plan --continue graph01 --search 15 --cap 24 --tokens 200000 --usage-cap 15
@@ -112,6 +124,7 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | `discovery.json` | Candidate decisions, validation counts, query reuse and discovery costs through initial review |
 | `attempts/<ticket>.json` | Local discovery responses, field errors, usage and hashes, including rejected responses |
 | `selection.json` and `calibration.json` | Candidate ratings, selected question and the historical adjustments used for this run |
+| `until-target.json` and `until-solved.json` | Fixed question and evidence hashes, search waves, strategy changes, review counts and stopping state for open-ended jobs |
 | `register.json` | Provisional facts and lemmas with source hashes, scores, cross-branch assignments and withheld reports |
 | `tree.json` | Branches, deductions, obstacles, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |

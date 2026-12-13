@@ -61,6 +61,8 @@ def extend(args):
         raise ValueError("Set --search to the new cumulative attempt limit")
     with lock(home / (name + ".campaign.lock")):
         original = read(folder / "run.json")
+        if original.get("until_solved"):
+            raise ValueError("Resume with the original --until-solved command")
         manifest = read(home / (name + ".campaign.json"))
         topic = original.pop("topic")
         if (

@@ -158,8 +158,26 @@ test_split_and_combined_limits (test_pursuit.Automatic.test_split_and_combined_l
 test_stagnation_even_without_round_limit (test_pursuit.Automatic.test_stagnation_even_without_round_limit) ... ok
 test_topic_phrases_replace_notation (test_pursuit.Automatic.test_topic_phrases_replace_notation) ... ok
 test_until_selected_crosses_default_without_new_target_after_success (test_pursuit.Automatic.test_until_selected_crosses_default_without_new_target_after_success) ... ok
+test_all_profiles_rotate_then_stop_without_rediscovery (test_until_solved.AutomaticSearch.test_all_profiles_rotate_then_stop_without_rediscovery) ... ok
+test_conflicting_options (test_until_solved.AutomaticSearch.test_conflicting_options) ... ok
+test_explicit_guard_and_resume (test_until_solved.AutomaticSearch.test_explicit_guard_and_resume) ... ok
+test_new_meter_window_requires_expiry_and_explicit_opt_in (test_until_solved.AutomaticSearch.test_new_meter_window_requires_expiry_and_explicit_opt_in) ... ok
+test_no_clearance_no_solver (test_until_solved.AutomaticSearch.test_no_clearance_no_solver) ... ok
+test_profiles_and_optional_guards (test_until_solved.AutomaticSearch.test_profiles_and_optional_guards) ... ok
+test_breaks_past_100_and_caches (test_until_solved.SameTarget.test_breaks_past_100_and_caches) ... ok
+test_changed_target_cannot_resume (test_until_solved.SameTarget.test_changed_target_cannot_resume) ... ok
+test_explicit_limits_not_dropped (test_until_solved.SameTarget.test_explicit_limits_not_dropped) ... ok
+test_failed_draft_returns_to_search (test_until_solved.SameTarget.test_failed_draft_returns_to_search) ... ok
+test_late_conflict_prevents_handoff (test_until_solved.SameTarget.test_late_conflict_prevents_handoff) ... ok
+test_lean_repairs_and_semantic_check (test_until_solved.SameTarget.test_lean_repairs_and_semantic_check) ... ok
+test_lost_solver_packet_cannot_trigger_repurchase (test_until_solved.SameTarget.test_lost_solver_packet_cannot_trigger_repurchase) ... ok
+test_new_strategy_solves_after_stall (test_until_solved.SameTarget.test_new_strategy_solves_after_stall) ... ok
+test_renewal_conflict_stops_before_dispatch (test_until_solved.SameTarget.test_renewal_conflict_stops_before_dispatch) ... ok
+test_renewal_rechecks_only_selected_target (test_until_solved.SameTarget.test_renewal_rechecks_only_selected_target) ... ok
+test_repairs_continue_beyond_profile (test_until_solved.SameTarget.test_repairs_continue_beyond_profile) ... ok
+test_stop_file_blocks_new_calls (test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 159 tests in 8.557s
+Ran 177 tests in 10.119s
 
 OK

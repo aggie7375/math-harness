@@ -60,6 +60,9 @@ class Search:
         self.reserved = 0
         self.limit = run.cfg.search
         self.width = run.cfg.workers
+        self.depth = run.cfg.depth
+        self.current = []
+        self.campaign = None
         self.total = 0
         self.roots = []
         self.schedule = []
@@ -167,7 +170,7 @@ class Search:
             previous=n.get("answer"),
             experiments=[self.experiments[k] for k in n["experiments"]],
             remaining=dict(
-                depth=self.r.cfg.depth - n["depth"], steps=self.limit - self.total
+                depth=self.depth - n["depth"], steps=self.limit - self.total
             ),
             recipes=self.tools,
             avoid=n["obstacles"],
@@ -234,6 +237,22 @@ class Search:
                 context["approach"] += (
                     " Rebuild independently. Previous report withheld for consistency review."
                 )
+        if self.campaign and self.campaign.pivot and not key.startswith("blind"):
+            context["pivot"] = self.campaign.pivot
+            context["prior_objections"] = compact(self.campaign.feedback[-2:], 1200)
+            context["avoid"] = context["avoid"][-4:]
+            context["closed_routes"] = compact(
+                [
+                    dict(method=m["strategy"], obstacle=m["history"][-1]["obstacle"])
+                    for k in reversed(self.roots)
+                    if k not in self.current
+                    and not k.startswith("blind")
+                    and (m := self.nodes[k])["history"]
+                    and not m["history"][-1].get("flags")
+                    and m["history"][-1]["step"] not in self.register.quarantine
+                ][:4],
+                800,
+            )
         response = self.r.ask(
             step,
             "worker",
@@ -350,7 +369,7 @@ class Search:
         if (
             not n["history"][-1]["score"]
             or n["children"]
-            or n["depth"] >= self.r.cfg.depth
+            or n["depth"] >= self.depth
             or self.limit - self.total - self.pending - self.reserved < 2
             or n["id"].startswith("blind")
         ):
@@ -411,7 +430,9 @@ class Search:
         if state in ("candidate", "stalled"):
             self.settle(n, state, a["boundary"])
             return
-        if len(n["history"]) - self.prior_steps.get(n["id"], 0) >= self.per_node:
+        if len(n["history"]) - self.prior_steps.get(
+            n["id"], 0
+        ) >= self.per_node and not (self.campaign and n["history"][-1].get("score")):
             self.settle(n, "partial", "per-node iteration limit")
             return
         if self.active and state == "partial" and self.decompose(n, a):
@@ -424,7 +445,7 @@ class Search:
                 self.settle(n, "partial", "invalid experiment arguments")
         elif state == "delegate":
             if (
-                n["depth"] >= self.r.cfg.depth
+                n["depth"] >= self.depth
                 or n["children"]
                 or len(a["lemmas"]) + 1
                 > self.limit - self.total - (self.pending if self.active else 0)
@@ -553,7 +574,7 @@ class Search:
         )
 
     def run(self):
-        routes = self.plan["routes"]
+        routes = self.plan["routes"] if not self.roots else []
         for i, (strategy, variant) in enumerate(routes):
             self.add(
                 "blind" if self.r.cfg.blind and i == 1 else "branch" + str(i),
@@ -561,8 +582,12 @@ class Search:
                 strategy,
                 variant,
             )
-        if self.active:
-            self.prime_experiment()
+        if routes:
+            self.current = self.roots[:]
+            if self.active:
+                self.prime_experiment()
+        if self.campaign:
+            self.campaign.start()
         self.checkpoint()
         while (
             self.total < self.limit or self.total in self.stages or self.maybe_extra()
@@ -606,8 +631,27 @@ class Search:
                     raise BudgetExhausted(
                         "Reserve capacity for a draft and its mandatory review steps"
                     )
-                batch = batch[:spare]
+                batch = batch[: min(len(batch), spare)]
                 write(checkpoint, [n["id"] for n in batch])
+            if self.campaign:
+                # Renew before dispatch and recheck review headroom, even on a
+                # partially completed batch whose original reservation has expired.
+                missing = [
+                    n
+                    for n in batch
+                    if not (
+                        self.r.dir
+                        / (n["id"] + "-" + str(len(n["history"]) + 1) + ".json")
+                    ).exists()
+                ]
+                if missing:
+                    self.campaign.fresh()
+                    if self.r.budget.capacity(self.r.cfg.reserve) < len(
+                        missing
+                    ) + 4 + 2 * int(self.r.cfg.lean):
+                        raise BudgetExhausted(
+                            "Preserve room for the remaining batch and review"
+                        )
             self.schedule.append([n["id"] for n in batch])
             for n in batch:
                 n["priority"] = self.priority(n)
@@ -625,16 +669,26 @@ class Search:
                         self.settle(n, "partial", "shared obstacle")
             self.refresh()
             self.checkpoint()
-            if any(self.nodes[k]["status"] == "candidate" for k in self.roots) and (
+            if self.campaign:
+                self.campaign.save("searching")
+            if any(self.nodes[k]["status"] == "candidate" for k in self.current) and (
                 not self.r.cfg.blind
                 or (self.nodes["blind"]["history"] and self.nodes["branch0"]["history"])
             ):
                 break
         for n in self.nodes.values():
-            if n["status"] in ("ready", "waiting"):
+            if not self.campaign and n["status"] in ("ready", "waiting"):
                 self.settle(n, "pruned", "search bound or candidate found")
         self.checkpoint()
-        roots = [self.nodes[k] for k in self.roots if self.nodes[k]["history"]]
+        roots = [
+            self.nodes[k]
+            for k in self.current
+            if self.nodes[k]["history"]
+            and (
+                not self.campaign
+                or len(self.nodes[k]["history"]) > self.prior_steps.get(k, 0)
+            )
+        ]
         candidates = [n for n in roots if n["status"] == "candidate"]
         partials = [
             n
@@ -662,6 +716,8 @@ class Search:
         if candidates and len({digest(a["proof"]) for a in evidence}) == 1:
             return candidates[0]["answer"]
         suffix = f"-{self.limit}" if self.extension else ""
+        if self.campaign:
+            suffix = f"-wave-{len(self.campaign.waves)}"
         gate = self.r.dir / ("synthesis-plan" + suffix + ".json")
         if not gate.exists():
             room = self.r.budget.capacity(self.r.cfg.reserve) > 4 + 2 * int(

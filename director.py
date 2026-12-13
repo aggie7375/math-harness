@@ -11,6 +11,7 @@ from pathlib import Path
 import costs
 import deductions
 import discovery
+import endurance
 import fixture
 import lab
 import meter
@@ -59,7 +60,10 @@ class Config:
     routes: dict = field(default_factory=dict)
     context: int = 30000
     reserve: int = 8000
-    cap: int = 12
+    cap: int | None = None
+    until_solved: bool = False
+    new_usage_window: bool = False
+    fixed_search_settings: list[str] = field(default_factory=list)
     automatic: bool = False
     until_selected: bool = False
     discovery_rounds: int | None = None
@@ -73,12 +77,26 @@ class Config:
     measure_usage: bool = False
     exclude_ids: list[str] = field(default_factory=list)
     raw_tokens: bool = False
-    seconds: int = 3600
+    seconds: int | None = None
     timeout: int = 480
     full_venues: bool = False
     model: str | None = None
 
     def __post_init__(self):
+        if self.new_usage_window and (not self.until_solved or self.usage_cap is None):
+            raise ValueError(
+                "Use --new-usage-window only with --until-solved and the original --usage-cap"
+            )
+        if self.until_solved:
+            if self.demo or not self.profile or self.adaptive_extra:
+                raise ValueError(
+                    "--until-solved requires a live profile without --adaptive-extra"
+                )
+        else:
+            if self.cap is None:
+                self.cap = 12
+            if self.seconds is None:
+                self.seconds = 3600
         if not (
             1 <= self.workers <= 16
             and 0 <= self.depth <= 5
@@ -91,11 +109,11 @@ class Config:
             and 0 <= self.lean_repairs <= 5
             and 0 <= self.experiments <= 30
             and min(
-                self.cap,
+                self.cap if self.cap is not None else 1,
                 self.reserve,
                 self.context,
                 self.tokens if self.tokens is not None else 1,
-                self.seconds,
+                self.seconds if self.seconds is not None else 1,
                 self.timeout,
             )
             > 0
@@ -171,6 +189,15 @@ class Config:
                 raise ValueError("Adapter commands must start with an absolute path")
 
     @property
+    def combined_limit(self):
+        if not self.automatic:
+            return self.cap
+        if self.cap is None:
+            return self.campaign_cap
+        total = self.cap + self.discovery_cap
+        return min(total, self.campaign_cap or total)
+
+    @property
     def home(self):
         return Path(self.root) / ("demo" if self.demo else "live")
 
@@ -195,6 +222,8 @@ def new_budget(cfg, name, *, window_path=None):
         window_path=window_path,
         cost_cap=cfg.cost_cap,
     )
+    if cfg.new_usage_window:
+        budget.window.request_new_window()
     budget.discovery_limit = cfg.discovery_cap
     budget.campaign_cap = cfg.campaign_cap
     if cfg.automatic:
@@ -226,6 +255,9 @@ class Run:
         self.cache_hits = 0
         self.calls = 0
         self.guard = threading.Lock()
+        self.renewal_lock = threading.Lock()
+        self.renewal_error = None
+        self.open_search = None
         self.formal_receipt = {}
         self.tree = None
         self.target = None
@@ -404,6 +436,15 @@ class Run:
                 )
             if (self.cfg.home / (self.budget.name + ".stop")).exists():
                 raise Pause("Campaign stopped")
+            if self.open_search and role != "priority":
+                with self.renewal_lock:
+                    if self.renewal_error is not None:
+                        raise self.renewal_error
+                    try:
+                        self.open_search.fresh()
+                    except Exception as exc:
+                        self.renewal_error = exc
+                        raise
             if self.unmetered:
                 raise Pause("Missing token telemetry")
             if cfg.measure_usage and not self.budget.window:
@@ -537,6 +578,13 @@ class Run:
             external_review="not established",
             evidence={k: p["output_hash"] for k, p in self.records.items()},
         )
+        if self.open_search:
+            for node in self.tree.nodes.values():
+                if node["status"] in ("ready", "waiting"):
+                    self.tree.settle(node, "pruned", "investigation ended: " + status)
+            self.tree.checkpoint()
+            summary["until_solved"] = self.open_search.summary()
+            self.open_search.save(status)
         if self.cfg.automatic:
             summary["discovery"] = dict(
                 rounds=self.discovery["fresh_rounds"],
@@ -583,6 +631,14 @@ class Run:
                     [
                         "[Provisional deductions and quarantine](register.json)",
                         f"{len(register.entries)} distinct provisional deductions, {len(register.quarantine)} withheld reports, {self.tree.bonus} extra solver slots granted.",
+                    ]
+                )
+            if self.open_search:
+                data = summary["until_solved"]
+                lines.extend(
+                    [
+                        "## Open-ended search",
+                        f"{data['waves']} search waves and {data['review_attempts']} draft reviews. [Search history](until-solved.json)",
                     ]
                 )
             if recommended := summary["progress"].get("recommended_profile"):
@@ -734,6 +790,7 @@ class Run:
                     "tokens",
                     "usage_cap",
                     "measure_usage",
+                    "new_usage_window",
                     "cost_cap",
                     "seconds",
                     "timeout",
@@ -752,6 +809,11 @@ class Run:
                     "campaign_cap",
                 ):
                     conf.pop(key)
+            if self.cfg.until_solved:
+                conf.update(cap=self.cfg.cap, seconds=self.cfg.seconds)
+            else:
+                conf.pop("until_solved")
+                conf.pop("fixed_search_settings")
             if not self.cfg.adaptive_extra:
                 conf.pop("adaptive_extra")
             if not self.cfg.exclude_ids:
@@ -765,6 +827,13 @@ class Run:
             if f.exists() and f.read_text() != encode(conf):
                 previous = json.loads(f.read_text())
                 previous.setdefault("raw_tokens", False)
+                if previous.get("until_solved") and self.cfg.until_solved:
+                    for limit in ("cap", "seconds"):
+                        if previous[limit] is not None and conf[limit] is None:
+                            raise ValueError(
+                                "Retain saved " + limit + " guard on resume"
+                            )
+                        previous[limit] = conf[limit]
                 if self.cfg.automatic and previous.get("automatic"):
                     for limit in ("discovery_cap", "campaign_cap"):
                         if conf[limit] is not None and conf[limit] >= (
@@ -780,6 +849,25 @@ class Run:
                     )
                 if encode(previous) != encode(conf):
                     raise ValueError("Changed configuration. Use a fresh name.")
+            if (
+                self.cfg.until_solved
+                and (self.dir / "status.json").is_file()
+                and not (self.dir / "pause.json").exists()
+                and not (self.cfg.lean and not json.loads(f.read_text()).get("lean"))
+            ):
+                # Never renew expired literature or relaunch a finished job on a retry.
+                done = json.loads((self.dir / "status.json").read_text())
+                for step, sha in done["evidence"].items():
+                    packet = json.loads(
+                        (self.dir / (valid_name(step) + ".json")).read_text()
+                    )
+                    if (
+                        packet["output_hash"] != sha
+                        or digest(encode(packet["output"])) != sha
+                    ):
+                        raise Pause("Changed completed evidence: " + step)
+                print(self.name, "Already completed", done["status"])
+                return done["status"]
             if self.staged:
                 write(self.dir / "discovery-v2.json", dict(version=2))
             if self.coordinated:
@@ -790,6 +878,11 @@ class Run:
                     return benchmark(self, suite)
                 if self.cfg.lean:
                     self.lean = Lean(self.cfg.lean_bin, self.cfg.project)
+                if self.cfg.until_solved:
+                    if (self.dir / "until-target.json").exists():
+                        return endurance.resume(self)
+                    if (self.dir / "until-solved.json").exists():
+                        raise Pause("Missing fixed target checkpoint")
                 return self.discover()
             except (
                 Pause,
@@ -828,11 +921,7 @@ class Run:
                         discovery_calls=discovery_calls,
                         investigation_calls=total_calls - discovery_calls,
                         discovery_limit=self.cfg.discovery_cap,
-                        campaign_call_limit=min(
-                            self.cfg.cap + self.cfg.discovery_cap,
-                            self.cfg.campaign_cap
-                            or self.cfg.cap + self.cfg.discovery_cap,
-                        ),
+                        campaign_call_limit=self.cfg.combined_limit,
                     )
                 if self.budget.cost_cap:
                     total = report["api_cost"]["total_usd"]
@@ -850,6 +939,10 @@ class Run:
                 rows = [r for r in report["records"] if r["job"] == self.name]
                 report["investigation_api_cost"] = costs.summary(rows)
                 report["observed"] = costs.observed(rows)
+                if self.open_search:
+                    report["until_solved"] = self.open_search.summary()
+                    if (self.dir / "pause.json").exists():
+                        self.open_search.save("paused")
                 if self.tree and self.tree.active:
                     total_usd = report["investigation_api_cost"]["total_usd"]
                     metrics = self.tree.register.summary()
@@ -923,7 +1016,7 @@ class Run:
         path = self.dir / ("novelty-" + stage + ".json")
         if self.stages and stage != "refresh" and not path.exists():
             raise Pause("Missing initial literature receipt")
-        if self.staged and stage != "refresh":
+        if self.staged and not stage.startswith(("refresh", "renew-")):
             key = digest(encode(spec))
             if (
                 stage.startswith("before")
@@ -1091,25 +1184,70 @@ class Run:
         if cfg.automatic and (self.dir / "proof-search.json").exists():
             self.discovery["phase"] = "proof_search_started"
         self.tree = Search(self, frozen, self.plan)
-        draft = self.tree.run()
-        if cfg.blind and not self.tree.nodes["blind"]["history"]:
-            raise Pause("Blind attempt not completed")
-        if self.tree.active and draft and (flags := deductions.issues(draft)):
-            self.tree.register.quarantine[self.tree.draft_step] = flags
-            draft = None
-        if not draft or draft["decision"] != "candidate":
-            return self.finish(
-                "partial",
-                "No complete branch. See the proof tree for open obligations and failed routes.",
+        if cfg.until_solved:
+            endurance.pin(self, frozen)
+            try:
+                self.open_search = self.tree.campaign = endurance.Campaign(
+                    self, self.tree
+                )
+                return self.solve(frozen, first)
+            except endurance.PriorClaim as conflict:
+                return self.finish(
+                    conflict.review["decision"], conflict.review["closest"]
+                )
+        return self.solve(frozen, first)
+
+    def solve(self, frozen, first):
+        campaign = self.open_search
+        while True:
+            draft = self.tree.run()
+            if self.cfg.blind and not self.tree.nodes["blind"]["history"]:
+                raise Pause("Blind attempt not completed")
+            if self.tree.active and draft and (flags := deductions.issues(draft)):
+                self.tree.register.quarantine[self.tree.draft_step] = flags
+                draft = None
+            candidate = bool(draft and draft["decision"] == "candidate")
+            if candidate:
+                if campaign:
+                    campaign.save("reviewing")
+                result, feedback = self.review_draft(frozen, draft)
+                if result == "pass":
+                    if campaign:
+                        campaign.waves[-1].update(
+                            end=self.tree.total, outcome="passed written review"
+                        )
+                    return self.handoff(frozen, first, **feedback)
+                if not campaign:
+                    return self.finish(result, feedback)
+            else:
+                feedback = "No complete branch. See the proof tree for open obligations and failed routes."
+                if not campaign:
+                    return self.finish("partial", feedback)
+            rejected = candidate or any(
+                self.tree.nodes[k]["status"] == "candidate" for k in self.tree.current
             )
-        seen = set()
-        for n in range(cfg.repairs + 1):
+            if campaign.complete(feedback, rejected=rejected):
+                return self.finish(
+                    "partial",
+                    "Search stagnated after repeated strategy changes or unsuccessful reviews. Inspect until-solved.json before further spending.",
+                )
+
+    def review_draft(self, frozen, draft):
+        from itertools import count
+
+        cfg = self.cfg
+        campaign = self.open_search
+        seen = campaign.seen if campaign else set()
+        objections = []
+        for n in count(campaign.review_index if campaign else 0):
             h = digest(encode(draft))
             if draft["proof"].strip() in seen or (
                 cfg.profile
                 and any(progress.similar(draft["proof"], old) for old in seen)
             ):
-                return self.finish("blocked", "Repair repeated the prior proof.")
+                return "blocked", "Repair repeated the prior proof."
+            if campaign:
+                campaign.review_index = n + 1
             seen.add(draft["proof"].strip())
             context = dict(target=frozen, draft=draft, draft_sha256=h)
             ref = self.ask(f"referee-{n}", "referee", **context)
@@ -1123,8 +1261,17 @@ class Run:
             self.event(
                 "review", "director", "objection", dict(referee=ref, checker=check)
             )
-            if n == cfg.repairs:
-                return self.finish("blocked", "Repair allowance exhausted.")
+            if campaign:
+                gap = check["limitations"] if check else ref["objections"]
+                campaign.feedback.append(gap)
+                objections.append(gap)
+                if len(objections) >= 3 and all(
+                    progress.similar(gap, old) or gap == old
+                    for old in objections[-3:-1]
+                ):
+                    return "blocked", "Repeated review objection"
+            elif n == cfg.repairs:
+                return "blocked", "Repair allowance exhausted."
             minimum = 5 + 2 * int(cfg.lean)
             if (
                 not (self.dir / f"repair-{n}.json").exists()
@@ -1152,14 +1299,21 @@ class Run:
             )
             if self.tree.active and (flags := deductions.issues(draft)):
                 self.tree.register.quarantine[f"repair-{n}"] = flags
-                return self.finish(
-                    "blocked", "Inconsistent repair withheld before review."
-                )
+                return "blocked", "Inconsistent repair withheld before review."
             if draft["decision"] != "candidate":
-                return self.finish(draft["decision"], draft["next_step"])
+                return draft["decision"], draft["next_step"]
+        return "pass", dict(context=context, ref=ref, check=check)
+
+    def handoff(self, frozen, first, context, ref, check):
+        cfg = self.cfg
+        draft = context["draft"]
+        h = context["draft_sha256"]
         write(self.dir / "draft.json", draft)
+        refresh = "refresh"
+        if self.open_search:
+            refresh = self.open_search.final_review_step()
         last = self.literature_review(
-            "refresh",
+            refresh,
             frozen,
             phase="fresh before handoff",
             claim=draft["claim"],
@@ -1168,8 +1322,10 @@ class Run:
         )
         if last["decision"] != "clear":
             return self.finish(last["decision"], last["closest"])
+        if self.open_search:
+            self.open_search.clearance = self.records[refresh]["epoch"]
         root = self.ask(
-            "root",
+            "root" + refresh[len("refresh") :],
             "integrate",
             before=first,
             refresh=last,
