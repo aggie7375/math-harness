@@ -16,6 +16,7 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 
 import deposits
 import scope
+import subparts
 from runtime import digest, encode, stamp, write
 
 DOMAINS = {
@@ -26,7 +27,8 @@ DOMAINS = {
     "GitHub repositories": "github.com",
 }
 NUMBER = re.compile(
-    r"\b(conjecture|problem|question|hypothesis)[\s_–—-]*(?:no\.?\s*)?#?\s*(\d+(?:\.\d+)*(?:[a-z])?)\b",
+    r"\b(conjecture|problem|question|hypothesis)[\s_–—-]*(?:no\.?\s*)?#?\s*(\d+(?:\.\d+)*)"
+    + subparts.END,
     re.I,
 )
 ARCHIVE = re.compile(r"(?:arxiv[: ]+|arxiv\.org/(?:abs|pdf)/)(\d{4}\.\d{4,5})", re.I)
@@ -116,16 +118,28 @@ def plan(text):
     label, archive, doi, pair = (p.search(text) for p in (NUMBER, ARCHIVE, DOI, PAIR))
     group = TRIO.search(text) or pair
     names = list(group.groups()) if group else []
-    erdos = "erdos" in fold(text).split() or "erdosproblems.com/" in text.lower()
+    erdos = "erdos" in fold(text).split() or bool(
+        re.search(subparts.ERDOS + r"\d", text, re.I)
+    )
     if erdos and (not group or "erdosproblems.com/" in text.lower()):
         names = ["Erdős"]
-    number = label[2] if label else ""
-    if not number:
-        locator = re.search(r"(?:erdosproblems\.com/|#)(\d+(?:\.\d+)*)", text, re.I)
+    locator = subparts.locator(text)
+    if (
+        label
+        and locator
+        and locator.start() < label.start()
+        and subparts.adjacent(text, locator)
+    ):
+        label = None
+    locator = label or locator
+    number = label[2] if label else locator[1] if locator else ""
+    if not number and pair:
+        locator = re.compile(r"\s+(\d+\.\d+)" + subparts.END, re.I).match(
+            text, pair.end()
+        )
         if locator:
             number = locator[1]
-        elif pair and (short := re.match(r"\s+(\d+\.\d+)\b", text[pair.end() :])):
-            number = short[1]
+    part = subparts.requested(text, locator) if locator else None
     kind = label[1].capitalize() if label else ("Problem" if erdos else "Conjecture")
     tag = f"{kind} {number}" if number else ""
     identifier = archive[1] if archive else doi[0].rstrip(".,;)") if doi else ""
@@ -175,6 +189,7 @@ def plan(text):
         names=names,
         named=named,
         tag=tag,
+        **({"part": part} if part else {}),
         identifier=identifier,
         topic=topic,
         followups=[n for n in dict.fromkeys(ARCHIVE.findall(text)) if n != identifier][
@@ -250,10 +265,13 @@ def target_plan(frozen, previous):
     current = plan(" ".join(frozen[k] for k in ("statement", "identity", "primary")))
     # Check the durable locator separately to avoid reusing a neighboring statement.
     locator = plan(frozen["identity"])
+    if locator.get("part"):
+        current["part"] = locator["part"]
     if previous:
         old = previous["spec"]
         if (
-            old["identifier"]
+            (not old.get("part") or old["part"] == current.get("part"))
+            and (old["identifier"] or (old["names"] == ["Erdős"] and old.get("part")))
             and old["identifier"] == current["identifier"]
             and (
                 not locator["identifier"] or locator["identifier"] == old["identifier"]
@@ -263,6 +281,10 @@ def target_plan(frozen, previous):
             and old.get("topic")
             and set(current["names"]) <= set(old["names"])
         ):
+            # Retain the public query terms, but never reuse a parent verdict
+            # as the verdict for a newly specified subquestion.
+            if current.get("part") and not old.get("part"):
+                return dict(old, part=current["part"])
             return old
     return current
 
@@ -452,17 +474,15 @@ def classify(row, spec):
             + kind
             + r"[\s_–—-]*(?:no\.?\s*)?#?\s*"
             + re.escape(num)
-            + r"(?!\w|\.\d)",
+            + subparts.END,
             text,
             re.I,
         )
-        if not ref and names == ["Erdős"]:
-            ref = re.search(
-                r"(?:erd[oő]s\s*#|erdosproblems\.com/)" + re.escape(num) + r"(?!\d)",
-                text,
-                re.I,
-            )
+        if not ref and any("erdos" in fold(name).split() for name in names):
+            ref = re.search(subparts.ERDOS + re.escape(num) + subparts.END, text, re.I)
             cited = cited or bool(ref)
+        if not ref and (authors or cited):
+            ref = re.search(r"#" + re.escape(num) + subparts.END, text, re.I)
     if not ref and spec["named"]:
         name, kind = spec["named"].split()
         ref = re.search(
@@ -519,8 +539,10 @@ def classify(row, spec):
             and not NEGATED.search(text[: alias.end()])
         ):
             claim = True
+    part = subparts.compare(spec.get("part"), text, ref, clause, row["url"])
     strong = bool(
-        ref
+        (not part or part["status"] in ("same", "whole"))
+        and ref
         and (authors or cited or spec["named"])
         and claim
         and not NEGATED.search(clause)
@@ -572,12 +594,15 @@ def classify(row, spec):
         flagged=strong,
         scope_hint="possible_prior"
         if strong
+        else "other_part"
+        if part.get("status") == "other"
         else "compare"
         if comparison.get("status") == "ambiguous"
         else "limited"
         if limited
         else "compare",
         **({"scope_comparison": comparison} if comparison else {}),
+        **({"part_comparison": part} if part else {}),
         **(
             {
                 "abstract": row["text"][:6000],
@@ -933,7 +958,10 @@ EFFICIENCY = """Use the supplied coverage and terms to plan searches. Avoid repe
 def summary(report, *, scout=False, deduplicate=False):
     """Supply the actual evidence inline. Workers have no access to the run directory."""
     leads = []
-    for row in report["hits"]:
+    # Spend the five inline lead slots on potentially relevant claims first.
+    for row in sorted(
+        report["hits"], key=lambda h: h.get("scope_hint") == "other_part"
+    ):
         if not row["score"]:
             continue
         lead = {
@@ -945,6 +973,7 @@ def summary(report, *, scout=False, deduplicate=False):
                 "sources",
                 "scope_hint",
                 "scope_comparison",
+                "part_comparison",
             )
             if k in row
         }
@@ -988,6 +1017,11 @@ def summary(report, *, scout=False, deduplicate=False):
             if not deduplicate or paper not in papers:
                 papers.append(paper)
     coverage = {}
+    if part := report["spec"].get("part"):
+        coverage["target_part"] = part
+        coverage["scope_instruction"] = (
+            "Match this exact subpart. A sibling alone does not settle it. Check unspecified, mixed and whole-problem claims for actual coverage."
+        )
     if deduplicate:
         coverage["checked_sources"] = sorted(
             k

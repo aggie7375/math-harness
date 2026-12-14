@@ -241,7 +241,9 @@ def shortlist(run, scout_input):
         scout_input["avoid_ids"] = snapshot["avoid"]
     else:
         scout_input["locator"] = {
-            k: run.novelty["topic"]["spec"][k] for k in ("identifier", "tag")
+            k: v
+            for k, v in run.novelty["topic"]["spec"].items()
+            if k in ("identifier", "tag", "part")
         }
     run.discovery["scope"] = "exact" if scout_input["specific_request"] else "discovery"
     report = run.ask("screen", "scout", **scout_input)

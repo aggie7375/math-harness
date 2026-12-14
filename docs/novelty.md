@@ -21,6 +21,20 @@ Automatic scouts provide title, surnames and mathematical keywords separately. P
 
 OpenAlex gets a direct DOI filter for the original arXiv identifier and up to three additional arXiv papers named in the topic. The ranking considers title overlap, authors and references to the target. A bibliography entry alone cannot trigger a prior-proof warning.
 
+### Numbered subparts
+
+Write the requested part next to the problem number, for example `Erdős Problem #1082(i)`, `Conjecture 4.4(b)` or `Question 7, Part 2`. The planner also reads common repository forms such as `erdos_1082.parts.i` and `#Conjecture-4.4/b`. The parent citation stays in the public query so that a paper covering several parts can still be found. The local specification and screening receipt include the part. A cached public response can serve two parts, with scope evaluated separately for each.
+
+- An explicit resolution claim for the requested part or the whole problem can trigger `possible_prior`. Existing citation, negation and mathematical restrictions still apply.
+- A claim confined to a sibling receives `scope_hint=other_part`. It remains in the evidence and cannot by itself stop the requested investigation, even if it claims a counterexample.
+- A parent-only citation, conflicting labels or a mixed discussion can require manual comparison by the literature reviewer. `part_comparison` records the target, observed labels and scope decision. Roman, alphabetic and numeric labels are compared literally after case normalization. The detector cannot determine whether two differently labeled formulations are equivalent.
+
+The exact-target scout must preserve the requested part in the durable identity. Dropping it or substituting a sibling causes a target mismatch before proof search. Initial review and the final refresh compare the same subquestion. Old jobs keep their original screening receipts. Use a fresh job name for a new investigation after a completed `uncertain` result.
+
+```sh
+python3 -B harness.py --preflight --topic "Erdős Problem #1082(i), distinct distances in the Euclidean plane with no three collinear"
+```
+
 ## Interpret the decision
 
 | Decision | Meaning | Live behavior |

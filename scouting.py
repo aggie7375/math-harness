@@ -81,6 +81,8 @@ def contract(role, inputs):
     if role == "scout":
         if inputs.get("specific_request"):
             full["properties"]["candidates"]["maxItems"] = 1
+            if part := inputs.get("locator", {}).get("part"):
+                prompt += f" Preserve the requested part ({part}) in the statement and in the identity immediately after the problem number, using parentheses. Never substitute another part."
             return full, prompt + " Use only a plain URL in primary, without Markdown."
         props = full["properties"]
         base = {k: fields[k] for k in BASE}
@@ -340,11 +342,20 @@ def diagnose(role, data, inputs):
         found = novelty.plan(c["identity"] + " " + c["primary"])
         expected = wanted.get("identifier", "").casefold()
         actual = found["identifier"].casefold()
-        if (expected and actual and expected != actual) or (
-            wanted.get("tag")
-            and found["tag"]
-            and wanted["tag"].split()[-1].casefold()
-            != found["tag"].split()[-1].casefold()
+        part = wanted.get("part")
+        wrong_part = part and (
+            found.get("part") != part
+            or novelty.plan(c["statement"]).get("part", part) != part
+        )
+        if (
+            wrong_part
+            or (expected and actual and expected != actual)
+            or (
+                wanted.get("tag")
+                and found["tag"]
+                and wanted["tag"].split()[-1].casefold()
+                != found["tag"].split()[-1].casefold()
+            )
         ):
             report["errors"].append(issue(0, "identity", "target_mismatch"))
             report["checks"][0]["valid"] = False

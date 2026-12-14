@@ -118,6 +118,75 @@ class Discovery(unittest.TestCase):
             "target_mismatch",
         )
 
+    def test_exact_sibling_reaches_review_but_same_part_stops(self):
+        self.search.side_effect = lambda src, terms: (
+            [
+                novelty.hit(
+                    "example/erdos-1082-part-ii-lean4",
+                    "https://github.com/example/erdos-1082-part-ii-lean4",
+                    "Erdos Problem #1082 Part ii formalized in Lean 4",
+                    "",
+                )
+            ]
+            if src == "GitHub repositories"
+            else []
+        )
+        self.batch = scout(
+            dict(
+                candidate("erdos_1082.parts.i", 20),
+                primary="https://www.erdosproblems.com/1082",
+                statement="Erdős Problem #1082(i), distinct distances",
+            ),
+            scope="exact",
+        )
+        job = self.job(
+            topic="Erdős Problem #1082(i), distinct distances. Part (ii) was disproved."
+        )
+        self.assertEqual(job.run(), "partial")
+        self.assertEqual(self.roles()[:2], ["scout", "priority"])
+        self.assertEqual(self.events[0][1]["locator"]["part"], "i")
+        self.assertIn("worker", self.roles())
+        self.assertEqual(
+            job.literature_review("refresh", job.target)["decision"], "clear"
+        )
+        for step in ("topic", "refresh"):
+            self.assertEqual(job.novelty[step]["decision"], "review")
+            self.assertEqual(job.novelty[step]["spec"]["part"], "i")
+        self.assertEqual(self.events[1][1]["public_search"]["target_part"], "i")
+        self.events.clear()
+        other = self.job("b", topic="Erdős Problem #1082(ii), distinct distances")
+        self.assertEqual(other.run(), "uncertain")
+        self.assertEqual(other.novelty["topic"]["decision"], "possible_prior")
+        self.assertEqual(self.roles(), [])
+
+    def test_exact_subpart_cannot_be_dropped_or_switched(self):
+        for index, (key, statement) in enumerate(
+            [
+                ("erdos_1082.parts.ii", "the other question"),
+                ("erdos#1082", "the parent"),
+                ("erdos_1082.parts.i", "Erdős #1082(ii)"),
+            ]
+        ):
+            self.events.clear()
+            self.batch = scout(
+                dict(
+                    candidate(key, 20),
+                    statement=statement,
+                    primary="https://www.erdosproblems.com/1082",
+                ),
+                scope="exact",
+            )
+            job = self.job("wrong" + str(index), topic="Erdős Problem #1082(i)")
+            with self.assertRaises(Pause):
+                job.run()
+            self.assertEqual(self.roles(), ["scout"])
+            self.assertEqual(
+                discovery.replay(job.dir / "attempts" / f"{index + 1}.json")["errors"][
+                    0
+                ]["code"],
+                "target_mismatch",
+            )
+
     def test_exact_no_assessment(self):
         self.batch = scout(
             candidate("arXiv:2601.12345#Conjecture-4", 80), scope="exact"

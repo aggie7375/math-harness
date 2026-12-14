@@ -29,6 +29,8 @@ The two launch limits apply to automatic investigations. An explicit `--cap` fur
 
 Economy is the default. Specify a profile alone for automatic discovery, optionally narrowed with `--area`. Use consistent area labels across runs. For a specific conjecture add `--topic` with the authors, versioned source, locator, exact statement and quantifiers. Preserve the question even if its estimated difficulty differs from the profile. Never weaken the target to obtain a solution.
 
+For a multipart target, include the part immediately after the problem number in `--topic` and in the scout identity. Check `spec.part` and `part_comparison` in novelty receipts. A sibling result alone cannot resolve the target. Compare ambiguous or whole-problem claims against the actual statement before clearance. After a terminal `uncertain` result, preserve the original receipts and use a fresh job name for any authorized retry.
+
 For automatic discovery use `--profile` with an optional `--area`. Add `--until-selected` when asked to keep looking for a suitable question through the available resources. A single invocation handles pool reuse, strategy changes, screening, assessment and independent reviews. Never loop the CLI manually or add `--continuous` for this purpose. An explicit `--topic` keeps its single-pass behavior. Inspect `--candidate-pool` and `--discovery-history` under the established root. Use repeatable `--exclude-id` values for other histories.
 
 ### Open-ended proof search

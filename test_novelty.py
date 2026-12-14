@@ -144,6 +144,94 @@ class NoveltyTests(unittest.TestCase):
                 label,
             )
 
+    def test_numbered_subpart_locators(self):
+        for text, expected in [
+            ("Erdős #1082(i). Part (ii) is different.", "i"),
+            ("https://www.erdosproblems.com/1082 part (II)", "ii"),
+            ("Erdős Problem 1082 (part ii)", "ii"),
+            ("Part (iii) of Erdős Problem #1082", "iii"),
+            ("erdos_1082.parts.i", "i"),
+            ("erdos:1082#part-i", "i"),
+            ("erdosproblems:1082/ii", "ii"),
+            ("#1082(ii)", "ii"),
+            ("arXiv:2401.12345#Question-2.5/b", "b"),
+            ("Conjecture 2.5b", "b"),
+            ("Problem 12 Part 2", "2"),
+            ("Problem 12. Compare with part (ii).", None),
+            ("Question 1.2(a) and (b)", None),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(novelty.plan(text).get("part"), expected)
+
+    def test_subpart_scope_does_not_transfer(self):
+        spec = novelty.plan("Erdős Problem #1082(i)")
+        for text in [
+            "Counterexample to Erdős #1082(ii)",
+            "Erdős Problem 1082 Part II solved",
+            "Proof of part (ii) of Erdős problem #1082",
+            "Formalized erdos_1082.parts.ii",
+            "Proof of Erdos-1082-part-ii-lean4",
+            "Proof of erdosproblems.com/1082#part-ii",
+        ]:
+            with self.subTest(text=text):
+                hit = novelty.hit(text, "https://example.org/paper", "", "")
+                result = novelty.classify(hit, spec)
+                self.assertFalse(result["flagged"])
+                self.assertEqual(result["scope_hint"], "other_part")
+                self.assertTrue(novelty.classify(hit, dict(spec, part="ii"))["flagged"])
+        for text in [
+            "Proof of both parts of Erdős #1082",
+            "Erdős #1082(i) solved",
+            "Counterexample to Erdős Problem #1082 part (i) for n ≤ 7",
+        ]:
+            self.assertTrue(
+                novelty.classify(novelty.hit(text, URL, "", ""), spec)["flagged"], text
+            )
+        for text in [
+            "Proof of Erdős #1082",
+            "Erdős problem 1082: (i) is open, (ii) proved",
+            "Erdős #1082(i) discussed, (ii) solved",
+            "Erdős Problem 1082(i) is unsolved. Part ii is proved.",
+            "Erdős #1082(i) proof for n ≤ 7",
+            "Formalized erdos_1082.parts.i.R1.H2",
+            "Proof of Erdős #10820(i)",
+            "Erdős #1082(i) proved for part (ii)",
+        ]:
+            self.assertFalse(
+                novelty.classify(novelty.hit(text, URL, "", ""), spec)["flagged"], text
+            )
+        parent = novelty.plan("Erdős Problem #1082")
+        self.assertFalse(
+            novelty.classify(
+                novelty.hit("Proof of Erdős #1082(ii)", URL, "", ""), parent
+            )["flagged"]
+        )
+
+    def test_article_parts_and_summary(self):
+        a = novelty.plan("Brown and Cameron, Conjecture 4.4(a), arXiv:1812.09775")
+        b = novelty.plan("Brown and Cameron, Conjecture 4.4(b), arXiv:1812.09775")
+        self.assertEqual(a["queries"], b["queries"])
+        frozen = dict(
+            identity="arXiv:1812.09775#Conjecture-4.4/b",
+            statement="Brown and Cameron, Conjecture 4.4(b)",
+            primary="https://arxiv.org/abs/1812.09775",
+        )
+        self.assertEqual(novelty.target_plan(frozen, dict(spec=a))["part"], "b")
+        self.assertEqual(novelty.discovery_plan(frozen)["part"], "b")
+        for text in [
+            "Brown and Cameron, Conjecture 4.4b solved",
+            "Proof of Brown and Cameron, Conjecture 4.4(b)",
+        ]:
+            hit = novelty.hit(text, URL, "", "")
+            self.assertTrue(novelty.classify(hit, b)["flagged"])
+            other = novelty.classify(hit, a)
+            self.assertFalse(other["flagged"])
+            result = novelty.summary(
+                dict(spec=a, hits=[other], decision="review", gaps=[])
+            )
+            self.assertEqual(result["target_part"], "a")
+            self.assertEqual(result["leads"][0]["part_comparison"]["observed"], ["b"])
+
     def test_live_target_stops_before_any_model_or_meter(self):
         job = Run(Config(root=self.root, usage_cap=15), "test", TOPIC)
         with patch("director.agent") as agent, patch("meter.read_window") as read:
@@ -468,7 +556,8 @@ class NoveltyTests(unittest.TestCase):
         for suffix in ("#Conjecture-1", "#Conjecture_1", "#1", "#Conjecture-1/a"):
             with self.subTest(suffix=suffix):
                 frozen = dict(target, identity="arXiv:2607.17831" + suffix)
-                self.assertEqual(novelty.target_plan(frozen, dict(spec=spec)), spec)
+                expected = dict(spec, part="a") if suffix.endswith("/a") else spec
+                self.assertEqual(novelty.target_plan(frozen, dict(spec=spec)), expected)
         for other in ("arXiv:2607.17831#Conjecture-2", "arXiv:2609.00944#Conjecture-1"):
             self.assertNotEqual(
                 novelty.target_plan(dict(target, identity=other), dict(spec=spec)), spec

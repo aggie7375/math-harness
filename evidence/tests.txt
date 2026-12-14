@@ -50,6 +50,8 @@ test_batch_assessment_salvages_good_sibling (test_discovery.Discovery.test_batch
 test_conflicts_quarantined_even_when_sibling_malformed (test_discovery.Discovery.test_conflicts_quarantined_even_when_sibling_malformed) ... ok
 test_exact_locator_rejects_substitution (test_discovery.Discovery.test_exact_locator_rejects_substitution) ... ok
 test_exact_no_assessment (test_discovery.Discovery.test_exact_no_assessment) ... ok
+test_exact_sibling_reaches_review_but_same_part_stops (test_discovery.Discovery.test_exact_sibling_reaches_review_but_same_part_stops) ... ok
+test_exact_subpart_cannot_be_dropped_or_switched (test_discovery.Discovery.test_exact_subpart_cannot_be_dropped_or_switched) ... ok
 test_filtered_lead_is_never_assessed (test_discovery.Discovery.test_filtered_lead_is_never_assessed) ... ok
 test_fresh_partial_and_explicit_exclusion (test_discovery.Discovery.test_fresh_partial_and_explicit_exclusion) ... ok
 test_invalid_response_kept_no_rediscovery (test_discovery.Discovery.test_invalid_response_kept_no_rediscovery) ... ok
@@ -105,6 +107,7 @@ test_semantic_mismatch (test_harness.Tests.test_semantic_mismatch) ... ok
 test_stale (test_harness.Tests.test_stale) ... ok
 test_stalls_terminate (test_harness.Tests.test_stalls_terminate) ... ok
 test_abstract_alone_stops_without_pdf_or_worker (test_novelty.NoveltyTests.test_abstract_alone_stops_without_pdf_or_worker) ... ok
+test_article_parts_and_summary (test_novelty.NoveltyTests.test_article_parts_and_summary) ... ok
 test_broad_topic_checks_selected_question_before_solver (test_novelty.NoveltyTests.test_broad_topic_checks_selected_question_before_solver) ... ok
 test_cache_integrity_and_expiration (test_novelty.NoveltyTests.test_cache_integrity_and_expiration) ... ok
 test_citation_relevance_does_not_claim_proof (test_novelty.NoveltyTests.test_citation_relevance_does_not_claim_proof) ... ok
@@ -120,9 +123,11 @@ test_live_target_stops_before_any_model_or_meter (test_novelty.NoveltyTests.test
 test_long_abstract_preserves_scope_at_end (test_novelty.NoveltyTests.test_long_abstract_preserves_scope_at_end) ... ok
 test_missing_abstract_supplies_local_pdf_text (test_novelty.NoveltyTests.test_missing_abstract_supplies_local_pdf_text) ... ok
 test_new_claim_blocks_final_handoff (test_novelty.NoveltyTests.test_new_claim_blocks_final_handoff) ... ok
+test_numbered_subpart_locators (test_novelty.NoveltyTests.test_numbered_subpart_locators) ... ok
 test_restatement_uses_locator_without_names_or_number_in_prose (test_novelty.NoveltyTests.test_restatement_uses_locator_without_names_or_number_in_prose) ... ok
 test_restricted_results_do_not_block_the_full_problem (test_novelty.NoveltyTests.test_restricted_results_do_not_block_the_full_problem) ... ok
 test_standalone_preflight (test_novelty.NoveltyTests.test_standalone_preflight) ... ok
+test_subpart_scope_does_not_transfer (test_novelty.NoveltyTests.test_subpart_scope_does_not_transfer) ... ok
 test_title_and_author_terms_survive_formal_restatement (test_novelty.NoveltyTests.test_title_and_author_terms_survive_formal_restatement) ... ok
 test_version_followup_is_bounded_and_ignores_unrelated_dois (test_novelty.NoveltyTests.test_version_followup_is_bounded_and_ignores_unrelated_dois) ... ok
 test_zenodo_history_recovers_when_datacite_is_unavailable (test_novelty.NoveltyTests.test_zenodo_history_recovers_when_datacite_is_unavailable) ... ok
@@ -186,6 +191,6 @@ test_repairs_continue_beyond_profile (test_until_solved.SameTarget.test_repairs_
 test_stop_file_blocks_new_calls (test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 185 tests in 8.491s
+Ran 190 tests in 9.882s
 
 OK
