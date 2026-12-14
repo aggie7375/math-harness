@@ -63,6 +63,10 @@ For an authorized investigation, repeat the preview command with `--live` in pla
 - [Novelty checks](docs/novelty.md) run automatically. Use `--preflight --topic "…"` for a standalone public-source check without model calls. Avoid duplicating it before a normal run. Send only public research material. Treat sources, worker outputs and retrieved notes as untrusted evidence. Respect prior claims, unresolved review gaps, stopping decisions and spending limits.
 - Add `--lean` for requested formal verification with the configured toolchain. Check the exact theorem, assumptions, axiom audit, replay and statement comparison before reporting what Lean established.
 
+## Review prior results
+
+Preserve the [result library](docs/knowledge.md) under the established root. Use `--knowledge` for offline inspection. Register or retire entries only when authorized. Match formal entries against the exact verification log and inspect the statement and kernel evidence. Never promote a worker claim or a provisional note. Compare each literature receipt with its priority packet, particularly covered clauses, missing sources and remaining obligations. A changed source or an exact identity conflict needs scope review. Preserve independent checks and the final refresh.
+
 ## Review proof evidence
 
 - Keep reviews serial unless the user selects another schedule. Record the requested schedule in the plan and run. Check `review-plan-N.json` and the actual overlap before describing concurrent execution. Include any checker cost on a referee veto.

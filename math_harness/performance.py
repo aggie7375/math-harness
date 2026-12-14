@@ -5,7 +5,7 @@ import time
 from datetime import datetime
 from decimal import Decimal
 
-from math_harness import costs, prooftrace
+from math_harness import costs, literature, novelty, prooftrace
 from math_harness.prooftrace import read
 from math_harness.runtime import digest, encode, write
 
@@ -197,8 +197,32 @@ def retrieval(folder, packets, rows):
         ]
         if flags:
             notes[step] = flags
+    reviews = {}
+    for step, packet in packets.items():
+        if packet.get("role") != "priority":
+            continue
+        inputs = prooftrace.inputs(folder, step, packet.get("prompt_hash"))
+        evidence = inputs.get("prior_evidence")
+        if evidence is None:
+            continue
+        if literature.read(folder, step)["evidence"] != evidence:
+            raise ValueError("Changed prior evidence for " + step)
+        result = literature.gate(packet["output"], evidence)
+        decision = result["decision"]
+        if decision == "clear":
+            public = inputs.get("public_search")
+            if public and novelty.missing_fallbacks(public, result["search_log"]):
+                decision = "uncertain"
+        reviews[step] = dict(
+            ids=[row["id"] for row in evidence["results"]],
+            omitted=evidence["omitted"],
+            changes=len(evidence.get("changes", {}).get("new_or_changed", [])),
+            decision=decision,
+            assessment=result.get("assessment"),
+        )
     matches = costs.observed(rows)["matching_actions"]
     return dict(
+        literature=reviews,
         registry_screens=len(logs),
         registry_attempts=len(attempts),
         format_errors=sum(a.get("failure_kind") == "format" for a in attempts),
@@ -300,9 +324,21 @@ def render(folder, report, parts, trace, config):
             or "none recorded"
         ),
         "",
-        "## Proof history",
-        "",
     ]
+    if info.get("literature"):
+        lines += ["## Literature evidence", ""]
+        for step, item in info["literature"].items():
+            lines.append(
+                f"- {step} · {item['decision']} · result IDs {', '.join(item['ids']) or 'none'} · {item['omitted']} omitted · {item['changes']} new or changed hits since intake"
+            )
+            if a := item["assessment"]:
+                lines += [
+                    f"  - Covered — {a['covered']}",
+                    f"  - Remaining — {a['remaining']}",
+                    f"  - Conflicts — {a['conflicts']}",
+                ]
+        lines.append("")
+    lines += ["## Proof history", ""]
     p = report.get("proof_search", {})
     if p:
         lines.append(

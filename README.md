@@ -28,6 +28,10 @@ The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, and pu
 
 Use public topics only. Short search terms go to external services. The reviewer compares follow-up abstracts first. A claim covering the full conjecture stops solver spending. A result restricted to some cases can guide further work. When the scope is unclear, the optional `pypdf` package can supply text from public Zenodo papers.
 
+## Reuse verified results
+
+New profiled jobs bring relevant earlier results to both literature reviews and the proof team. Reviewers separate covered cases from the remaining obligations. The final check repeats the search and highlights changed sources. [Register a result or inspect the evidence](docs/knowledge.md). The [Merta 2.15 example](docs/examples/merta-215.json) is optional.
+
 ## Choose a research profile
 
 A profile sets the difficulty of questions the scout looks for and the size of the proof search. Economy is the default. Token, dollar and five-hour guards are **off by default** for new campaigns. You can combine them with any profile.
@@ -130,6 +134,7 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | `register.json` | Provisional facts and lemmas with source hashes, scores, cross-branch assignments and withheld reports |
 | `tree.json` | Branches, deductions, obstacles, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |
+| `literature-*.json` | Prior results, scope evidence and source changes for each review |
 | `novelty-*.json` | Public queries, ranked leads, abstracts, available paper excerpts and coverage gaps |
 | `costs.md` | Estimated API cost for this investigation, with token costs, web search fees and totals for each worker launch |
 | `usage.json` | Itemized USD estimates, campaign launches, raw tokens, weighted charges, durations, cache hits and optional five-hour readings |

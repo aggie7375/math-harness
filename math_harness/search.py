@@ -175,6 +175,11 @@ class Search:
         )
         if not key.startswith("blind"):
             context["notes"] = self.plan["memory"]
+            if self.plan.get("prior_results"):
+                context["prior_results"] = self.plan["prior_results"]
+                context["approach"] += (
+                    " Verify cited inputs, cover the full statement and focus on remaining obligations."
+                )
             if not n["parent"]:
                 context["attack_brief"] = self.r.target["attack"]
                 if scope := self.plan.get("literature"):

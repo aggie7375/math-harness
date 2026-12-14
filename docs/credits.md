@@ -203,14 +203,14 @@ For new proof searches `usage.json` → `proof_search` reports solver prompt byt
 
 ## Offline dispatch audit
 
-Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy responses and the actual scheduler. These scenarios supply a fully assessed exact question and bypass live web requests. They do not measure broad discovery costs. The byte counts measure UTF-8 prompt text. They exclude schemas, tool calls, internal instructions and model output.
+Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy responses and the actual scheduler. These scenarios supply a fully assessed exact question and bypass live web requests. They do not measure broad discovery costs. The current scripts include structured literature reviews with an empty local library. Matched results increase prompt sizes. No extra worker launch is required for local retrieval. The byte counts measure UTF-8 prompt text. They exclude schemas, tool calls, internal instructions and model output.
 
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
-| Existing resolution found at the first source check | 2 | 5,472 |
-| Two branches, first draft accepted | 10 | 27,791 |
-| First draft rejected and repaired | 12 | 32,447 |
-| Same repair with the full literature checklist | 12 | 41,505 |
+| Existing resolution found at the first source check | 2 | 6,052 |
+| Two branches, first draft accepted | 10 | 30,614 |
+| First draft rejected and repaired | 12 | 35,270 |
+| Same repair with the full literature checklist | 12 | 44,328 |
 | Completed investigation resumed | 0 | 0 |
 | Same target selected under another name | 1 | 2,489 |
 

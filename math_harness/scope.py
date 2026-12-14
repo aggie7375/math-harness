@@ -157,3 +157,87 @@ def compare(target, text, ref):
             bounds=actual,
         )
     return {}
+
+
+# These are routing hints. Even a stated equivalence needs a direction and hypotheses.
+RELATIONS = {
+    "existential": r"\b(?:there exists?|for some|at least one|exists? an?)\b|∃",
+    "universal": r"\b(?:for (?:all|each|every)|every|all positive)\b|∀",
+    "necessary": r"\b(?:necessary condition|only if|necessity|converse)\b",
+    "sufficient": r"\b(?:sufficient condition|sufficiency|provided that)\b",
+    "exceptions": r"\b(?:apart from|except(?:ing)?|with finitely many exceptions|all but (?:a )?finitely many|almost all)\b",
+    "family": r"\b(?:subclass|subfamily|special family|special cases?|restricted to|for (?:all )?(?:planar|bipartite|regular|cubic|sparse|triangle-free) graphs)\b",
+    "equivalence": r"\b(?:equivalent (?:formulation|to)|if and only if|iff|reformulation)\b|⇔",
+    "stronger": r"\b(?:stronger (?:result|theorem|statement)|as a corollary|implies|generaliz(?:es|ation))\b",
+}
+
+
+def relations(text):
+    return [
+        name for name, pattern in RELATIONS.items() if re.search(pattern, text, re.I)
+    ]
+
+
+def logical(target, section, comparison):
+    hints = relations(section)
+    if not hints:
+        return comparison
+    result = dict(comparison, relations=hints)
+    if not comparison and not set(hints) - {"universal", "stronger"}:
+        # Preserve the original limitation check for unrelated numerical restrictions.
+        if LIMITS.search(section):
+            result.update(status="limited", reason="restriction", clause=section[:450])
+    caveats = set(hints) & {
+        "necessary",
+        "sufficient",
+        "exceptions",
+        "family",
+        "existential",
+    }
+    if "existential" in target and "universal" not in target:
+        caveats.discard("existential")
+    if "equivalence" in hints or ("universal" in hints and "existential" in target):
+        caveats.add("check implication")
+    if caveats and result.get("status") != "limited":
+        result.update(
+            status="ambiguous",
+            reason="Check " + ", ".join(sorted(caveats)),
+            clause=section[:450],
+        )
+    return result
+
+
+def joint_checks(hits, target):
+    """Suggest complementary ranges. Different hypotheses can invalidate every join."""
+    parts = []
+    for i, hit in enumerate(hits, 1):
+        comparison = hit.get("scope_comparison", {})
+        if hit.get("scope_hint") == "other_part" or comparison.get("status") not in {
+            "limited",
+            "ambiguous",
+        }:
+            continue
+        clause = normalize(comparison.get("clause", ""))
+        intervals = bounds(clause)
+        for var, num in re.findall(
+            r"(?<!\w)([a-z])\s*=\s*(-?\d{1,15})(?!\w|\.\d)", clause
+        ):
+            intervals[var + ">"] = intervals[var + "<"] = [int(num)]
+        parts.append((i, intervals, clause))
+    checks = []
+    for i, a, left in parts:
+        for j, b, right in parts:
+            if i == j:
+                continue
+            for var in sorted({key[0] for key in a if key.endswith("<")}):
+                if len(a[var + "<"]) != 1 or len(b.get(var + ">", [])) != 1:
+                    continue
+                end, start = a[var + "<"][0], b[var + ">"][0]
+                if end + 1 >= start and (var + ">" in target or var + "<" in target):
+                    checks.append(
+                        dict(hits=[i, j], join=f"{var} <= {end} and {var} >= {start}")
+                    )
+            for var in re.findall(r"\beven ([a-z])\b", left, re.I):
+                if re.search(r"\bodd " + var + r"\b", right, re.I):
+                    checks.append(dict(hits=[i, j], join="even and odd " + var))
+    return checks[:6]

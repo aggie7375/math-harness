@@ -279,6 +279,10 @@ class Automatic(unittest.TestCase):
         )
         self.launch("next", "balanced", "--area", "combinatorics")
         self.assertTrue(self.read("status", "next")["pool_selection"])
+        self.assertEqual(
+            self.read("literature-before", "next")["body"]["evidence"]["scout_claims"],
+            meta["partial_results"],
+        )
         self.assertIn(
             ["q-Narayana", "unimodality"],
             self.read("novelty-before", "next")["result"]["spec"]["queries"],

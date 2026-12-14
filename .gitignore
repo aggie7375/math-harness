@@ -7,3 +7,6 @@ runs/
 .DS_Store
 .env*
 routes.local.json
+
+knowledge.json
+knowledge.lock

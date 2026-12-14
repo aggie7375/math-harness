@@ -45,8 +45,17 @@ def measure():
                         method_check="Tested n=40 by checking divisibility by 41",
                         suggested_lemma="none",
                     )
-                if case == "prior" and role == "priority":
-                    result["decision"] = "prior"
+                if role == "priority":
+                    prior = case == "prior"
+                    result["assessment"] = dict(
+                        coverage="full" if prior else "none",
+                        covered=fixture.TOPIC if prior else "none",
+                        remaining="none" if prior else fixture.TOPIC,
+                        conflicts="none",
+                        comparisons=[],
+                    )
+                    if prior:
+                        result["decision"] = "prior"
                 if case == "clean" and step == "referee-0":
                     result["decision"] = "pass"
                 return result

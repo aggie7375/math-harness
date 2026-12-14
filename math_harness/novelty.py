@@ -197,9 +197,12 @@ def plan(text):
     )
 
 
-def scoped(spec, text):
+def scoped(spec, text, *, logical=True):
     # Integer bounds stay local. Only spec["queries"] reaches public services.
-    return dict(spec, domain=scope.domain(text))
+    result = dict(spec, domain=scope.domain(text))
+    if logical:
+        result["relations"] = scope.relations(text)
+    return result
 
 
 def discovery_plan(candidate):
@@ -505,6 +508,14 @@ def classify(row, spec):
     # A restricted positive theorem may leave cases open. A single explicit
     # counterexample can still refute a universal claim.
     comparison = scope.compare(spec["domain"], text, ref) if "domain" in spec else {}
+    if "relations" in spec and ref:
+        comparison = scope.logical(spec["relations"], clause, comparison)
+        if "existential" in spec["relations"] and REFUTATION.search(clause):
+            comparison.update(
+                status="ambiguous",
+                reason="Check refutation against existential scope",
+                clause=clause,
+            )
     limited = (
         comparison.get("status") in ("limited", "ambiguous")
         if comparison
@@ -545,7 +556,13 @@ def classify(row, spec):
         and claim
         and not NEGATED.search(clause)
         and not (ref.start() < len(row["title"]) and NEGATED.search(row["text"]))
-        and (not limited or REFUTATION.search(clause))
+        and (
+            not limited
+            or (
+                REFUTATION.search(clause)
+                and "existential" not in spec.get("relations", [])
+            )
+        )
     )
     # Keep bibliography matches separate from proof claims. A reference alone
     # cannot establish that the paper proved the cited conjecture.
@@ -903,7 +920,13 @@ def scan(spec, deadline=None, *, store=None):
         if scholarly < 2
         else "review"
     )
+    joins = (
+        scope.joint_checks(ranked[:20], spec.get("domain", {}))
+        if "relations" in spec
+        else []
+    )
     return dict(
+        **({"joint_checks": joins} if joins else {}),
         utc=stamp(),
         spec=spec,
         decision=decision,
@@ -1015,6 +1038,14 @@ def summary(report, *, scout=False, deduplicate=False):
             if not deduplicate or paper not in papers:
                 papers.append(paper)
     coverage = {}
+    if report.get("joint_checks") and not scout:
+        coverage["possible_joint_coverage"] = [
+            dict(
+                join=pair["join"],
+                sources=[report["hits"][i - 1]["url"] for i in pair["hits"]],
+            )
+            for pair in report["joint_checks"]
+        ]
     if part := report["spec"].get("part"):
         coverage["target_part"] = part
         coverage["scope_instruction"] = (

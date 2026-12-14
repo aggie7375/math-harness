@@ -283,6 +283,8 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
                 dict(identity=c["identity"], reason="no_tractable_route")
             )
             continue
+        if run.knowledge and c.get("partial_results"):
+            run.partial_results[c["identity"]] = c["partial_results"]
         if specific:
             ready.append(c)
             continue
@@ -292,7 +294,7 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
             else novelty.target_plan(c, run.novelty.get("topic"))
         )
         if run.enhanced:
-            spec = novelty.scoped(spec, c["statement"])
+            spec = novelty.scoped(spec, c["statement"], logical=run.knowledge)
         run.lead_specs[c["identity"]] = spec
         report_key = digest(encode(spec))
         if report_key not in run.lead_reports:

@@ -15,6 +15,7 @@ from math_harness import (
     endurance,
     fixture,
     lab,
+    literature,
     meter,
     novelty,
     outcomes,
@@ -290,6 +291,10 @@ class Run:
                 or (self.dir / "research-v3.json").exists()
             )
         )
+        self.knowledge = self.enhanced and (
+            not (self.dir / "run.json").exists()
+            or (self.dir / "knowledge-v1.json").is_file()
+        )
         self.staged = bool(
             cfg.profile
             and not cfg.demo
@@ -303,6 +308,7 @@ class Run:
             scope="unknown", leads=[], profile=cfg.profile, status="paused"
         )
         self.lead_reports = {}
+        self.partial_results = {}
         self.baseline = None
         self.initial_review = "before"
         self.lead_specs = {}
@@ -359,7 +365,25 @@ class Run:
                     }
                 )
 
+        structured = role == "priority" and "prior_evidence" in inputs
+        if structured:
+            instructions += "\n" + literature.GUIDE
+            contract = profiles.obj(
+                dict(contract["properties"], assessment=literature.SCHEMA)
+            )
+        if role in (
+            "synthesis",
+            "referee",
+            "check",
+            "solve",
+            "integrate",
+        ) and self.plan.get("prior_results"):
+            inputs["prior_results"] = self.plan["prior_results"]
+
         def check(data):
+            if structured and isinstance(data, dict) and "assessment" in data:
+                data = dict(data)
+                literature.validate(data.pop("assessment"))
             if extras and isinstance(data, dict):
                 if any(
                     k in data and (not isinstance(data[k], str) or not data[k].strip())
@@ -818,6 +842,7 @@ class Run:
 
     def run(self, suite=None):
         self.enhanced = self.enhanced and self.coordinated
+        self.knowledge = self.knowledge and self.enhanced
         with lock(self.dir / ".lock"):
             if not self.stages and (self.dir / "continuations.json").exists():
                 raise Pause("Use --continue with the saved continuation limits")
@@ -917,6 +942,8 @@ class Run:
                 write(self.dir / "proof-v2.json", dict(version=2))
             if self.enhanced and self.coordinated:
                 write(self.dir / "research-v3.json", dict(version=3))
+            if self.knowledge:
+                write(self.dir / "knowledge-v1.json", dict(version=1))
             write(f, conf)
             self.clock = performance.Clock(self.dir)
             try:
@@ -1097,7 +1124,7 @@ class Run:
                 frozen, previous
             )
             if self.enhanced:
-                spec = novelty.scoped(spec, frozen["statement"])
+                spec = novelty.scoped(spec, frozen["statement"], logical=self.knowledge)
             if step == "before" and previous and previous["spec"] == spec:
                 report = previous
             else:
@@ -1107,7 +1134,13 @@ class Run:
             context["public_search"] = novelty.summary(
                 report, deduplicate=self.coordinated
             )
+        if self.knowledge:
+            context["prior_evidence"] = literature.prepare(
+                self, step, frozen, report or {}
+            )
         result = self.ask(step, "priority", target=frozen, **context)
+        if self.knowledge:
+            result = literature.gate(result, context["prior_evidence"])
         if report and result["decision"] == "clear":
             missing = novelty.missing_fallbacks(report, result["search_log"])
             if missing:
@@ -1126,7 +1159,7 @@ class Run:
         ):
             spec = novelty.plan(self.topic)
             if self.enhanced:
-                spec = novelty.scoped(spec, self.topic)
+                spec = novelty.scoped(spec, self.topic, logical=self.knowledge)
             if spec["tag"] or spec["identifier"] or spec["named"]:
                 self.discovery["scope"] = "exact"
                 early = self.screen_sources("topic", spec)
@@ -1230,6 +1263,15 @@ class Run:
             memory = self.store.recall(frozen["statement"], self.name)
             write(f, dict(routes=routes, memory=memory, tools=lab.available()))
         self.plan = json.loads(f.read_text())
+        if self.knowledge:
+            evidence = literature.read(self.dir, self.initial_review)["evidence"]
+            assessment = first.get("assessment")
+            if evidence["results"] or (
+                assessment and assessment["coverage"] == "partial"
+            ):
+                self.plan["prior_results"] = dict(
+                    results=evidence["results"], assessment=assessment
+                )
         if self.novelty and first["closest"].strip().lower() != "none":
             self.plan["literature"] = novelty.excerpt(first["closest"], 1000)
         if cfg.blind and not cfg.demo and not self.provider:

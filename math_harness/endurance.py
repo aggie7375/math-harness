@@ -3,7 +3,7 @@
 import json
 import time
 
-from math_harness import scouting
+from math_harness import literature, scouting
 from math_harness.roles import STRATEGIES
 from math_harness.runtime import Pause, digest, encode, lock, stamp, write
 
@@ -30,7 +30,13 @@ def pin(run, frozen):
     files = {step + ".json" for step in run.records}
     files.update(
         p.name
-        for pattern in ("novelty-*.json", "lead-*.json", "selection.json", "plan.json")
+        for pattern in (
+            "novelty-*.json",
+            "literature-*.json",
+            "lead-*.json",
+            "selection.json",
+            "plan.json",
+        )
         for p in run.dir.glob(pattern)
     )
     data = dict(
@@ -160,6 +166,10 @@ class Campaign:
             run.records[key] = packet
             run.cache_hits += 1
             result = packet["output"]
+            if run.knowledge:
+                result = literature.gate(
+                    result, literature.read(run.dir, key)["evidence"]
+                )
             receipt = run.dir / ("novelty-" + key + ".json")
             self.clearance = packet["epoch"]
             if not run.provider:
@@ -212,8 +222,13 @@ class Campaign:
                     or digest(encode(prior["output"])) != prior["output_hash"]
                 ):
                     raise Pause("Changed final review")
-                if prior["output"]["decision"] != "clear":
-                    raise PriorClaim(prior["output"])
+                decision = prior["output"]
+                if self.run.knowledge:
+                    decision = literature.gate(
+                        decision, literature.read(self.run.dir, key)["evidence"]
+                    )
+                if decision["decision"] != "clear":
+                    raise PriorClaim(decision)
                 self.run.records[key] = prior
             i += 1
             key = f"refresh-{i}"

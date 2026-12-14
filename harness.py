@@ -6,7 +6,16 @@ import subprocess
 import time
 from pathlib import Path
 
-from math_harness import costs, discovery, fixture, lab, novelty, outcomes, profiles
+from math_harness import (
+    costs,
+    discovery,
+    fixture,
+    knowledge,
+    lab,
+    novelty,
+    outcomes,
+    profiles,
+)
 from math_harness.director import Config, Run, new_budget, valid_name
 from math_harness.learning import analytics
 from math_harness.runtime import Pause, Store, encode, lock, write
@@ -124,6 +133,23 @@ def main():
     choice.add_argument("--slice", type=int, choices=range(13))
     choice.add_argument("--queue", type=Path, help="JSON list of public topics")
     choice.add_argument("--benchmark", type=Path)
+    p.add_argument(
+        "--verification-file",
+        type=Path,
+        help="Check the SHA-256 of a formal result receipt",
+    )
+    choice.add_argument(
+        "--register-result",
+        type=Path,
+        metavar="JSON",
+        help="Register public evidence in this research root",
+    )
+    choice.add_argument(
+        "--retire-result", metavar="ID", help="Exclude an entry from future retrieval"
+    )
+    choice.add_argument(
+        "--knowledge", action="store_true", help="Read the local result library"
+    )
     choice.add_argument("--stats", action="store_true")
     choice.add_argument(
         "--report",
@@ -280,6 +306,30 @@ def main():
         help="Authorize one new five-hour window after the previous one expired, retaining the same cap on a paused --until-solved job.",
     )
     args = p.parse_args()
+    if args.verification_file and not args.register_result:
+        p.error("--verification-file requires --register-result")
+    if args.register_result or args.retire_result is not None or args.knowledge:
+        if (
+            args.live
+            or args.plan
+            or args.preflight
+            or args.until_solved
+            or args.until_selected
+            or args.new_usage_window
+        ):
+            p.error("Manage results separately from investigations")
+        if args.knowledge:
+            result = knowledge.read(args.root)
+        elif args.register_result:
+            result = knowledge.update(
+                args.root,
+                json.loads(args.register_result.read_text()),
+                verification=args.verification_file,
+            )
+        else:
+            result = knowledge.update(args.root, retire=args.retire_result)
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+        return
     if args.new_usage_window and (not args.until_solved or args.usage_cap is None):
         p.error(
             "Use --new-usage-window with --until-solved and the original --usage-cap"

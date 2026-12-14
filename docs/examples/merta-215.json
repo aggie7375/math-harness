@@ -1,0 +1,16 @@
+{
+  "id": "merta-215",
+  "identity": "arXiv:1810.03533v3#Conjecture-2.15",
+  "status": "formal",
+  "definitions": "Over F_p, let T have coefficients given by the base-p digit sum modulo p. Write C for its compositional inverse with zero constant term and c_j for the coefficient of X^j in C.",
+  "statement": "For every prime p > 3, every integer n >= 0 and every integer (p+1)/2 <= i <= p-2, c_(pn+i) = 0.",
+  "scope": "The periodic zero band bounds consecutive nonzero positions by (p+3)/2 for primes p > 3.",
+  "limitations": "The band alone leaves a positive fraction of positions unconstrained. It does not imply density one of zeros.",
+  "methods": "Completion of the square and Frobenius",
+  "dependencies": "Formal power series over F_p and the inverse series identity in the cited proof",
+  "source": "https://arxiv.org/abs/1810.03533v3",
+  "proof": "https://github.com/aggie7375/solved-conjectures/blob/cf615789b03d3a5efc600eb05a3e82f1b894fe44/solutions/merta-thue-morse-conjecture-2-15/PROOF.md",
+  "lean_theorem": "merta_conjecture_2_15",
+  "evidence": "https://github.com/aggie7375/solved-conjectures/blob/cf615789b03d3a5efc600eb05a3e82f1b894fe44/solutions/merta-thue-morse-conjecture-2-15/archive/verification.txt",
+  "verification_sha256": "511778716159483836b22ebe8a0b99bcebc0edc39c368a1a10e4c419aed0df6d"
+}

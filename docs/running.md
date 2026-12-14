@@ -235,6 +235,8 @@ A trusted local program can handle requests for another provider. The first elem
 
 Broad scouts return `candidates` and `exclusions`. Exact scouts supply ratings directly. The assessor returns `assessments` indexed to its input. Respect `web=false` for assessment and repair. Profiled solvers include `progress`, `deduction` and `obstacle`. New workers also require nonempty strings for `method_check` and `suggested_lemma`. Use `none` for an inapplicable field. For an advance give a concrete method check using the terms in the assignment. Read the schema on each request because legacy jobs and calibration use different contracts.
 
+For new profiled priority reviews, follow the supplied schema for `assessment`. Report `coverage` (full, partial, none or uncertain), `covered`, `remaining`, `conflicts` and one entry in `comparisons` per supplied result with its `id`, `effect` and `implication`. Use the literal string `none` for absent conflicts and empty covered clauses. A legacy response without an assessment cannot clear a supplied result.
+
 The adapter receives a JSON object on standard input with `prompt`, `schema`, `model` and `web`. Return one JSON object on standard output. Its `result` must satisfy the supplied schema. Its `usage` must contain positive integer `input_tokens` and `output_tokens`, with optional `cached_input_tokens`. Honor the web flag and send diagnostics to standard error.
 
 For [API cost tracking](credits.md#api-cost-tracking), return the actual `model` in `usage` if it differs from the route. Send `web_search_calls` as a nonnegative integer for web-enabled launches, including zero when no searches ran. An omitted count leaves the search fee unknown. Include cache reads and writes in `input_tokens` and report them separately as `cached_input_tokens` and `cache_write_input_tokens`. For writes, include `cache_write_ttl` of `"30m"` or `"12h"`. Include reasoning in `output_tokens`. The harness applies its standard OpenAI price table only to recognized models and uses the standard web call rate for reported calls.
@@ -293,6 +295,8 @@ The queue shares one campaign budget. Use `--cycles 2` for another pass or `--co
 Three consecutive outcomes of `duplicate`, `skipped` or `uncertain` stop the loop. To request a stop, create `runs/live/batch01.stop` under the default root. Running calls can finish. Remove that marker before resuming. See [resumption rules](credits.md#resume-a-campaign).
 
 ## Reuse evidence and tune strategy order
+
+See [reusing prior results](knowledge.md) for offline registration, automatic retrieval and the review evidence trail. Keep the library and original job receipts with the same root.
 
 Workers share a SQLite database for each mode under the run root. Full-text search retrieves complete notes about previous attempts, formal statements, experiments and obstacles. The director requires matching source identifiers or distinctive subject terms in the saved target. Generic quantifiers and conjecture numbers alone do not qualify. It checks source packets before reusing unverified deductions and obstacles. New worker prompts allow up to 900 characters of complete notes initially and 400 on later turns. The controller omits low-priority notes when space is limited. If mandatory context alone exceeds the configured limit, the run pauses. Recheck retrieved material before relying on it. Local reservations coordinate processes sharing the same directory.
 
