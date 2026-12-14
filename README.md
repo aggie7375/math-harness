@@ -2,7 +2,7 @@
 
 Math Harness coordinates AI workers that investigate mathematical conjectures. It searches for earlier results, explores proofs and counterexamples in parallel, and records each argument, experiment and review in a local research dossier. An optional Lean 4 workflow checks a formal statement and its proof.
 
-[Run guide](docs/running.md) · [Verification](docs/verification.md) · [Budgets](CREDITS.md) · [Research playbook](PLAYBOOK.md)
+[Run guide](docs/running.md) · [Verification](docs/verification.md) · [Budgets](docs/credits.md) · [Research playbook](docs/playbook.md)
 
 ## Try the offline example
 
@@ -46,7 +46,7 @@ Economy allows up to five fresh rounds of three leads. Balanced allows eight of 
 
 For a recognized specific conjecture, the scout assesses that question alone. Put the subpart next to the number, as in `Erdős Problem #1082(i)`. [Subpart screening](docs/novelty.md#numbered-subparts) keeps sibling results available for comparison without treating them as solutions to the requested part. A difficulty mismatch is reported without changing the target. Difficulty scores are estimates of obstacles.
 
-The solver limits in the table are the defaults. To let the director spend up to two more solver attempts on productive branches, add `--adaptive-extra 2` to the plan and run. The [budget rules](CREDITS.md) still protect review capacity and enforce the existing launch limits.
+The solver limits in the table are the defaults. To let the director spend up to two more solver attempts on productive branches, add `--adaptive-extra 2` to the plan and run. The [budget rules](docs/credits.md) still protect review capacity and enforce the existing launch limits.
 
 ## Keep working on one conjecture
 
@@ -80,9 +80,9 @@ python3 harness.py --live --name graph01 --area graphs \
   --model gpt-6.3-astra --profile economy --usage-cap 15
 ```
 
-To guard estimated API spending, add `--cost-cap 10` for a cumulative $10 target including web searches. Add `--tokens 90000` for a weighted token allowance. The [cost guard](CREDITS.md#guard-estimated-api-cost) checks reservations before dispatch. Workers already running can exceed an estimate.
+To guard estimated API spending, add `--cost-cap 10` for a cumulative $10 target including web searches. Add `--tokens 90000` for a weighted token allowance. The [cost guard](docs/credits.md#guard-estimated-api-cost) checks reservations before dispatch. Workers already running can exceed an estimate.
 
-The [usage guard](CREDITS.md#monitor-the-five-hour-window) checks before and after each launch and polls active workers. Other account activity counts too. Meter updates can lag, so the guard cannot guarantee a hard billing ceiling. For a measurement without a cap, add `--measure-usage`. A saturated window produces an unknown delta. Both meter options require Codex CLI workers.
+The [usage guard](docs/credits.md#monitor-the-five-hour-window) checks before and after each launch and polls active workers. Other account activity counts too. Meter updates can lag, so the guard cannot guarantee a hard billing ceiling. For a measurement without a cap, add `--measure-usage`. A saturated window produces an unknown delta. Both meter options require Codex CLI workers.
 
 To investigate one specific conjecture, include a primary source, version, statement number and exact question in `--topic`. Use only material you are authorized to send to the selected model providers.
 
@@ -135,7 +135,7 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | `usage.json` | Itemized USD estimates, campaign launches, raw tokens, weighted charges, durations, cache hits and optional five-hour readings |
 | `status.json` or `pause.json` | Final outcome or reason the run paused |
 
-The harness tracks [API costs](CREDITS.md#api-cost-tracking) automatically. Review a saved campaign or investigation without starting any workers.
+The harness tracks [API costs](docs/credits.md#api-cost-tracking) automatically. Review a saved campaign or investigation without starting any workers.
 
 ```sh
 python3 harness.py --report graph01
@@ -156,10 +156,26 @@ python3 harness.py --stats
 
 The candidate pool retains unused leads for other profiles. Reuse always requires fresh screening and independent literature review. The discovery statistics include misses and report the cost per question that cleared literature review. An undefined ratio appears as `null`. [Record independent reviews](docs/running.md#record-independent-reviews) to track success rates, costs per outcome, strategy performance and prediction accuracy. The reports apply standard API prices to observed usage. They flag missing data and keep dollar estimates separate from the five-hour subscription meter.
 
+## Repository layout
+
+Run the CLI and offline checks from the repository root. No package installation is required for the standard workflow.
+
+| Path | Contents |
+|---|---|
+| [harness.py](harness.py) | Command-line entry point |
+| [math_harness/](math_harness/) | Research director, discovery, proof search, verification and reporting |
+| [tests/](tests/) | Offline regression suite and scripted test cases |
+| [docs/](docs/) | Run guide, research playbook, budgets, novelty checks and verification |
+| [resources/](resources/) | Bundled screening data and mathematical checkers |
+| [evidence/](evidence/) | Recorded examples, checksums and verification results |
+| `runs/` | Default local research history, excluded from Git |
+
+The offline tools [audit_costs.py](audit_costs.py), [replay.py](replay.py) and [inventory.py](inventory.py) run from the root. For Python integrations, import internal modules through the package, for example `from math_harness.director import Run`.
+
 ## Further reading
 
 - [Running investigations](docs/running.md) covers model routing, local experiments, queues, memory and calibration.
 - [Verification and testing](docs/verification.md) explains the Lean toolchain, regression suite and evidence limits.
-- [Budgets and usage](CREDITS.md) describes spending controls, profiles and resumption.
-- [Research playbook](PLAYBOOK.md) gives a practical process for defining a target and reviewing a candidate proof.
+- [Budgets and usage](docs/credits.md) describes spending controls, profiles and resumption.
+- [Research playbook](docs/playbook.md) gives a practical process for defining a target and reviewing a candidate proof.
 - [Resource license](resources/LICENSE) covers the bundled screening data and mathematical checkers.

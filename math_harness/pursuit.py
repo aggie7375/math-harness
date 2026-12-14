@@ -1,0 +1,366 @@
+"""Adaptive discovery for a single automatic investigation."""
+
+from collections import Counter
+from contextlib import ExitStack
+
+from math_harness import candidate_pool, discovery, profiles, scouting
+from math_harness.runtime import (
+    BudgetExhausted,
+    Pause,
+    digest,
+    encode,
+    lock,
+    stamp,
+    write,
+)
+
+POLICIES = {
+    "recent": "Look for explicit numbered questions in recent papers.",
+    "diversify": "Switch authors, papers and subfields within the requested area.",
+    "partial": "Look for near-complete partial results with a precise remaining gap.",
+    "testable": "Look for efficient exact tests and feasible counterexample searches.",
+    "catalogue": "Try curated open problem lists, surveys or workshop problem collections. Verify the primary paper.",
+    "families": "Explore a different problem family and new primary sources.",
+}
+
+
+def strategy_order(run):
+    records = [
+        r
+        for r in candidate_pool.performance(run.store)
+        if r["profile"] == run.cfg.profile and r["area"] == run.cfg.area
+    ]
+
+    def best(key):
+        attempts = Counter()
+        successes = Counter()
+        for row in records:
+            name = row[key]
+            attempts[name] += row["rounds"]
+            successes[name] += row["cleared"]
+        return sorted(
+            (k for k in attempts if k and attempts[k] >= 3 and successes[k]),
+            key=lambda k: (-(successes[k] + 1) / (attempts[k] + 2), k),
+        )
+
+    preferred = best("policy")
+    return list(dict.fromkeys(["recent", *preferred, *POLICIES])), best("field")[:3]
+
+
+def checkpoint(path, data):
+    if path.exists():
+        if discovery.read(path) != data:
+            raise Pause("Changed discovery checkpoint: " + path.name)
+    else:
+        write(path, data)
+
+
+def snapshot(run, prior):
+    path = run.dir / "discovery-history.json"
+    if not path.exists():
+        if (run.dir / "attempts").exists() or (run.dir / "selection.json").exists():
+            raise Pause("Missing frozen discovery history")
+        blocked = discovery.history(run)
+        policies, fields = strategy_order(run)
+        data = dict(
+            blocked=blocked,
+            policies=policies,
+            fields=fields,
+            avoid=list(
+                dict.fromkeys(
+                    [*(scouting.identity(x) for x in run.cfg.exclude_ids), *blocked]
+                )
+            ),
+            pool=candidate_pool.shortlist(run, blocked, prior),
+        )
+        write(path, dict(data=data, checksum=digest(encode(data))))
+    packet = discovery.read(path)
+    if packet["checksum"] != digest(encode(packet["data"])):
+        raise Pause("Invalid discovery history")
+    return packet["data"]
+
+
+def review(run, chosen, target, step, complete):
+    """Hold the identity lock continuously from review through the investigation."""
+    frozen = {k: target[k] for k in scouting.BASE}
+    key = scouting.identity(target["identity"])
+    ledger = run.cfg.home / (digest(key) + ".json")
+    path = run.dir / (step + ".json")
+    decision_path = run.dir / ("verdict-" + step + ".json")
+    if (
+        not path.exists()
+        and not decision_path.exists()
+        and (run.stages or (run.dir / "selection.json").exists())
+    ):
+        raise Pause("Missing completed review")
+    if decision_path.exists() and not path.exists():
+        verdict = discovery.read(decision_path)
+        if verdict == dict(identity=key, decision="duplicate", local=True):
+            return "duplicate", None
+        raise Pause("Missing literature review packet")
+    with ExitStack() as reservation:
+        try:
+            reservation.enter_context(lock(ledger.with_suffix(".lock")))
+        except Pause:
+            if path.exists():
+                raise
+            checkpoint(
+                decision_path, dict(identity=key, decision="duplicate", local=True)
+            )
+            return "duplicate", None
+        if not path.exists() and ledger.exists():
+            earlier = discovery.read(ledger)
+            if earlier["job"] != run.name and earlier["status"] not in (
+                "skipped",
+                "uncertain",
+                "duplicate",
+            ):
+                checkpoint(
+                    decision_path, dict(identity=key, decision="duplicate", local=True)
+                )
+                return "duplicate", None
+        run.search_phase = dict(
+            purpose="literature_review",
+            candidate=key,
+            round=run.discovery["rounds"][-1]["round"],
+        )
+        first = run.literature_review(step, frozen, phase="before investigation")
+        run.search_phase = None
+        decision = first["decision"]
+        checkpoint(decision_path, dict(identity=key, decision=decision, local=False))
+        if decision != "clear":
+            discovery.remember(run, target, decision, chosen["score"])
+            return decision, None
+        if (
+            ledger.exists()
+            and discovery.read(ledger)["job"] != run.name
+            and discovery.read(ledger)["status"]
+            not in ("uncertain", "skipped", "duplicate")
+        ):
+            raise Pause("Target reserved by another investigation")
+        run.discovery["rounds"][-1]["reviews"][-1]["decision"] = "clear"
+        run.target = target
+        run.initial_review = step
+        run.selection["selected"] = chosen
+        checkpoint(run.dir / "selection.json", run.selection)
+        run.discovery.update(cleared=True, selected=True, outcome="cleared")
+        complete()
+        discovery.remember(run, target, "attempted", chosen["score"])
+        run.event("director", "*", "reserved", frozen)
+        try:
+            status = run.investigate(frozen, first)
+            write(ledger, dict(job=run.name, status=status, target=frozen, utc=stamp()))
+            return decision, status
+        finally:
+            run.event("director", "*", "released", key)
+
+
+def pursue(run, inputs, prior):
+    cfg = run.cfg
+    info = run.discovery
+    info.update(
+        scope="discovery",
+        rounds=[],
+        fresh_rounds=0,
+        valid=0,
+        eligible=0,
+        selected=False,
+        cleared=False,
+    )
+    frozen = snapshot(run, prior)
+    blocked = frozen["blocked"].copy()
+    seen = []
+    reviews = 0
+    stagnant = 0
+    i = 0 if frozen["pool"] else 1
+    while cfg.discovery_rounds is None or i <= cfg.discovery_rounds:
+        run.budget.remaining()
+        if (cfg.home / (run.budget.name + ".stop")).exists():
+            raise Pause("Campaign stopped")
+        pooled = i == 0
+        suffix = "" if i == 1 else "-" + str(i)
+        previous = info["rounds"][-1] if info["rounds"] else {}
+        policy = (
+            "pool" if pooled else frozen["policies"][(i - 1) % len(frozen["policies"])]
+        )
+        current = dict(round=i, policy=policy, reviews=[], eligible=0, fresh=0)
+        if pooled:
+            info["rounds"].append(current)
+            batch = dict(
+                scope="discovery",
+                decision="select",
+                comparison="Saved candidates with fresh public screening.",
+                candidates=frozen["pool"],
+            )
+        else:
+            step = "screen" + suffix
+            if (
+                not (run.dir / (step + ".json")).exists()
+                and not (run.dir / "attempts" / (step + ".json")).exists()
+            ):
+                # Avoid paying for leads when the remaining slots cannot assess and review one.
+                if run.budget.capacity(cfg.reserve, discovery=True) < 3:
+                    raise BudgetExhausted(
+                        "Insufficient discovery capacity for a scout, assessment and review"
+                    )
+            info["rounds"].append(current)
+            info["fresh_rounds"] = i
+            avoid = list(dict.fromkeys([*reversed(seen), *frozen["avoid"]]))
+            steer = dict(
+                round=i,
+                strategy=POLICIES[policy],
+                previous=previous.get("outcome"),
+                previous_scores=previous.get("scores", []),
+                productive_fields=frozen["fields"],
+                avoid_sources=list(
+                    dict.fromkeys(k.split("#")[0][:140] for k in reversed(seen))
+                )[:8],
+            )
+            if (
+                previous.get("scores")
+                and min(previous["scores"]) > profiles.BANDS[cfg.profile][1]
+            ):
+                steer["adjustment"] = (
+                    "Seek fewer prerequisites, fewer parameters and a shorter remaining gap."
+                )
+            elif (
+                previous.get("scores")
+                and max(previous["scores"]) < profiles.BANDS[cfg.profile][0]
+            ):
+                steer["adjustment"] = (
+                    "Seek deeper structural obstacles in the requested band."
+                )
+            run.search_phase = dict(
+                purpose="candidate_discovery", round=i, strategy=policy
+            )
+            batch = run.ask(
+                step,
+                "scout",
+                **inputs,
+                width=cfg.candidates_per_round,
+                routing=steer,
+                avoid_ids=[k for k in avoid if len(k) <= 140][:24],
+            )
+            run.search_phase = None
+        report = discovery.assess_batch(
+            run, batch, blocked, suffix=suffix, pooled=pooled
+        )
+        choices = {c["identity"]: c for c in report["candidates"]}
+        stripped = [
+            {k: c[k] for k in (*scouting.BASE, *scouting.DETAIL)}
+            for c in choices.values()
+        ]
+        selection, _ = profiles.choose(
+            dict(report, candidates=stripped), cfg.profile, prior
+        )
+        run.selection = selection
+        ranking = selection["ranking"]
+        eligible = [x for x in ranking if x["eligible"]]
+        current.update(
+            eligible=len(eligible),
+            scores=[x["score"] for x in ranking],
+            submitted=len(batch["candidates"]),
+            fresh=len(choices),
+        )
+        info["eligible"] += len(eligible)
+        for c in [*batch["candidates"], *batch.get("exclusions", [])]:
+            key = scouting.identity(c["identity"])
+            seen.append(key)
+            blocked[key] = "previous_round"
+        for item in ranking:
+            c = choices[item["identity"]]
+            reason = "eligible" if item["eligible"] else "out_of_band"
+            discovery.remember(run, c, reason, item["score"])
+            info["leads"].append(
+                dict(
+                    identity=c["identity"], reason=reason, score=item["score"], round=i
+                )
+            )
+            if not pooled:
+                spec = run.lead_specs[c["identity"]]
+                receipt = "lead-" + digest(encode(spec)) + ".json"
+                candidate_pool.save(
+                    run.store,
+                    run.name,
+                    cfg.area,
+                    c,
+                    item["score"],
+                    discovery.read(run.dir / receipt)["epoch"],
+                    receipt,
+                )
+        current["outcome"] = (
+            "no_band_match"
+            if ranking
+            else "filtered"
+            if batch["candidates"]
+            else "valid_skip"
+        )
+
+        def complete():
+            current["outcome"] = "cleared" if info["cleared"] else current["outcome"]
+            current["field"] = (
+                choices.get(
+                    (selection["selected"] or (ranking[0] if ranking else {})).get(
+                        "identity"
+                    ),
+                    {},
+                )
+                .get("field", cfg.area)[:80]
+                .casefold()
+            )
+            checkpoint(
+                run.dir / ("round-" + str(i) + ".json"),
+                dict(report=report, ranking=ranking, summary=current),
+            )
+            with run.store.db() as db:
+                db.execute(
+                    "INSERT OR REPLACE INTO strategies VALUES(?,?,?,?,?,?,?,?,?)",
+                    (
+                        run.name,
+                        i,
+                        cfg.profile,
+                        cfg.area,
+                        policy,
+                        current["field"],
+                        current["fresh"],
+                        len(eligible),
+                        int(info["cleared"]),
+                    ),
+                )
+
+        for chosen in eligible:
+            reviews += 1
+            step = "before" if reviews == 1 else "before-" + str(reviews)
+            c = choices[chosen["identity"]]
+            target = dict(
+                {k: c[k] for k in (*scouting.BASE, "impact", "attack")},
+                decision="select",
+                comparison=report["comparison"],
+            )
+            entry = dict(identity=c["identity"], step=step, decision="pending")
+            current["reviews"].append(entry)
+            info["pool_selection"] = pooled
+            decision, status = review(run, chosen, target, step, complete)
+            if status is not None:
+                return status
+            entry["decision"] = decision
+            info["leads"].append(dict(identity=c["identity"], reason=decision, round=i))
+            current["outcome"] = decision
+        selection["selected"] = None
+        complete()
+        if not pooled:
+            stagnant = 0 if current["fresh"] else stagnant + 1
+        if stagnant >= 3:
+            break
+        i += 1
+    info.update(
+        outcome="discovery_exhausted",
+        stop_reason="stagnation" if stagnant >= 3 else "round_limit",
+    )
+    checkpoint(run.dir / "selection.json", run.selection)
+    return run.finish(
+        "discovery_exhausted",
+        "No target cleared initial review. Stop reason "
+        + info["stop_reason"]
+        + ". See discovery.json.",
+    )

@@ -1,11 +1,11 @@
 # Operating Math Harness
 
-Use this guide from the repository root, alongside `harness.py`. Start with the [run guide](docs/running.md) and [spending controls](CREDITS.md) when a setting is unclear. Use Python 3.10 or later with SQLite FTS5.
+Use this guide from the repository root, alongside `harness.py`. Start with the [run guide](docs/running.md) and [spending controls](docs/credits.md) when a setting is unclear. Use Python 3.10 or later with SQLite FTS5.
 
 ## Identify the task
 
 - **Research** — Run the existing harness. Let its director schedule workers, experiments and reviews. Keep one investigation per chat when practical. Avoid extra model calls, parallel investigations or changes to the harness unless requested. A request for a plan, estimate or status does not authorize a paid run.
-- **Development** — Change the requested code or documentation. Test offline with `python3 -B -m unittest -v` and `python3 -B audit_costs.py`. Use `python3 -B harness.py --demo` for a scripted example. Keep tests separate from live research. See [verification](docs/verification.md) for optional dependencies and Lean checks.
+- **Development** — Change the requested code or documentation. Keep implementation modules in `math_harness/` and regression cases in `tests/`. Test offline with `python3 -B -m unittest -v`, `python3 -B audit_costs.py` and `python3 -B replay.py`. Use `python3 -B harness.py --demo` for a scripted example. Keep tests separate from live research. See [verification](docs/verification.md) for optional dependencies and Lean checks.
 - If both are requested, complete and verify the changes before using them for research. Respect the requested order for any push. Keep private run data, credentials, databases and local routes out of commits.
 
 ## Locate the research history

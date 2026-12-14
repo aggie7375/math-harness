@@ -38,7 +38,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 | Outcome learning | Independent labels calibrate new work in the same field. Replaying an old run preserves its ranking. | `test_only_human_labels_change_calibration` |
 | Strategy calibration | A labeled benchmark changes the strategy and prompt used in the next investigation in the same area. | `test_calibration_changes_next_investigation` |
 
-The [search scheduler](../search.py) uses a bounded best-first heuristic. It considers progress on child tasks, experiment history, estimated difficulty, previous attempts, outstanding dependencies and token use. Backtracking operates on tasks and their dependency states. The scheduler does not enumerate every possible proof.
+The [search scheduler](../math_harness/search.py) uses a bounded best-first heuristic. It considers progress on child tasks, experiment history, estimated difficulty, previous attempts, outstanding dependencies and token use. Backtracking operates on tasks and their dependency states. The scheduler does not enumerate every possible proof.
 
 ## Run the suite
 
@@ -48,19 +48,19 @@ python3 audit_costs.py
 python3 replay.py
 ```
 
-The [regression suite](../test_harness.py) skips the real Lean test unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional computation libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
+The [regression suite](../tests/test_harness.py) skips the real Lean test unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional computation libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
 
-The [automatic discovery tests](../test_pursuit.py) exercise strategy rotation, out-of-band carryover, a fresh pool check, multiple initial literature decisions, continuation, cumulative launch limits, profile widths and stagnation. A scripted Economy run reaches a sixth fresh round with `--until-selected` and an increased discovery allowance. These cases demonstrate control flow. Real clearance rates and cost savings require live matched trials.
+The [automatic discovery tests](../tests/test_pursuit.py) exercise strategy rotation, out-of-band carryover, a fresh pool check, multiple initial literature decisions, continuation, cumulative launch limits, profile widths and stagnation. A scripted Economy run reaches a sixth fresh round with `--until-selected` and an increased discovery allowance. These cases demonstrate control flow. Real clearance rates and cost savings require live matched trials.
 
-The [discovery tests](../test_discovery.py) use simulated scout, assessor, repair and reviewer responses. They cover local replay, field diagnostics, duplicate conflicts, partial histories, explicit exclusions, query redaction and budgeted recovery. Compare matched live runs by profile and scope before estimating savings. Record invalid acceptances against independently checked cases, include all missed targets in costs and report the fraction of interpretable meter readings.
+The [discovery tests](../tests/test_discovery.py) use simulated scout, assessor, repair and reviewer responses. They cover local replay, field diagnostics, duplicate conflicts, partial histories, explicit exclusions, query redaction and budgeted recovery. Compare matched live runs by profile and scope before estimating savings. Record invalid acceptances against independently checked cases, include all missed targets in costs and report the fraction of interpretable meter readings.
 
-The [novelty tests](../test_novelty.py) simulate scholarly and GitHub responses. They cover worker permissions, statement identifiers, abstract delivery, restricted results, version history, local document extraction and access failures. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).
+The [novelty tests](../tests/test_novelty.py) simulate scholarly and GitHub responses. They cover worker permissions, statement identifiers, abstract delivery, restricted results, version history, local document extraction and access failures. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).
 
-The [profile tests](../test_profiles.py) use local substitutes for models, account readings and public indexes. They verify the decision rules. Predictive accuracy and the savings from early stopping require independently reviewed research data.
+The [profile tests](../tests/test_profiles.py) use local substitutes for models, account readings and public indexes. They verify the decision rules. Predictive accuracy and the savings from early stopping require independently reviewed research data.
 
-The [budget tests](../test_budgets.py) cover cache weighting, raw token accounting, concurrent launches, resumption, missing readings, resets and interruption of an active process. They use simulated account readings.
+The [budget tests](../tests/test_budgets.py) cover cache weighting, raw token accounting, concurrent launches, resumption, missing readings, resets and interruption of an active process. They use simulated account readings.
 
-The [API cost tests](../test_costs.py) use recorded token totals and simulated search events to verify pricing, duplicate detection, interrupted launches, queue totals, historical ledgers and resumption. They check the standard API estimate independently of any provider invoice.
+The [API cost tests](../tests/test_costs.py) use recorded token totals and simulated search events to verify pricing, duplicate detection, interrupted launches, queue totals, historical ledgers and resumption. They check the standard API estimate independently of any provider invoice.
 
 The dispatch audit measures worker launches and prompt sizes. The offline replay checks the packaged resource hashes, verifies the Brown–Mol example against its saved output, runs the strong six-cycle calculations and reapplies the screening rules. The snapshot contains 181 candidates. Eight conflict with recorded claims, leaving 173 for further review. This count says nothing about their current status. Compare [replay results](../evidence/replay.json) and [resource hashes](../evidence/inventory.json).
 
@@ -76,7 +76,7 @@ python3 -m unittest -v
 
 The demo uses the Lean standard library. For Mathlib, pass `--project /path/to/project` and a matching toolchain. The project and its dependencies must already be built and trusted. No project setup or dependency installation runs during verification.
 
-The [formalization workflow](../formal.py) accepts one closed proposition and a tactic proof. Multi-module developments require separate preparation.
+The [formalization workflow](../math_harness/formal.py) accepts one closed proposition and a tactic proof. Multi-module developments require separate preparation.
 
 1. **Compile.** The controller creates a theorem named `HarnessResult` and treats warnings as errors. A failed compilation can trigger a repair. The proposition must remain unchanged.
 2. **Inspect dependencies.** A separate Lean file prints the theorem's type and transitive axioms. Only `propext`, `Classical.choice` and `Quot.sound` are allowed.

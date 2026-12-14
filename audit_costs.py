@@ -6,9 +6,9 @@ import json
 import tempfile
 from pathlib import Path
 
-import fixture
-from director import Config, Run
-from profiles import WEIGHTS
+from math_harness import fixture
+from math_harness.director import Config, Run
+from math_harness.profiles import WEIGHTS
 
 
 def measure():

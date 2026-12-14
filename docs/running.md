@@ -1,12 +1,12 @@
 # Running investigations
 
-[Overview](../README.md) · [Budgets](../CREDITS.md) · [Verification](verification.md)
+[Overview](../README.md) · [Budgets](credits.md) · [Verification](verification.md)
 
 ## Read a performance report
 
 The director writes `performance.md` and `proofs.json` at completion or a handled pause. Run `python3 -B harness.py --root "$ROOT" --report "$NAME"` for a read-only view of a saved live job. It reads the job directory without starting workers, contacting registries or updating the ledger. Preserve the folder name, prompts, packets, register, tree and usage snapshot. Missing receipts can leave gaps. A changed packet hash blocks replay. Treat local evidence as private and model text as untrusted.
 
-- Use [matching launch and cost scopes](../CREDITS.md#how-to-read-the-estimates). The acquisition cost of a target includes all rejected leads in that job. Never add it twice.
+- Use [matching launch and cost scopes](credits.md#how-to-read-the-estimates). The acquisition cost of a target includes all rejected leads in that job. Never add it twice.
 - `timing` sums elapsed time in active invocations before and after clearance, including local work. It excludes idle time between resumes. `phases` reports the union of measured launch intervals by phase and their sum in worker seconds. Two concurrent ten-second workers can occupy ten seconds and consume twenty worker seconds. Older jobs lack the local clock. Five-hour readings measure account activity within the sampled window.
 - `proofs.json` ties assessment briefs to exact prompt matches. Proof-like language is a heuristic. Use the source tickets to inspect the actual mathematics. Solver and checker reports distinguish credited inputs from proposed additions. Historical packets may omit those fields.
 - Complete root candidates are ordered by proof length plus 400 characters per detected risk category, including inversion, lifting, negative powers, external results, division and case splits. The score favors simpler arguments in synthesis and capacity-limited selection. Check the mathematics independently. Failed reviews, withheld work and checker alternatives stay outside the eligible ranking. Alternative proofs receive separate scores and keep the hash of the draft their author saw. Older checker prose may yield a labeled inferred alternative. Neither route inherits the other’s review.
@@ -35,7 +35,7 @@ Choose one input and add `--plan` for a budget preview or `--live` to allow mode
 
 ## How target selection works
 
-Use a consistent `--area` label to group research and feedback. Choose a [profile](../CREDITS.md#choose-a-profile) independently of any spending guards.
+Use a consistent `--area` label to group research and feedback. Choose a [profile](credits.md#choose-a-profile) independently of any spending guards.
 
 ```sh
 python3 harness.py --plan --profile balanced --area graphs
@@ -67,7 +67,7 @@ Use `--profile` without a topic, slice or queue. Add `--area` for a particular f
 python3 harness.py --plan --profile economy --area graphs --name graphs03 --until-selected --measure-usage
 ```
 
-Replace `--plan` with `--live` for an authorized investigation. Use `--discovery-rounds 2` instead of `--until-selected` to limit discovery to two fresh rounds. The [launch allowances](../CREDITS.md#automatic-discovery-spending) still apply. Use `--candidates-per-round` to lower the batch size and `--discovery-cap` or `--investigation-cap` to adjust individual stages. An explicit `--cap` limits the whole campaign.
+Replace `--plan` with `--live` for an authorized investigation. Use `--discovery-rounds 2` instead of `--until-selected` to limit discovery to two fresh rounds. The [launch allowances](credits.md#automatic-discovery-spending) still apply. Use `--candidates-per-round` to lower the batch size and `--discovery-cap` or `--investigation-cap` to adjust individual stages. An explicit `--cap` limits the whole campaign.
 
 1. **Check the pool.** Match the area and recalibrated score, filter history and explicit exclusions, and avoid conflicting versions. Round zero refreshes public evidence for a matching batch. A pool match saves a scout and assessment. Independent review remains mandatory.
 2. **Seek independent leads.** Economy favors elementary statements, efficient falsification tests and small remaining gaps. Balanced favors concrete reductions with one or two substantial obstacles. Intensive favors deeper problems with multiple approaches. The scout should diversify papers and authors, preserve partial results for review, and avoid padding the batch. A lead marked as having no tractable route is filtered before public queries.
@@ -129,7 +129,7 @@ python3 -B harness.py --plan --profile balanced --until-selected --until-solved 
 python3 -B harness.py --plan --profile intensive --until-solved --lean --cap 80
 ```
 
-Replace `--plan` with `--live` for an authorized run. Without a guard, repeated advances and revisions can keep spending indefinitely. [Choose spending controls](../CREDITS.md#open-ended-spending) before launch. `--until-selected` removes the automatic discovery round limit only. A search can still end before any proof worker starts.
+Replace `--plan` with `--live` for an authorized run. Without a guard, repeated advances and revisions can keep spending indefinitely. [Choose spending controls](credits.md#open-ended-spending) before launch. `--until-selected` removes the automatic discovery round limit only. A search can still end before any proof worker starts.
 
 ### How the search adapts
 
@@ -157,7 +157,7 @@ The director screens the submitted fields for explicit withdrawals, corrections,
 
 A distinct, supported advance earns one point, a method check adds one and a successful local experiment on that branch adds one. A duplicate deduction or a withheld report scores zero. Scores affect scheduling only. The register records the scope, checks, obstacle and source hash of each provisional deduction. Later nonblind batches can see up to two whole deductions from other roots and compact finite test receipts. At most one worker per batch receives an explicit request to reconcile two results. The director reuses that solver slot without a separate synthesis launch. Blind workers receive no shared register, prior notes or sibling tests.
 
-A partial advance can propose a self-contained `suggested_lemma` or mark a next step with `Lemma:`. The director checks task overlap, depth and room for a child and parent follow-up. The child receives a direct proof assignment. The parent must rederive the result. Explicit dependency lists still support more complex decompositions. Optional `--adaptive-extra` grants are described in [Budgets](../CREDITS.md).
+A partial advance can propose a self-contained `suggested_lemma` or mark a next step with `Lemma:`. The director checks task overlap, depth and room for a child and parent follow-up. The child receives a direct proof assignment. The parent must rederive the result. Explicit dependency lists still support more complex decompositions. Optional `--adaptive-extra` grants are described in [Budgets](credits.md).
 
 Inspect saved outputs without contacting a model or writing to the job.
 
@@ -190,7 +190,7 @@ The preview shows previous spending and remaining allowances without launching w
 
 The director validates the saved responses, replays each batch locally and resumes eligible branches with their previous arguments, obstacles and experiments. Repeated obstacles, exhausted branches and review reserves can end the search early. A candidate still needs independent checks and a fresh literature review before handoff.
 
-Repeat the same continuation command after a transient interruption. A dollar guard remains cumulative and can be raised explicitly after a cost pause. It keeps the same meter baseline and skips completed work. Repeating a completed extension launches no workers. To extend a partial result again, increase `--search` and check the [cumulative budgets](../CREDITS.md#continuation-budgets).
+Repeat the same continuation command after a transient interruption. A dollar guard remains cumulative and can be raised explicitly after a cost pause. It keeps the same meter baseline and skips completed work. Repeating a completed extension launches no workers. To extend a partial result again, increase `--search` and check the [cumulative budgets](credits.md#continuation-budgets).
 
 ## Configure workers
 
@@ -198,7 +198,7 @@ The default adapter starts a fresh Codex CLI process for each worker. It expects
 
 Workers use a temporary directory and skip user configuration, Codex memory injection, project instructions, plugin tools, image generation and the automatic skills instructions. The skills catalog has a one-token budget. Explicit task data, mathematical notes and the response schema still reach the worker. The harness retains its own shared research memory.
 
-For a signed-in Codex CLI, add `--usage-cap 15` to limit additional five-hour account usage. See [meter behavior and weighted accounting](../CREDITS.md#monitor-the-five-hour-window). Use `--raw-tokens` to keep a one-for-one token allowance.
+For a signed-in Codex CLI, add `--usage-cap 15` to limit additional five-hour account usage. See [meter behavior and weighted accounting](credits.md#monitor-the-five-hour-window). Use `--raw-tokens` to keep a one-for-one token allowance.
 
 Use `--model` to select a single available model. For separate models, copy [routes.example.json](../routes.example.json) to `routes.local.json` and replace the placeholders. The director applies the default route, then the role route, then the specialty route. More specific fields take precedence.
 
@@ -237,7 +237,7 @@ Broad scouts return `candidates` and `exclusions`. Exact scouts supply ratings d
 
 The adapter receives a JSON object on standard input with `prompt`, `schema`, `model` and `web`. Return one JSON object on standard output. Its `result` must satisfy the supplied schema. Its `usage` must contain positive integer `input_tokens` and `output_tokens`, with optional `cached_input_tokens`. Honor the web flag and send diagnostics to standard error.
 
-For [API cost tracking](../CREDITS.md#api-cost-tracking), return the actual `model` in `usage` if it differs from the route. Send `web_search_calls` as a nonnegative integer for web-enabled launches, including zero when no searches ran. An omitted count leaves the search fee unknown. Include cache reads and writes in `input_tokens` and report them separately as `cached_input_tokens` and `cache_write_input_tokens`. For writes, include `cache_write_ttl` of `"30m"` or `"12h"`. Include reasoning in `output_tokens`. The harness applies its standard OpenAI price table only to recognized models and uses the standard web call rate for reported calls.
+For [API cost tracking](credits.md#api-cost-tracking), return the actual `model` in `usage` if it differs from the route. Send `web_search_calls` as a nonnegative integer for web-enabled launches, including zero when no searches ran. An omitted count leaves the search fee unknown. Include cache reads and writes in `input_tokens` and report them separately as `cached_input_tokens` and `cache_write_input_tokens`. For writes, include `cache_write_ttl` of `"30m"` or `"12h"`. Include reasoning in `output_tokens`. The harness applies its standard OpenAI price table only to recognized models and uses the standard web call rate for reported calls.
 
 Adapters execute as your user. Review them before use and keep credentials out of route files. The harness stores prompts and results locally. Protect the run directory as you would other research data.
 
@@ -274,7 +274,7 @@ For `gaussian_ratio` use `[[[4,2]],[[3,1]]]` to divide the Gaussian binomial G(4
 
 For `q_narayana` use `[[0,8],[0,8],[0,8]]` for inclusive ranges of m, a and b. Set n = m + a + b and k = a. The recipe checks G(2m,m)G(n,a)G(n,b)/G(n,m), using Gaussian symmetry. Each parameter is at most 30 and n is at most 40. For the recognized arXiv 2505.09821 formula and a nonblind counterexample or experiment route, the director automatically checks this 729-triple box within the experiment allowance. Set `--experiments 0` to disable computation. A violating result gives the parameter values and adjacent coefficients at a fall and a later rise.
 
-The [experiment runner](../lab.py) validates inputs and uses fixed operations in a subprocess with a temporary working directory and resource limits. A worker supplies a recipe name and data. Arbitrary worker code is never passed to the interpreter. An unsuccessful finite search cannot prove a universal claim.
+The [experiment runner](../math_harness/lab.py) validates inputs and uses fixed operations in a subprocess with a temporary working directory and resource limits. A worker supplies a recipe name and data. Arbitrary worker code is never passed to the interpreter. An unsuccessful finite search cannot prove a universal claim.
 
 ## Manage a queue
 
@@ -290,7 +290,7 @@ python3 harness.py --live --queue topics.json --name batch01 --cap 20 --tokens 1
 
 The queue shares one campaign budget. Use `--cycles 2` for another pass or `--continuous` to request distinct targets until the budget, time limit or stop condition is reached. The process runs in the foreground. The default delay is ten seconds between active items. Use `--wait` to adjust it.
 
-Three consecutive outcomes of `duplicate`, `skipped` or `uncertain` stop the loop. To request a stop, create `runs/live/batch01.stop` under the default root. Running calls can finish. Remove that marker before resuming. See [resumption rules](../CREDITS.md#resume-a-campaign).
+Three consecutive outcomes of `duplicate`, `skipped` or `uncertain` stop the loop. To request a stop, create `runs/live/batch01.stop` under the default root. Running calls can finish. Remove that marker before resuming. See [resumption rules](credits.md#resume-a-campaign).
 
 ## Reuse evidence and tune strategy order
 
@@ -303,7 +303,7 @@ python3 harness.py --live --benchmark calibration.example.json --area graphs --n
 python3 harness.py --stats
 ```
 
-For each area, [calibration](../learning.py) compares at least two strategy and prompt combinations on at least three shared questions. The answer key stays outside worker prompts. Higher exact-match accuracy wins, with lower token use breaking ties. A new investigation in the same area uses the resulting order. Existing plans remain fixed. Calibration selects from predefined approaches and leaves model weights unchanged.
+For each area, [calibration](../math_harness/learning.py) compares at least two strategy and prompt combinations on at least three shared questions. The answer key stays outside worker prompts. Higher exact-match accuracy wins, with lower token use breaking ties. A new investigation in the same area uses the resulting order. Existing plans remain fixed. Calibration selects from predefined approaches and leaves model weights unchanged.
 
 ## Record independent reviews
 

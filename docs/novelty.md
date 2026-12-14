@@ -1,6 +1,6 @@
 # Screening for earlier solutions
 
-[Overview](../README.md) · [Run guide](running.md) · [Budgets](../CREDITS.md)
+[Overview](../README.md) · [Run guide](running.md) · [Budgets](credits.md)
 
 ## Check a public question before using a model
 
@@ -79,7 +79,7 @@ New profiled reviews merge duplicate evidence with the same URL and matching con
 
 Inspect `usage.json` → `observed.matching_actions` and `costs.md` for possible repeated provider actions by ticket and purpose. Matches use action, available query hashes, redacted source identifiers and result size. Matching page opens can lack query hashes. A match can reflect an independent check. Missing details limit detection. No estimated fee is subtracted.
 
-Query receipts include the service, normalized query hash, result count, size of the serialized records and hashed source links when available. These public lookups are separate from billable model web calls. The harness cannot intercept or cache a provider's internal searches. [Usage telemetry](../CREDITS.md#api-cost-tracking) records only the details exposed by the provider.
+Query receipts include the service, normalized query hash, result count, size of the serialized records and hashed source links when available. These public lookups are separate from billable model web calls. The harness cannot intercept or cache a provider's internal searches. [Usage telemetry](credits.md#api-cost-tracking) records only the details exposed by the provider.
 
 ## Sources and limits
 
@@ -119,7 +119,7 @@ Keep keys out of topics and the repository. The OpenAI cost ledger excludes thir
 
 For the example above, the public search found [a GitHub pull request](https://github.com/aliromman/math/pull/25) and [a Zenodo preprint](https://zenodo.org/records/25035834). The latter appeared through OpenAlex and DataCite, followed by a direct Zenodo lookup. A related result about Conjecture 4.2 did not trigger the stop. Results can change as indexes update.
 
-Run `python3 -m unittest -v test_novelty` for the [offline tests](../test_novelty.py). They cover source parsing, a zero-launch stop, a broad topic, neighboring statement numbers, service failures, fallback queries, report integrity and a late claim that blocks handoff.
+Run `python3 -m unittest -v tests.test_novelty` for the [offline tests](../tests/test_novelty.py). They cover source parsing, a zero-launch stop, a broad topic, neighboring statement numbers, service failures, fallback queries, report integrity and a late claim that blocks handoff.
 
 ## Compare the quantified scope
 

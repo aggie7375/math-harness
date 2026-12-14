@@ -6,17 +6,11 @@ import subprocess
 import time
 from pathlib import Path
 
-import costs
-import discovery
-import fixture
-import lab
-import novelty
-import outcomes
-import profiles
-from director import Config, Run, new_budget, valid_name
-from learning import analytics
+from math_harness import costs, discovery, fixture, lab, novelty, outcomes, profiles
+from math_harness.director import Config, Run, new_budget, valid_name
+from math_harness.learning import analytics
+from math_harness.runtime import Pause, Store, encode, lock, write
 from replay import rescreen
-from runtime import Pause, Store, encode, lock, write
 
 
 def shortlist(index):
@@ -344,7 +338,7 @@ def main():
     if args.candidate_pool:
         if args.live or args.preflight or args.plan:
             p.error("Inspect candidates separately from a run")
-        from candidate_pool import pool_records
+        from math_harness.candidate_pool import pool_records
 
         if not (args.root / "live/research.sqlite").is_file():
             p.error("No live research history under this root")
@@ -406,7 +400,7 @@ def main():
         print(json.dumps(lab.available(), indent=2))
         return
     if args.report is not None:
-        import performance
+        from math_harness import performance
 
         try:
             print(performance.generate(args.root / "live" / valid_name(args.report)))
@@ -440,7 +434,7 @@ def main():
     if (args.demo or args.benchmark) and (args.continuous or args.cycles != 1):
         p.error("Use one cycle for demo and calibration.")
     if args.continue_name:
-        from continuation import extend
+        from math_harness.continuation import extend
 
         if (
             args.live == args.plan
@@ -547,7 +541,7 @@ def main():
                     "token_allowance"
                 ]
     if args.cost_cap and not args.plan and not args.model and not routes:
-        from meter import default_model
+        from math_harness.meter import default_model
 
         opts["model"] = default_model()
         if not opts["model"]:

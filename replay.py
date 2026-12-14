@@ -98,9 +98,9 @@ if __name__ == "__main__":
 
 def audit_proof(folder):
     """Read only the supplied job. Re-evaluate saved outputs without dispatch."""
-    import deductions
-    from director import valid_name
-    from runtime import digest, encode
+    from math_harness import deductions
+    from math_harness.director import valid_name
+    from math_harness.runtime import digest, encode
 
     tree = json.loads((folder / "tree.json").read_text())
     status = json.loads((folder / "status.json").read_text())
