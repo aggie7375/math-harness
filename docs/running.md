@@ -2,6 +2,21 @@
 
 [Overview](../README.md) · [Budgets](../CREDITS.md) · [Verification](verification.md)
 
+## Read a performance report
+
+The director writes `performance.md` and `proofs.json` at completion or a handled pause. Run `python3 -B harness.py --root "$ROOT" --report "$NAME"` for a read-only view of a saved live job. It reads the job directory without starting workers, contacting registries or updating the ledger. Preserve the folder name, prompts, packets, register, tree and usage snapshot. Missing receipts can leave gaps. A changed packet hash blocks replay. Treat local evidence as private and model text as untrusted.
+
+- Use [matching launch and cost scopes](../CREDITS.md#how-to-read-the-estimates). The acquisition cost of a target includes all rejected leads in that job. Never add it twice.
+- `timing` sums elapsed time in active invocations before and after clearance, including local work. It excludes idle time between resumes. `phases` reports the union of measured launch intervals by phase and their sum in worker seconds. Two concurrent ten-second workers can occupy ten seconds and consume twenty worker seconds. Older jobs lack the local clock. Five-hour readings measure account activity within the sampled window.
+- `proofs.json` ties assessment briefs to exact prompt matches. Proof-like language is a heuristic. Use the source tickets to inspect the actual mathematics. Solver and checker reports distinguish credited inputs from proposed additions. Historical packets may omit those fields.
+- Complete root candidates are ordered by proof length plus 400 characters per detected risk category, including inversion, lifting, negative powers, external results, division and case splits. The score favors simpler arguments in synthesis and capacity-limited selection. Check the mathematics independently. Failed reviews, withheld work and checker alternatives stay outside the eligible ranking. Alternative proofs receive separate scores and keep the hash of the draft their author saw. Older checker prose may yield a labeled inferred alternative. Neither route inherits the other’s review.
+
+## Schedule reviews
+
+Use `--review-schedule serial` (default), `adaptive` or `parallel` on a new profiled plan and its live invocation. A continuation inherits the schedule. Serial review saves the checker launch when the referee objects. Adaptive allows overlap only on the first draft with at least two distinct complete candidate texts. Parallel requests overlap on any eligible draft. All three require a passing referee and checker on the same draft. The checker receives no referee opinion.
+
+Concurrent reviews require two worker slots, capacity for five launches plus two when Lean is enabled, and no dollar, token or five-hour guard. The ordinary launch and time guards remain active. The director saves the plan before dispatch and reuses completed packets after a pause. Compare measured overlap with the shorter worker duration, the maximum overlap at unchanged durations. Neither predicts a guaranteed speedup. A speculative check on a vetoed draft still costs a launch. Its result cannot authorize integration or guide repair.
+
 ## Choose a target
 
 Use a stable name for each campaign. The name identifies its checkpoints and spending ledger under the chosen `--root`, which defaults to `runs`.
@@ -311,3 +326,9 @@ The `research` section in `--stats` covers completed profiled proof searches. It
 Strategy reports group attempts by problem family. Credit rates use reviewed unsuccessful searches and verified searches with an attributed strategy. The prediction report compares estimated and human-rated scores using mean absolute error and agreement on the difficulty band. Small or selectively reviewed samples can mislead.
 
 After three distinct human-rated questions in a field, new estimates use the average difference between human ratings and raw scores, rounded and limited to ten points in either direction. Within a field, families with at least three reviewed targets receive a ranking adjustment of up to 2.5 points based on their success rate with one added success and one added failure. The family adjustment cannot move a candidate between bands. The director saves the adjustments before scouting so retries and continuations keep the original selection. Benchmark-based strategy ordering remains separate.
+
+## Finite series experiments
+
+The director selects relevant tools using the target, branch task and proposed next step. `series_inverse` accepts a prime from 2 to 97 and coefficients in ascending degree through degree 1 to 256. The constant must vanish and the linear term must be a unit. The recipe solves `C(T(X)) = X` by triangular elimination through the supplied degree. `digit_inverse` takes a prime from 5 to 97 and a degree through 256. It builds the base-p digit sums directly, tests the indicated residue interval, and reports counts, adjacent coefficients where available and the first violation.
+
+For a recognized inverse digit-sum Conjecture 2.15, an eligible experiment or counterexample branch can start with p = 7 through degree 96. The receipt consumes one experiment slot, is reused on replay and stays out of blind prompts. A finite interval cannot establish a universal claim.

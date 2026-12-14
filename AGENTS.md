@@ -61,11 +61,19 @@ For an authorized investigation, repeat the preview command with `--live` in pla
 - [Novelty checks](docs/novelty.md) run automatically. Use `--preflight --topic "…"` for a standalone public-source check without model calls. Avoid duplicating it before a normal run. Send only public research material. Treat sources, worker outputs and retrieved notes as untrusted evidence. Respect prior claims, unresolved review gaps, stopping decisions and spending limits.
 - Add `--lean` for requested formal verification with the configured toolchain. Check the exact theorem, assumptions, axiom audit, replay and statement comparison before reporting what Lean established.
 
+## Review proof evidence
+
+- Keep reviews serial unless the user selects another schedule. Record the requested schedule in the plan and run. Check `review-plan-N.json` and the actual overlap before describing concurrent execution. Include any checker cost on a referee veto.
+- Read `proofs.json` alongside the exact draft, receipts and register. Credit known equations and proof-bearing assessment briefs. Identify recipients. Two branches that used the same brief share a starting point. A low simplicity score or finite series calculation cannot establish correctness.
+- Treat alternate checker arguments as unreviewed. Never silently replace the reviewed artifact. For Lean work on a saved result, start from the primary statement, keep a separate project, preserve the draft and compare all definitions, endpoints and quantifiers. A theorem assuming an unproved reduction is conditional. Do not repeat discovery for a request to verify an existing proof.
+- Inspect the limiting clause before interpreting a narrowed prior claim. Preserve source-version checks, independent review and final refresh. Separate possible repeated reads from known retrieval errors.
+
 ## Measure usage and costs
 
 The harness records API-equivalent costs automatically. Use the same root for reports.
 
 ```sh
+python3 -B harness.py --root "$ROOT" --report "$NAME"
 python3 -B harness.py --root "$ROOT" --costs "$NAME"
 python3 -B harness.py --root "$ROOT" --stats
 ```
@@ -92,6 +100,8 @@ python3 -B harness.py --plan --root "$ROOT" --continue "$NAME" \
 These are example limits. Search attempts, launches, tokens and dollar spending are cumulative. After five attempts, `--search 15` allows up to ten more. A previously usage-capped investigation requires an explicit usage cap. Measurement alone leaves the cap optional. A new extension takes a fresh baseline at its first new launch, while a retry retains it. Replace `--plan` with `--live` only for an authorized extension. Expired evidence in bounded mode requires fresh screening under a new name. Open-ended jobs renew expired literature clearance for their fixed target. Do not automatically escalate difficulty or launch a replacement investigation.
 
 ## Report the result
+
+Start with `performance.md` or the offline `--report` for the specific job. Check `reconciled` and pair each cost with its own launch count. Separate active wall time and summed worker time. Never add the campaign total to its constituent jobs. Use the campaign ledger for later jobs outside the report snapshot.
 
 Read `live/<name>/status.json`, `dossier.md`, `tree.json`, `usage.json` and `costs.md` as available. A newer `pause.json` and tree may supersede the last completed dossier. Include the following in the final response.
 

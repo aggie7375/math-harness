@@ -158,6 +158,14 @@ test_split_and_combined_limits (test_pursuit.Automatic.test_split_and_combined_l
 test_stagnation_even_without_round_limit (test_pursuit.Automatic.test_stagnation_even_without_round_limit) ... ok
 test_topic_phrases_replace_notation (test_pursuit.Automatic.test_topic_phrases_replace_notation) ... ok
 test_until_selected_crosses_default_without_new_target_after_success (test_pursuit.Automatic.test_until_selected_crosses_default_without_new_target_after_success) ... ok
+test_accounting_and_active_time (test_research.Research.test_accounting_and_active_time) ... ok
+test_formal_series_and_recipe_selection (test_research.Research.test_formal_series_and_recipe_selection) ... ok
+test_graph_deposit_scope (test_research.Research.test_graph_deposit_scope) ... ok
+test_pause_report (test_research.Research.test_pause_report) ... ok
+test_proof_history (test_research.Research.test_proof_history) ... ok
+test_rank_and_parallel (test_research.Research.test_rank_and_parallel) ... ok
+test_reuse_and_failures (test_research.Research.test_reuse_and_failures) ... ok
+test_veto_and_guards (test_research.Research.test_veto_and_guards) ... ok
 test_all_profiles_rotate_then_stop_without_rediscovery (test_until_solved.AutomaticSearch.test_all_profiles_rotate_then_stop_without_rediscovery) ... ok
 test_conflicting_options (test_until_solved.AutomaticSearch.test_conflicting_options) ... ok
 test_explicit_guard_and_resume (test_until_solved.AutomaticSearch.test_explicit_guard_and_resume) ... ok
@@ -178,6 +186,6 @@ test_repairs_continue_beyond_profile (test_until_solved.SameTarget.test_repairs_
 test_stop_file_blocks_new_calls (test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 177 tests in 10.119s
+Ran 185 tests in 8.491s
 
 OK

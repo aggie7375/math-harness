@@ -245,6 +245,9 @@ def extend(args):
                 "messages.json",
             ):
                 write(saved / filename, (folder / filename).read_text())
+            for filename in ("proofs.json", "performance.md"):
+                if (folder / filename).is_file():
+                    write(saved / filename, (folder / filename).read_text())
         write(history, stages)
         run = Run(cfg, name, topic, budget, stages=stages)
         outcome = run.run()

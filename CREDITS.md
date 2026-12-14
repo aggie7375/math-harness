@@ -149,7 +149,18 @@ Each launch's `telemetry` contains reported counters, uncached input, reasoning 
 
 An observed query count can differ from the number of billable calls. A repeated hash alone cannot establish avoidable fees. For discovery costs through initial review, see [discovery statistics](docs/running.md#inspect-discovery).
 
-In `usage.json`, `investigation_api_cost` covers this job and `api_cost` covers the campaign through the time of the report. Each entry in `records` has an `api_cost` breakdown with a model, rate date, token charges, web call count and fee. The ledger saves this breakdown when each launch ends, so later price changes leave recorded costs intact.
+In `usage.json`, use matching counters and costs. All amounts include known web fees.
+
+| Scope | Launches | Cost |
+|---|---|---|
+| Entire campaign through this snapshot | `campaign_calls` | `campaign_api_cost` or `api_cost` |
+| Current job across resumes | `job_calls` | `job_api_cost` |
+| Scouting, assessment, discovery repair and initial literature reviews for this job | `discovery_calls` | `discovery_api_cost` |
+| Remaining job work including later priority checks, proof and verification | `post_clearance_calls` | `post_clearance_api_cost` |
+
+`reconciled` checks counts, incomplete launches and decimal known amounts across the two job phases. Missing prices remain missing even when the subtotals agree. `investigation_scope` determines both `investigation_calls` and `investigation_api_cost`. Automatic discovery uses post-clearance work. Directed jobs use the whole job. Older snapshots may mix these scopes. Use `--report NAME` to recompute them offline. `--costs NAME` still shows the full job or campaign.
+
+Each entry in `records` has an `api_cost` breakdown with a model, rate date, token charges, web call count and fee. The ledger saves this breakdown when each launch ends, so later price changes leave recorded costs intact.
 
 If usage is incomplete, `total_usd` is `null`. Check `known_usd` for the subtotal and the launch's `incomplete` list for the gaps. Examples include interrupted streams, unsupported models and missing cache write durations. For launches before cost tracking, the report estimates token costs from saved counts at the current table rates and marks search fees unknown. Simulated workers cost zero.
 
@@ -188,7 +199,7 @@ For an automatic continuation, `--cap` remains a combined cumulative limit. Comp
 
 The `continuation` entry in `usage.json` gives incremental costs and charged units. The top-level ledger includes the entire investigation. Under `continuations/<search-limit>/`, the director archives the previous reports, records the extension's meter samples in `window.json` when enabled and writes per-worker estimates to `additional.md`.
 
-For new proof searches `usage.json` → `proof_search` reports solver prompt bytes, provisional deductions per investigation dollar, quarantine counts, cross-branch assignments and extra slots. The rate is null for unknown or zero total cost. Compare like profiles and scopes, including unsuccessful runs. A provisional deduction may be false. Only independent review can establish proof quality.
+For new proof searches `usage.json` → `proof_search` reports solver prompt bytes, provisional deductions per whole-job dollar, quarantine counts, cross-branch assignments and extra slots. The rate is null for unknown or zero total cost. Compare like profiles and scopes, including unsuccessful runs. A provisional deduction may be false. Only independent review can establish proof quality.
 
 ## Offline dispatch audit
 
@@ -196,10 +207,10 @@ Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy re
 
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
-| Existing resolution found at the first source check | 2 | 5,111 |
-| Two branches, first draft accepted | 10 | 26,179 |
-| First draft rejected and repaired | 12 | 30,738 |
-| Same repair with the full literature checklist | 12 | 39,796 |
+| Existing resolution found at the first source check | 2 | 5,472 |
+| Two branches, first draft accepted | 10 | 27,791 |
+| First draft rejected and repaired | 12 | 32,447 |
+| Same repair with the full literature checklist | 12 | 41,505 |
 | Completed investigation resumed | 0 | 0 |
 | Same target selected under another name | 1 | 2,489 |
 

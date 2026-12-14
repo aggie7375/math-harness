@@ -16,6 +16,8 @@ if __name__ != "__main__":
     from runtime import encode, process
 
 RECIPES = {
+    "digit_inverse": "[prime 5..97, degree 1..256] invert base-p digit sum series over F_p, test zeros at residues (p+1)/2..p-2",
+    "series_inverse": "[prime 2..97,[0,unit,...]] compositional inverse mod p through last supplied degree (1..256)",
     "q_narayana": "[[m0,m1],[a0,a1],[b0,b1]] inclusive 0..30, <=1500 triples, m+a+b<=40. Check G(2m,m)G(n,a)G(n,b)/G(n,m) for n=m+a+b, G Gaussian. Exact symmetry and unimodality.",
     "gaussian_ratio": "[[[n,k],...],[[n,k],...]] numerator and denominator of Gaussian products, n<=60, <=8 factors each, total degree<=1600. Exact division, symmetry and first differences.",
     "unimodality": "[coefficients in ascending degree] exact adjacent comparisons, up to 2048 integers",
@@ -40,7 +42,14 @@ def available():
     tools = {"sage": "sage", "pari": "gp", "wolfram": "wolframscript"}
     result = {
         k: RECIPES[k]
-        for k in ("composite", "q_narayana", "gaussian_ratio", "unimodality")
+        for k in (
+            "digit_inverse",
+            "series_inverse",
+            "composite",
+            "q_narayana",
+            "gaussian_ratio",
+            "unimodality",
+        )
     }
     for key, name in libs.items():
         try:
@@ -177,7 +186,60 @@ def narayana(args):
     return dict(checked=checked, witness=None, scope="finite box only")
 
 
+def inverse(p, series):
+    # Solve C(T)=X by triangular elimination, using truncated powers of T.
+    if type(series) is not list or not 2 <= len(series) <= 257:
+        raise ValueError("supply coefficients through degree 1..256")
+    t = [number(x) % p for x in series]
+    if t[0] or not t[1]:
+        raise ValueError("need zero constant and invertible linear coefficient")
+    size = len(t)
+    residual = [0, 1] + [0] * (size - 2)
+    result = [0] * size
+    power = t
+    for k in range(1, size):
+        c = result[k] = residual[k] * pow(power[k], -1, p) % p
+        following = [0] * size
+        for i in range(k, size):
+            a = power[i] % p
+            residual[i] = (residual[i] - c * a) % p
+            for j in range(1, size - i):
+                following[i + j] += a * t[j]
+        power = following
+    if any(residual):
+        raise ArithmeticError("composition failed")
+    return result
+
+
+def finite_inverse(name, args):
+    p, value = args
+    p = number(p, 5 if name == "digit_inverse" else 2, 97)
+    if any(p % i == 0 for i in range(2, p)):
+        raise ValueError("expected prime")
+    if name == "series_inverse":
+        return dict(p=p, coefficients=inverse(p, value), finite_only=True)
+    degree = number(value, 1, 256)
+    t = [0]
+    for i in range(1, degree + 1):
+        t.append((t[i // p] + i % p) % p)
+    c = inverse(p, t)
+    indices = [j for j in range(degree + 1) if (p + 1) // 2 <= j % p <= p - 2]
+    witness = next(
+        (dict(n=j // p, i=j % p, coefficient=c[j]) for j in indices if c[j]), None
+    )
+    return dict(
+        p=p,
+        degree=degree,
+        finite_only=True,
+        checked=len(indices),
+        first_violation=witness,
+        neighbors=[[i, c[i]] for i in [(p - 1) // 2, p - 1] if i <= degree],
+    )
+
+
 def calculate(name, args):
+    if name in ("digit_inverse", "series_inverse"):
+        return finite_inverse(name, args)
     if name == "unimodality":
         if type(args) is not list or not 1 <= len(args) <= 2048:
             raise ValueError("expected a nonempty coefficient list")

@@ -15,6 +15,7 @@ from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 import deposits
+import scope
 from runtime import digest, encode, stamp, write
 
 DOMAINS = {
@@ -183,6 +184,11 @@ def plan(text):
     )
 
 
+def scoped(spec, text):
+    # Integer bounds stay local. Only spec["queries"] reaches public services.
+    return dict(spec, domain=scope.domain(text))
+
+
 def discovery_plan(candidate):
     """Use bounded public citation data, independent of proof notes or prompt text."""
     spec = target_plan(candidate, None)
@@ -310,6 +316,9 @@ def zenodo_hit(row):
     meta = row["metadata"]
     return dict(
         scholarly=True,
+        parent_id=str(
+            row.get("conceptrecid") or (row.get("parent") or {}).get("id") or ""
+        ),
         **hit(
             meta["title"],
             "https://zenodo.org/records/" + str(row["id"]),
@@ -477,11 +486,43 @@ def classify(row, spec):
 
     # A restricted positive theorem may leave cases open. A single explicit
     # counterexample can still refute a universal claim.
-    limited = bool(LIMITED.search(text))
+    comparison = scope.compare(spec["domain"], text, ref) if "domain" in spec else {}
+    limited = (
+        comparison.get("status") in ("limited", "ambiguous")
+        if comparison
+        else bool(LIMITED.search(text))
+    )
+    claim = bool(
+        CLAIM.search(clause)
+        or re.search(
+            r"\b(?:has an affirmative answer|answered affirmatively)\b", clause, re.I
+        )
+    )
+    # An explicit cross-reference can give two numbers for the same statement.
+    if ref and cited and comparison.get("status") == "compatible":
+        alias = re.search(
+            r"\(\s*(?:arxiv:)?"
+            + re.escape(identifier)
+            + r"(?:v\d+)?\s*,\s*"
+            + re.escape(ref.group())
+            + r"\s*\)",
+            text,
+            re.I,
+        )
+        if (
+            alias
+            and re.search(
+                r"\bproof of the conjecture\b",
+                text[max(0, alias.start() - 300) : alias.start()],
+                re.I,
+            )
+            and not NEGATED.search(text[: alias.end()])
+        ):
+            claim = True
     strong = bool(
         ref
         and (authors or cited or spec["named"])
-        and CLAIM.search(clause)
+        and claim
         and not NEGATED.search(clause)
         and not (ref.start() < len(row["title"]) and NEGATED.search(row["text"]))
         and (not limited or REFUTATION.search(clause))
@@ -527,8 +568,16 @@ def classify(row, spec):
             or (focused and title_overlap >= min(2, len(topic)))
         ),
         **({"versions": row["versions"]} if row.get("versions") else {}),
+        **({"parent_id": row["parent_id"]} if row.get("parent_id") else {}),
         flagged=strong,
-        scope_hint="possible_prior" if strong else "limited" if limited else "compare",
+        scope_hint="possible_prior"
+        if strong
+        else "compare"
+        if comparison.get("status") == "ambiguous"
+        else "limited"
+        if limited
+        else "compare",
+        **({"scope_comparison": comparison} if comparison else {}),
         **(
             {
                 "abstract": row["text"][:6000],
@@ -577,6 +626,7 @@ def abstract_suffices(result):
 def follow_deposits(spec, responses, deadline):
     """Look up relevant Zenodo DOIs even when Zenodo text search missed a record."""
     candidates = {}
+    complete_records = {}
     described = set()
     families = set()
     stop = any(h.get("flagged") for _, _, rows in responses for h in rows)
@@ -591,6 +641,12 @@ def follow_deposits(spec, responses, deadline):
                 continue
             if abstract_suffices(row):
                 described.add(m[1])
+                if (
+                    source == "Zenodo"
+                    and row.get("abstract")
+                    and re.fullmatch(r"\d{1,14}", row.get("parent_id", ""))
+                ):
+                    complete_records[m[1]] = row
             if versions := row.get("versions"):
                 families.add(m[1])
             for number in versions or [m[1]]:
@@ -606,16 +662,34 @@ def follow_deposits(spec, responses, deadline):
             yield dict(error="time budget"), []
             return
         try:
-            receipt, data = deposits.read_deposit(
-                number,
-                fetch,
-                deadline,
-                lambda data: (
-                    stop
-                    or number in described
-                    or abstract_suffices(classify(zenodo_hit(data), spec))
-                ),
-            )
+            if number in complete_records:
+                row = complete_records[number]
+                receipt = dict(
+                    record=number,
+                    count=1,
+                    reuse="same scan verified Zenodo metadata",
+                    pdf_skipped="metadata sufficient for screening",
+                )
+                data = dict(
+                    id=number,
+                    conceptrecid=row["parent_id"],
+                    metadata=dict(
+                        title=row["title"],
+                        description=row["abstract"],
+                        publication_date=row["date"],
+                    ),
+                )
+            else:
+                receipt, data = deposits.read_deposit(
+                    number,
+                    fetch,
+                    deadline,
+                    lambda data: (
+                        stop
+                        or number in described
+                        or abstract_suffices(classify(zenodo_hit(data), spec))
+                    ),
+                )
         except LOOKUP_ERRORS:
             receipt, data = dict(record=number, error="invalid deposit response"), None
         hits = []
@@ -632,6 +706,7 @@ def follow_deposits(spec, responses, deadline):
                     try:
                         versions = deposits.history(number, parent, fetch)
                         receipt["versions"] = versions
+                        receipt["version_lookup"] = True
                         for other in versions:
                             candidates[other] = max(
                                 candidates[number], candidates.get(other, 0)
@@ -696,9 +771,11 @@ def scan(spec, deadline=None, *, store=None):
                     ]
                 )
             )
-            if key in seen:
+            # Equivalent conjunctions may arrive in different orders.
+            signature = tuple(sorted({" ".join(t.casefold().split()) for t in terms}))
+            if signature in seen:
                 continue
-            seen.add(key)
+            seen.add(signature)
             attempt = dict(terms=terms, query_hash=key, cached=False)
             log.append(attempt)
             try:
@@ -733,8 +810,16 @@ def scan(spec, deadline=None, *, store=None):
                 attempt["error"] = f"HTTP {e.code}"
                 e.close()
                 break
-            except LOOKUP_ERRORS:
+            except LOOKUP_ERRORS as exc:
                 attempt["error"] = "unavailable or invalid response"
+                attempt["failure_kind"] = (
+                    "format"
+                    if isinstance(
+                        exc,
+                        (ValueError, KeyError, IndexError, TypeError, AttributeError),
+                    )
+                    else "transport"
+                )
                 # A single timeout or oversized reply should not drop all remaining terms.
                 if len(log) > 1 and "error" in log[-2]:
                     break
@@ -853,7 +938,14 @@ def summary(report, *, scout=False, deduplicate=False):
             continue
         lead = {
             k: row[k]
-            for k in ("title", "url", "date", "sources", "scope_hint")
+            for k in (
+                "title",
+                "url",
+                "date",
+                "sources",
+                "scope_hint",
+                "scope_comparison",
+            )
             if k in row
         }
         if body := row.get("abstract"):

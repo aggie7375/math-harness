@@ -17,9 +17,12 @@ import lab
 import meter
 import novelty
 import outcomes
+import performance
 import profiles
 import progress
+import prooftrace
 import pursuit
+import reviews
 import scouting
 from formal import Lean, formalize
 from learning import benchmark, policy
@@ -44,6 +47,7 @@ from search import Search, compact
 class Config:
     root: Path = Path("runs")
     demo: bool = False
+    review_schedule: str = "serial"
     workers: int = 2
     depth: int = 2
     search: int = 5
@@ -83,6 +87,8 @@ class Config:
     model: str | None = None
 
     def __post_init__(self):
+        if self.review_schedule not in ("serial", "parallel", "adaptive"):
+            raise ValueError("Unknown review schedule")
         if self.new_usage_window and (not self.until_solved or self.usage_cap is None):
             raise ValueError(
                 "Use --new-usage-window only with --until-solved and the original --usage-cap"
@@ -275,6 +281,13 @@ class Run:
                 or (self.dir / "proof-v2.json").is_file()
             )
         )
+        self.enhanced = bool(
+            self.coordinated
+            and (
+                not (self.dir / "run.json").exists()
+                or (self.dir / "research-v3.json").exists()
+            )
+        )
         self.staged = bool(
             cfg.profile
             and not cfg.demo
@@ -333,7 +346,25 @@ class Run:
         if self.coordinated and role == "scout" and not self.provider:
             instructions += "\nUse supplied evidence first. Avoid duplicate searches, opens and finds within this assignment. Verify the primary statement."
 
+        extras = prooftrace.FIELDS.get(role, ()) if self.enhanced else ()
+        if self.enhanced and role in prooftrace.GUIDANCE:
+            instructions += "\n" + prooftrace.GUIDANCE[role]
+            if extras:
+                contract = profiles.obj(
+                    {
+                        **contract["properties"],
+                        **{k: dict(type="string") for k in extras},
+                    }
+                )
+
         def check(data):
+            if extras and isinstance(data, dict):
+                if any(
+                    k in data and (not isinstance(data[k], str) or not data[k].strip())
+                    for k in extras
+                ):
+                    raise ValueError("Invalid provenance field")
+                data = {k: v for k, v in data.items() if k not in extras}
             if coordinated_worker:
                 if not isinstance(data, dict) or any(
                     not isinstance(data.get(k), str) or not data[k].strip()
@@ -543,6 +574,8 @@ class Run:
                 else reserve,
                 ticket=ticket,
             )
+            if self.enhanced:
+                packet["prompt_hash"] = digest(message)
             if special:
                 packet.update(
                     prompt_hash=digest(message), schema_hash=digest(encode(contract))
@@ -561,7 +594,11 @@ class Run:
                 raise Pause(self.budget.window.error)
         with self.guard:
             self.records[step] = packet
-        return packet["output"]
+        return (
+            {k: v for k, v in packet["output"].items() if k not in extras}
+            if extras
+            else packet["output"]
+        )
 
     def finish(self, status, note):
         if self.staged:
@@ -604,6 +641,7 @@ class Run:
             "No publication. Check sources and internal reviews independently.",
             "Lean evidence\n\n" + encode(summary["lean"]),
             "[API cost by worker](costs.md)",
+            "[Performance and review history](performance.md) · [Proof provenance](proofs.json)",
         ]
         if self.selection:
             summary["selection"] = self.selection["selected"]
@@ -777,6 +815,7 @@ class Run:
         return status
 
     def run(self, suite=None):
+        self.enhanced = self.enhanced and self.coordinated
         with lock(self.dir / ".lock"):
             if not self.stages and (self.dir / "continuations.json").exists():
                 raise Pause("Use --continue with the saved continuation limits")
@@ -799,6 +838,8 @@ class Run:
                     "lean_bin",
                 )
             }
+            if self.cfg.review_schedule == "serial":
+                conf.pop("review_schedule")
             if not self.cfg.automatic:
                 for key in (
                     "automatic",
@@ -872,7 +913,10 @@ class Run:
                 write(self.dir / "discovery-v2.json", dict(version=2))
             if self.coordinated:
                 write(self.dir / "proof-v2.json", dict(version=2))
+            if self.enhanced and self.coordinated:
+                write(self.dir / "research-v3.json", dict(version=3))
             write(f, conf)
+            self.clock = performance.Clock(self.dir)
             try:
                 if suite:
                     return benchmark(self, suite)
@@ -915,11 +959,7 @@ class Run:
                     call_limit=self.budget.cap,
                 )
                 if self.cfg.automatic:
-                    with self.store.db() as db:
-                        total_calls, _, discovery_calls = self.budget.counts(db)
                     report.update(
-                        discovery_calls=discovery_calls,
-                        investigation_calls=total_calls - discovery_calls,
                         discovery_limit=self.cfg.discovery_cap,
                         campaign_call_limit=self.cfg.combined_limit,
                     )
@@ -937,14 +977,15 @@ class Run:
                 if self.budget.window:
                     report["five_hour"] = self.budget.window.data
                 rows = [r for r in report["records"] if r["job"] == self.name]
-                report["investigation_api_cost"] = costs.summary(rows)
+                performance.account(report, self.name, self.cfg.automatic)
+                self.clock.save(report)
                 report["observed"] = costs.observed(rows)
                 if self.open_search:
                     report["until_solved"] = self.open_search.summary()
                     if (self.dir / "pause.json").exists():
                         self.open_search.save("paused")
                 if self.tree and self.tree.active:
-                    total_usd = report["investigation_api_cost"]["total_usd"]
+                    total_usd = report["job_api_cost"]["total_usd"]
                     metrics = self.tree.register.summary()
                     report["proof_search"] = dict(
                         **metrics,
@@ -954,6 +995,7 @@ class Run:
                             for row in rows
                             if row["role"] == "worker"
                         ),
+                        denominator="job_api_cost",
                         provisional_per_usd=round(metrics["provisional"] / total_usd, 4)
                         if total_usd
                         else None,
@@ -1003,12 +1045,21 @@ class Run:
                 print(
                     self.name,
                     "API equivalent",
-                    costs.display(report["investigation_api_cost"]),
+                    costs.display(report["job_api_cost"]),
                     "· campaign",
                     costs.display(report["api_cost"]),
                     flush=True,
                 )
                 write(self.dir / "messages.json", self.events)
+                try:
+                    performance.generate(self.dir, report, save=True)
+                except (ValueError, KeyError, TypeError, OSError) as exc:
+                    # Keep the original pause/error and accounting if offline evidence is damaged.
+                    write(
+                        self.dir / "performance.md",
+                        f"# Performance unavailable\n\nCheck saved receipts before relying on this report. {exc}\n",
+                    )
+                    print(self.name, "Performance report incomplete", exc)
 
     def screen_sources(self, stage, spec):
         if (self.cfg.home / (self.budget.name + ".stop")).exists():
@@ -1043,6 +1094,8 @@ class Run:
             spec = self.lead_specs.get(frozen["identity"]) or novelty.target_plan(
                 frozen, previous
             )
+            if self.enhanced:
+                spec = novelty.scoped(spec, frozen["statement"])
             if step == "before" and previous and previous["spec"] == spec:
                 report = previous
             else:
@@ -1070,6 +1123,8 @@ class Run:
             and isinstance(self.topic, str)
         ):
             spec = novelty.plan(self.topic)
+            if self.enhanced:
+                spec = novelty.scoped(spec, self.topic)
             if spec["tag"] or spec["identifier"] or spec["named"]:
                 self.discovery["scope"] = "exact"
                 early = self.screen_sources("topic", spec)
@@ -1165,6 +1220,7 @@ class Run:
                 self.event("director", "*", "released", key)
 
     def investigate(self, frozen, first):
+        self.clock.clear()
         cfg = self.cfg
         f = self.dir / "plan.json"
         if not f.exists():
@@ -1250,14 +1306,9 @@ class Run:
                 campaign.review_index = n + 1
             seen.add(draft["proof"].strip())
             context = dict(target=frozen, draft=draft, draft_sha256=h)
-            ref = self.ask(f"referee-{n}", "referee", **context)
-            check = None
-            if ref["decision"] == "pass":
-                check = self.ask(
-                    f"check-{n}", "check", **context, experiments=self.tree.experiments
-                )
-                if check["decision"] == "pass":
-                    break
+            ref, check = reviews.dispatch(self, n, context)
+            if check and check["decision"] == "pass":
+                break
             self.event(
                 "review", "director", "objection", dict(referee=ref, checker=check)
             )

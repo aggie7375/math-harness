@@ -292,6 +292,8 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
             if run.cfg.automatic
             else novelty.target_plan(c, run.novelty.get("topic"))
         )
+        if run.enhanced:
+            spec = novelty.scoped(spec, c["statement"])
         run.lead_specs[c["identity"]] = spec
         report_key = digest(encode(spec))
         if report_key not in run.lead_reports:

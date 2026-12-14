@@ -302,6 +302,19 @@ class Search:
         if self.limit - self.total <= 1 and not n["experiments"]:
             return {}
         text = (self.target["statement"] + " " + n["task"]).casefold()
+        if self.r.enhanced:
+            text += " " + n.get("answer", {}).get("next_step", "").casefold()
+            digit = bool(
+                re.search(r"digit[ -]?sum|sum of (?:the )?digits|thue.morse", text)
+            )
+            if re.search(
+                r"compositional inverse|formal (?:power )?series|series reversion|inverse series",
+                text,
+            ) or (digit and "inverse" in text):
+                keys = ["series_inverse"]
+                if digit:
+                    keys.insert(0, "digit_inverse")
+                return {k: self.tools[k] for k in keys if k in self.tools}
         keys = {"smt", "sat"}
         if re.search("graph|tree|clique|ramsey|cycle", text):
             keys.add("graph")
@@ -319,11 +332,20 @@ class Search:
 
     def prime_experiment(self):
         text = re.sub(r"\s+", "", self.target["statement"]).casefold()
-        if not (
-            self.r.cfg.experiments
-            and "2505.09821" in deductions.source_ids(self.target["identity"])
-            and "g(2m,m)g(n,k)g(n,k+m)/g(n,m)" in text
-            and "unimodal" in text
+        digit = (
+            self.r.enhanced
+            and self.target["identity"].casefold().removeprefix("arxiv:")
+            == "1810.03533#conjecture-2.15"
+            and "inverse" in text
+            and ("digit" in text or "thue" in text)
+        )
+        if not self.r.cfg.experiments or not (
+            digit
+            or (
+                "2505.09821" in deductions.source_ids(self.target["identity"])
+                and "g(2m,m)g(n,k)g(n,k+m)/g(n,m)" in text
+                and "unimodal" in text
+            )
         ):
             return
         for key in self.roots:
@@ -333,6 +355,9 @@ class Search:
             if n["strategy"] in ("experiment", "counter") and not key.startswith(
                 "blind"
             ):
+                if digit:
+                    self.test_recipe(n, "digit_inverse", [7, 96])
+                    break
                 self.test_recipe(n, "q_narayana", [[0, 8], [0, 8], [0, 8]])
                 break
 
@@ -690,6 +715,10 @@ class Search:
             )
         ]
         candidates = [n for n in roots if n["status"] == "candidate"]
+        if self.r.enhanced:
+            from prooftrace import simplicity
+
+            candidates.sort(key=lambda n: simplicity(n["answer"]["proof"])["score"])
         partials = [
             n
             for n in roots

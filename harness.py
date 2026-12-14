@@ -132,6 +132,16 @@ def main():
     choice.add_argument("--benchmark", type=Path)
     choice.add_argument("--stats", action="store_true")
     choice.add_argument(
+        "--report",
+        metavar="NAME",
+        help="Print saved performance and proof history offline",
+    )
+    p.add_argument(
+        "--review-schedule",
+        choices=["serial", "adaptive", "parallel"],
+        help="Profiled referee and checker schedule, default serial",
+    )
+    choice.add_argument(
         "--discovery-history", action="store_true", help="Show local lead outcomes"
     )
     choice.add_argument(
@@ -386,12 +396,22 @@ def main():
             )
         print(
             json.dumps(
-                novelty.scan(novelty.plan(args.topic)), indent=2, ensure_ascii=False
+                novelty.scan(novelty.scoped(novelty.plan(args.topic), args.topic)),
+                indent=2,
+                ensure_ascii=False,
             )
         )
         return
     if args.tools:
         print(json.dumps(lab.available(), indent=2))
+        return
+    if args.report is not None:
+        import performance
+
+        try:
+            print(performance.generate(args.root / "live" / valid_name(args.report)))
+        except (ValueError, OSError, KeyError) as exc:
+            p.error(str(exc))
         return
     if args.costs is not None:
         name = valid_name(args.costs)
@@ -434,6 +454,7 @@ def main():
             or args.lean
             or args.blind
             or args.full_venues
+            or args.review_schedule
             or any(
                 getattr(args, k) is not None
                 for k in (
@@ -557,6 +578,7 @@ def main():
                     new_usage_window=cfg.new_usage_window,
                     initial_solver_batch_budget=cfg.search,
                     initial_workers=cfg.workers,
+                    review_schedule=cfg.review_schedule,
                     fixed_search_settings=cfg.fixed_search_settings,
                     discovery_rounds=cfg.discovery_rounds,
                     discovery_launches=cfg.discovery_cap,

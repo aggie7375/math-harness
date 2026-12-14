@@ -42,6 +42,8 @@ Delegate a lemma only when its statement is sufficiently precise for another wor
 
 For [open-ended work](docs/running.md#open-ended-proof-search), compare the starting and closing obligations in each wave of `until-solved.json`. Identify the specific case a new deduction resolves. Preserve failed checks when changing approach. If the director stops for stagnation, assess the unresolved obstruction before allocating more resources.
 
+Start with [the performance report](docs/running.md#read-a-performance-report). Compare the discovery and post-clearance shares of total job cost. Trace any proof-bearing assessment brief through `proofs.json` before describing independent discoveries. If the checker found a shorter argument, compare its mathematical dependencies with the reviewed draft and review it separately.
+
 Read `register.json` alongside the original argument. Check each quantifier, parity restriction and boundary case against the conclusion and the proposed next step. Withheld reports remain in their original packets for audit. Re-derive a shared lemma before relying on it. Preserve independence for blind attempts and reviewers.
 
 For exact polynomial tests, verify the parameter mapping and quotient first. A fall followed by a later rise refutes unimodality for that polynomial. Check the coefficients independently and verify that the inputs satisfy the conjecture. Record a successful finite box with all bounds.

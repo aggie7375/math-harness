@@ -108,7 +108,14 @@ def read_deposit(number, fetch, deadline=None, metadata_only=None):
         except HTTPError as e:
             item["error"] = f"HTTP {e.code}"
             e.close()
-        except ERRORS:
+        except ERRORS as exc:
+            item["failure_kind"] = (
+                "format"
+                if isinstance(
+                    exc, (ValueError, KeyError, TypeError, AttributeError, IndexError)
+                )
+                else "transport"
+            )
             item["error"] = "unavailable or invalid response"
         return None
 

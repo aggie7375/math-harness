@@ -119,6 +119,8 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 
 | File | Contents |
 |---|---|
+| `performance.md` | Discovery and proof costs, timing, search reuse, review overlap and a worker ledger, including on pauses |
+| `proofs.json` | Brief recipients, credited inputs, candidate rankings, reviewed draft hashes and separate unreviewed alternatives |
 | `dossier.md` | Statements, proofs, source reports, objections and decisions |
 | `round-*.json` and `proof-search.json` | Each round’s ranking and review decisions, and the first solver launch |
 | `discovery.json` | Candidate decisions, validation counts, query reuse and discovery costs through initial review |
@@ -136,8 +138,13 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 The harness tracks [API costs](CREDITS.md#api-cost-tracking) automatically. Review a saved campaign or investigation without starting any workers.
 
 ```sh
+python3 harness.py --report graph01
 python3 harness.py --costs graph01
 ```
+
+Use `--report` with a **job** name for an offline report from the saved receipts. See [how to read the report](docs/running.md#read-a-performance-report) for the distinction between campaign, job, discovery and post-clearance costs. Historical reports mark unavailable measurements as unknown.
+
+New profiled jobs compare integer bounds in prior claims and select experiments based on the question, including formal series over finite fields. Solvers credit shared ideas. The director orders complete candidates by estimated simplicity before synthesis. A checker’s alternative needs its own review. [Review scheduling](docs/running.md#schedule-reviews) is serial by default. Choose `--review-schedule adaptive` or `parallel` to allow concurrent reviews when resources permit.
 
 Use the same `--root` across investigations so discovery can avoid prior attempts, including partial searches. For a question tracked elsewhere, add `--exclude-id 'arXiv:1234.56789#Conjecture-2'` to a new plan and run. [Inspect a rejected scout](docs/running.md#inspect-discovery) before spending more credits.
 
