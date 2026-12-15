@@ -111,7 +111,7 @@ def reuse(run, request, path):
         if (
             not run.cfg.demo
             and role in (*discovery.ROLES, "priority")
-            and time.time() - packet["epoch"] > 14400
+            and not 0 <= time.time() - packet["epoch"] <= discovery.TTL
         ):
             raise Pause("Source audit expired. Use a new name to rescreen.")
         validate_response(run, request, packet["output"])

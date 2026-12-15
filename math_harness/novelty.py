@@ -14,8 +14,8 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
-from math_harness import deposits, scope, subparts
-from math_harness.runtime import digest, encode, stamp, write
+from math_harness import deposits, scope, sources, subparts
+from math_harness.runtime import Pause, digest, encode, stamp, write
 
 DOMAINS = {
     "OpenAlex": "openalex.org",
@@ -29,8 +29,8 @@ NUMBER = re.compile(
     + subparts.END,
     re.I,
 )
-ARCHIVE = re.compile(r"(?:arxiv[: ]+|arxiv\.org/(?:abs|pdf)/)(\d{4}\.\d{4,5})", re.I)
-DOI = re.compile(r"\b10\.\d{4,9}/[-._;()/:a-z0-9]+", re.I)
+ARCHIVE = sources.ARCHIVE
+DOI = sources.DOI
 PAIR = re.compile(
     r"\b([A-ZÀ-Þ][^\W\d_]+)(?:\s+(?:and|&)\s+|\s*[-–—]\s*)([A-ZÀ-Þ][^\W\d_]+)\b"
 )
@@ -760,22 +760,20 @@ def follow_deposits(spec, responses, deadline):
         if source not in ("OpenAlex", "DataCite", "Zenodo"):
             continue
         for row in hits:
-            m = deposits.RECORD.fullmatch(row["url"]) or re.fullmatch(
-                r"https://zenodo.org/records/(\d{1,14})", row["url"]
-            )
-            if not m or row["score"] < 4 or not row.get("deposit_match", True):
+            record = sources.deposit(row["url"])
+            if not record or row["score"] < 4 or not row.get("deposit_match", True):
                 continue
             if abstract_suffices(row):
-                described.add(m[1])
+                described.add(record)
                 if (
                     source == "Zenodo"
                     and row.get("abstract")
                     and re.fullmatch(r"\d{1,14}", row.get("parent_id", ""))
                 ):
-                    complete_records[m[1]] = row
+                    complete_records[record] = row
             if versions := row.get("versions"):
-                families.add(m[1])
-            for number in versions or [m[1]]:
+                families.add(record)
+            for number in versions or [record]:
                 candidates[number] = max(row["score"], candidates.get(number, 0))
     checked = set()
     while len(checked) < 3:
@@ -857,6 +855,28 @@ def evidence_rank(hit):
     )
 
 
+def target_spec(run, target, *, discovery=False):
+    """Use identical query and scope planning in discovery and priority review."""
+    if not discovery and target["identity"] in run.lead_specs:
+        return run.lead_specs[target["identity"]]
+    spec = (
+        discovery_plan(target)
+        if discovery and run.cfg.automatic
+        else target_plan(target, run.novelty.get("topic"))
+    )
+    if run.enhanced:
+        spec = scoped(spec, target["statement"], logical=run.knowledge)
+    if discovery:
+        # Older leads were pinned under the original query plan.
+        legacy = run.dir / ("lead-" + digest(encode(spec)) + ".json")
+        if not legacy.exists():
+            spec = dict(
+                spec,
+                revision=digest(encode(sources.publication(target["primary"])[:2])),
+            )
+    return spec
+
+
 def cached_rows(store, key):
     if store:
         with store.db() as db:
@@ -865,17 +885,23 @@ def cached_rows(store, key):
             ).fetchone()
         if (
             row
-            and 0 <= time.time() - row[0] < 14400
+            and 0 <= time.time() - row[0] < sources.TTL
             and digest(encode([key, row[0], row[1]])) == row[2]
         ):
             return row[0], json.loads(row[1])
 
 
-def scan(spec, deadline=None, *, store=None, replay=None):
+def scan(spec, deadline=None, *, store=None, replay=None, revision=None):
     """Run bounded searches in parallel, with alternate terms and DOI follow-up."""
 
     if replay is not None and store is not None:
         raise ValueError("Offline retrieval cannot use the live cache")
+
+    def classify_rows(source, rows):
+        return [
+            classify(dict(row, scholarly=not source.startswith("GitHub")), spec)
+            for row in rows
+        ]
 
     def query_source(source):
         log = []
@@ -891,17 +917,10 @@ def scan(spec, deadline=None, *, store=None, replay=None):
                 and re.fullmatch(r"\d{4}\.\d{4,5}", terms[0])
             ):
                 terms = terms + spec.get("followups", [])
+            signature = sources.query_key(source, terms)
             key = digest(
-                encode(
-                    [
-                        "public-v2",
-                        source,
-                        [" ".join(t.casefold().split()) for t in terms],
-                    ]
-                )
+                encode(["public-v3", signature, revision or spec.get("revision")])
             )
-            # Equivalent conjunctions may arrive in different orders.
-            signature = tuple(sorted({" ".join(t.casefold().split()) for t in terms}))
             if signature in seen:
                 continue
             seen.add(signature)
@@ -909,32 +928,38 @@ def scan(spec, deadline=None, *, store=None, replay=None):
             log.append(attempt)
             try:
                 cached = cached_rows(store, key)
-                fetched, rows = (
-                    cached
-                    if cached
-                    else (
-                        time.time(),
-                        (search if replay is None else replay)(source, terms),
-                    )
-                )
-                classified = [
-                    classify(dict(row, scholarly=not source.startswith("GitHub")), spec)
-                    for row in rows
-                ]
+                if cached:
+                    fetched, rows = cached
+                    classified = classify_rows(source, rows)
+                    # A different target can turn a cached sibling into a collision.
+                    if any(h["flagged"] for h in classified):
+                        # Keep the prior claim even if the retry fails or returns no rows.
+                        hits.extend(h for h in classified if h["flagged"])
+                        attempt.update(conflict_epoch=fetched, fetched=fetched)
+                        cached = None
+                if not cached:
+                    fetched = time.time()
+                    rows = (search if replay is None else replay)(source, terms)
+                    classified = classify_rows(source, rows)
                 body = encode(rows)
                 attempt.update(
                     count=len(rows),
                     cached=bool(cached),
-                    fetched=fetched,
+                    fetched=attempt.get("conflict_epoch", fetched),
                     result_bytes=len(body.encode()),
                     source_ids=[digest(r["url"]) for r in rows if r.get("url")],
                 )
                 hits.extend(classified)
-                if store and not cached:
+                if (
+                    store
+                    and not cached
+                    and "conflict_epoch" not in attempt
+                    and not any(h["flagged"] for h in classified)
+                ):
                     with store.db() as db:
                         db.execute(
                             "DELETE FROM public_cache WHERE epoch<?",
-                            (time.time() - 14400,),
+                            (time.time() - sources.TTL,),
                         )
                         db.execute(
                             "INSERT OR REPLACE INTO public_cache VALUES(?,?,?,?)",
@@ -968,12 +993,17 @@ def scan(spec, deadline=None, *, store=None, replay=None):
             if source == "Zenodo":
                 log.append(receipt)
                 hits.extend(more)
+    return rank(spec, responses)
+
+
+def rank(spec, responses):
+    """Combine registry aliases only after classifying every returned claim."""
     logs = {}
     table = {}
     # A stale index may still list an assertion for a withdrawn URL.
     # Do not transfer a withdrawal to a different version with the same title.
     withdrawn = {
-        h["url"]
+        sources.publication(h["url"])
         for _, _, hits in responses
         for h in hits
         if h.get("claim_qualifier") == "withdrawn" and h["url"].startswith("https://")
@@ -983,7 +1013,7 @@ def scan(spec, deadline=None, *, store=None, replay=None):
         logs[source] = log
         for h in hits:
             h.pop("deposit_match", None)
-            if h["url"] in withdrawn:
+            if sources.publication(h["url"]) in withdrawn:
                 h.update(
                     flagged=False, scope_hint="compare", claim_qualifier="withdrawn"
                 )
@@ -992,20 +1022,16 @@ def scan(spec, deadline=None, *, store=None, replay=None):
                     continue
                 # Preserve a collision even if its link is missing or malformed.
                 h["url"] = "https://" + DOMAINS[source] + "/"
-            key = (
-                fold(h["title"])
-                if "doi.org/" in h["url"] or "zenodo.org/" in h["url"]
-                else h["url"]
-            )
+            key = sources.publication(h["url"])
             old = table.get(key)
-            sources = sorted(set((old or {}).get("sources", []) + [source]))
+            registries = sorted(set((old or {}).get("sources", []) + [source]))
             if old is None or evidence_rank(h) > evidence_rank(old):
                 table[key] = h
             # A family DOI can have extra citations. Retain its relevance score
             # while showing the matching version's specific record and abstract.
             if old:
                 table[key]["score"] = max(old["score"], h["score"])
-            table[key]["sources"] = sources
+            table[key]["sources"] = registries
     ranked = sorted(
         table.values(),
         key=lambda h: (h["flagged"], h["score"], h["date"]),
@@ -1042,11 +1068,11 @@ def scan(spec, deadline=None, *, store=None, replay=None):
         queries=logs,
         gaps=gaps,
         hits=ranked[:20],
-        inline_policy=2,
+        inline_policy=3,
     )
 
 
-def screen(path, spec, deadline=None, *, store=None):
+def screen(path, spec, deadline=None, *, store=None, revision=None):
     """Keep the evidence stable across replay. Use a separate file for the final refresh."""
     key = digest(encode(["abstract-review-v1", spec]))
     if path.exists():
@@ -1055,10 +1081,13 @@ def screen(path, spec, deadline=None, *, store=None):
             encode(receipt["result"])
         ):
             raise ValueError("Novelty evidence changed. Use a new campaign name.")
-        if not 0 <= time.time() - receipt["epoch"] <= 14400:
+        if not 0 <= time.time() - receipt["epoch"] <= sources.TTL:
             raise ValueError("Novelty search expired. Use a new campaign name.")
         return receipt["result"]
-    result = scan(spec, deadline, store=store) if store else scan(spec, deadline)
+    options = {"store": store} if store else {}
+    if revision:
+        options["revision"] = revision
+    result = scan(spec, deadline, **options)
     epoch = min(
         [time.time()]
         + [
@@ -1073,6 +1102,29 @@ def screen(path, spec, deadline=None, *, store=None):
         dict(key=key, epoch=epoch, digest=digest(encode(result)), result=result),
     )
     return result
+
+
+def screen_stage(run, stage, spec):
+    if (run.cfg.home / (run.budget.name + ".stop")).exists():
+        raise Pause("Campaign stopped")
+    path = run.dir / ("novelty-" + stage + ".json")
+    if run.stages and stage != "refresh" and not path.exists():
+        raise Pause("Missing initial literature receipt")
+    if run.staged and not stage.startswith(("refresh", "renew-")):
+        key = digest(encode(spec))
+        if stage.startswith("before") and key in run.lead_reports and not path.exists():
+            write(path, json.loads((run.dir / ("lead-" + key + ".json")).read_text()))
+        revision = (
+            sources.revision(run.topic)
+            if stage == "topic" and isinstance(run.topic, str)
+            else None
+        )
+        report = screen(
+            path, spec, run.budget.deadline, store=run.store, revision=revision
+        )
+    else:
+        report = screen(path, spec, run.budget.deadline)
+    return report
 
 
 def excerpt(text, limit):
@@ -1092,7 +1144,7 @@ def summary(report, *, scout=False, deduplicate=False):
     # A sibling stays in the full receipt. Avoid repeating its abstract when
     # the exact part is represented and no joint-coverage check needs it.
     focus = (
-        report.get("inline_policy") == 2
+        report.get("inline_policy") in (2, 3)
         and not report.get("joint_checks")
         and any(
             row.get("part_comparison", {}).get("status") == "same" and row["score"]
@@ -1176,6 +1228,11 @@ def summary(report, *, scout=False, deduplicate=False):
         coverage["scope_instruction"] = (
             "Match this exact subpart. A sibling alone does not settle it. Check unspecified, mixed and whole-problem claims for actual coverage."
         )
+    if report.get("inline_policy") == 3 and not scout and report["gaps"]:
+        coverage["required_fallbacks"] = fallback_queries(report)
+        coverage["priority"] = (
+            "Resolve these domain gaps first. Record the targeted queries and results in search_log."
+        )
     if deduplicate:
         coverage["checked_sources"] = sorted(
             k
@@ -1201,11 +1258,20 @@ query and its result in search_log. Do not repeat successful checks solely for a
 to a proof. Compare partial results jointly before deciding which cases remain."""
 
 
+def fallback_queries(report):
+    return ["site:" + domain for domain in dict.fromkeys(report["gaps"])]
+
+
 def missing_fallbacks(report, log):
+    prefix = (
+        r"(?<![\w-])"
+        if report.get("inline_policy") == 3 or "required_fallbacks" in report
+        else ""
+    )
     return [
-        domain
-        for domain in report["gaps"]
-        if not re.search(r"site:" + re.escape(domain) + r"(?![.\w-])", log, re.I)
+        query[5:]
+        for query in fallback_queries(report)
+        if not re.search(prefix + re.escape(query) + r"(?![.\w-])", log, re.I)
     ]
 
 

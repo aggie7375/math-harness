@@ -123,6 +123,12 @@ def replay_rounds(folder, selection, usage):
                 review["step"] != step
                 or verdict["identity"] != scouting.identity(review["identity"])
                 or verdict["decision"] != review["decision"]
+                or (
+                    not verdict.get("local")
+                    and step in usage.get("retrieval", {}).get("clearance", {})
+                    and usage["retrieval"]["clearance"][step]["decision"]
+                    != review["decision"]
+                )
             ):
                 raise ValueError("Changed discovery verdict")
         if missing:
@@ -318,6 +324,7 @@ def replay_job(folder, record):
     return dict(
         job=folder.name,
         archive=archive,
+        clearance=usage["retrieval"]["clearance"],
         revision=provenance.get("revision"),
         match=match,
         request_match=cohort,

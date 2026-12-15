@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 
-from math_harness import deductions, outcomes, scouting
+from math_harness import deductions, outcomes, sources
 from math_harness.runtime import digest, encode, lock, write
 
 REQUIRED = {
@@ -110,7 +110,7 @@ def reviewed(run):
     """Only use the target of a reviewed handoff, never a loose note or alternative."""
     samples = list(outcomes.samples(run.store, reviewed_only=True))
     disputed = {
-        scouting.identity(s["target"])
+        sources.identity(s["target"])
         for s in samples
         if s["status"] == "human_review"
         and s["feedback"].get("verdict") == "unsuccessful"
@@ -119,7 +119,7 @@ def reviewed(run):
         job, review = sample["job"], sample["feedback"]
         if (
             job == run.name
-            or scouting.identity(sample["target"]) in disputed
+            or sources.identity(sample["target"]) in disputed
             or sample["status"] != "human_review"
             or review.get("verdict") != "verified"
             or not KEY.fullmatch(job)
@@ -153,12 +153,13 @@ def relevant(run, target):
         shared = deductions.terms(text) & deductions.terms(
             item["statement"] + " " + ref
         )
-        exact = scouting.identity(item["identity"]) == scouting.identity(
+        exact = sources.identity(item["identity"]) == sources.identity(
             target["identity"]
         )
         same = (
             bool(deductions.source_ids(text) & deductions.source_ids(ref))
-            or target["primary"] == item["source"]
+            or sources.publication(target["primary"])[0]
+            == sources.publication(item["source"])[0]
         )
         if exact or same or len(shared) >= 2:
             ranked.append(
@@ -178,6 +179,6 @@ def relevant(run, target):
         exact_matches=[
             r["id"]
             for r in results
-            if scouting.identity(r["identity"]) == scouting.identity(target["identity"])
+            if sources.identity(r["identity"]) == sources.identity(target["identity"])
         ],
     )

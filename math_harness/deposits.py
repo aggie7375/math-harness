@@ -12,7 +12,8 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote
 
-RECORD = re.compile(r"(?:https://doi\.org/)?10\.5281/zenodo\.(\d{1,14})", re.I)
+from math_harness.sources import ZENODO as RECORD
+
 ERRORS = (
     OSError,
     HTTPException,

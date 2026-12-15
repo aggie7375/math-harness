@@ -3,7 +3,7 @@
 import json
 import time
 
-from math_harness import literature, targets
+from math_harness import literature, sources, targets
 from math_harness.roles import STRATEGIES
 from math_harness.runtime import Pause, digest, encode, lock, write
 
@@ -132,48 +132,24 @@ class Campaign:
         self.feedback = []
         self.pivot = ""
         self.renewals = 0
-        self.clearance = run.records[run.initial_review]["epoch"]
-        for path in run.dir.glob("novelty-*.json"):
-            if path.name in (
-                "novelty-" + run.initial_review + ".json",
-                "novelty-topic.json",
-            ):
-                self.clearance = min(self.clearance, read(path)["epoch"])
+        self.clearance = literature.clearance_epoch(run, run.initial_review)
         while (run.dir / f"renew-{self.renewals + 1}.json").exists():
             self.renewals += 1
             key = f"renew-{self.renewals}"
-            packet = read(run.dir / (key + ".json"))
-            if (
-                packet["step"] != key
-                or packet["role"] != "priority"
-                or digest(encode(packet["output"])) != packet["output_hash"]
-            ):
-                raise Pause("Changed literature renewal")
-            run.records[key] = packet
+            run.records[key] = read(run.dir / (key + ".json"))
+            result = literature.restore(run, key, self.tree.target)
             run.cache_hits += 1
-            result = packet["output"]
-            if run.knowledge:
-                result = literature.gate(
-                    result, literature.read(run.dir, key)["evidence"]
-                )
-            receipt = run.dir / ("novelty-" + key + ".json")
-            self.clearance = packet["epoch"]
+            self.clearance = literature.clearance_epoch(run, key)
             if not run.provider:
-                from math_harness import novelty
-
-                record = read(receipt)
-                if digest(encode(record["result"])) != record["digest"]:
-                    raise Pause("Changed renewal receipt")
-                self.clearance = min(self.clearance, record["epoch"])
-                run.novelty[key] = record["result"]
-                if novelty.missing_fallbacks(record["result"], result["search_log"]):
-                    raise Pause("Missing renewal fallback evidence")
+                run.novelty[key] = read(run.dir / ("novelty-" + key + ".json"))[
+                    "result"
+                ]
             if result["decision"] != "clear":
                 raise PriorClaim(result)
 
     def fresh(self):
         """Called under the run's renewal lock before a new paid dispatch."""
-        if 0 <= time.time() - self.clearance <= 14400:
+        if 0 <= time.time() - self.clearance <= sources.TTL:
             return
         self.renewals += 1
         step = f"renew-{self.renewals}"
@@ -182,12 +158,7 @@ class Campaign:
         )
         if result["decision"] != "clear":
             raise PriorClaim(result)
-        self.clearance = self.run.records[step]["epoch"]
-        if not self.run.provider:
-            self.clearance = min(
-                self.clearance,
-                read(self.run.dir / ("novelty-" + step + ".json"))["epoch"],
-            )
+        self.clearance = literature.clearance_epoch(self.run, step)
 
     def final_review_step(self):
         """A resumed, unfinished handoff may need a new independent final screen."""
@@ -199,23 +170,13 @@ class Campaign:
             if not packet.exists() and not receipt.exists():
                 return key
             epoch = min(read(p)["epoch"] for p in (packet, receipt) if p.exists())
-            if 0 <= time.time() - epoch <= 14400:
+            if 0 <= time.time() - epoch <= sources.TTL:
                 return key
             if packet.exists():
-                prior = read(packet)
-                if (
-                    prior["step"] != key
-                    or digest(encode(prior["output"])) != prior["output_hash"]
-                ):
-                    raise Pause("Changed final review")
-                decision = prior["output"]
-                if self.run.knowledge:
-                    decision = literature.gate(
-                        decision, literature.read(self.run.dir, key)["evidence"]
-                    )
+                self.run.records[key] = read(packet)
+                decision = literature.restore(self.run, key, self.tree.target)
                 if decision["decision"] != "clear":
                     raise PriorClaim(decision)
-                self.run.records[key] = prior
             i += 1
             key = f"refresh-{i}"
 

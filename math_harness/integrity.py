@@ -105,10 +105,10 @@ def validate_job(folder, config, report, trace, packets, pause, status, draft, g
         ):
             raise ValueError("Missing Lean handoff receipt")
         for name in ("before", "refresh"):
-            review = report["retrieval"]["literature"].get(
+            review = report["retrieval"]["clearance"].get(
                 selected["reviews"][name]["step"]
             )
-            if review and review["decision"] != "clear":
+            if not review or review["decision"] != "clear":
                 raise ValueError("Literature clearance mismatch")
     verification, source = evidence.verification(folder, status, packets, selected)
     target = selected["target"] if selected else graph.get("target")

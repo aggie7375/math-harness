@@ -69,6 +69,8 @@ Relevant results and the initial partial assessment travel to non-blind solvers,
 ## Inspect and replay
 
 - `literature-<step>.json` preserves the target, local inputs, source locators, scope hints, gaps and hit hashes. Pair it with `novelty-<step>.json` for public search evidence and `<step>.json` for the worker assessment.
+- New literature records include the target reference and source references. The original statement, URLs and comparison IDs remain authoritative. Source aliases help retrieve related material. Independent implication checks still decide which hypotheses and conclusions apply.
+- New public screens identify persistent coverage gaps and pass up to five short supplementary source URLs and their previously assessed effects to the next reviewer. These are leads to recheck.
 - Renewals and final reviews receive changed or new source URLs, the missing-hit count, earlier comparison, gaps and retired results. A missing hit does not mean a claim was withdrawn. Independent fresh checks still run.
 - `performance.md` and `usage.json` under `retrieval.literature` summarize the effective decisions. Read the exact prompt and comparisons before relying on a claimed implication.
 - Each existing stage reuses its recorded inputs. A new stage reads the current library. Preserve `knowledge-v1.json` with the job. Older jobs retain their existing prompt format. Offline reporting never updates their evidence.

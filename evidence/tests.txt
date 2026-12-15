@@ -9,6 +9,15 @@ test_raw_and_invalid (tests.test_budgets.BudgetTests.test_raw_and_invalid) ... o
 test_unmeterable_configs (tests.test_budgets.BudgetTests.test_unmeterable_configs) ... ok
 test_window_absolute_limit (tests.test_budgets.BudgetTests.test_window_absolute_limit) ... ok
 test_window_fails_closed (tests.test_budgets.BudgetTests.test_window_fails_closed) ... ok
+test_clearance_age_includes_the_earliest_screen (tests.test_clearance.Clearance.test_clearance_age_includes_the_earliest_screen) ... ok
+test_fallback_parity_and_tampered_summary (tests.test_clearance.Clearance.test_fallback_parity_and_tampered_summary) ... ok
+test_historical_scope_policy_cannot_be_upgraded_by_replay (tests.test_clearance.Clearance.test_historical_scope_policy_cannot_be_upgraded_by_replay) ... ok
+test_identity_is_not_equivalence (tests.test_clearance.Clearance.test_identity_is_not_equivalence) ... ok
+test_local_screen_veto_precedes_review (tests.test_clearance.Clearance.test_local_screen_veto_precedes_review) ... ok
+test_reclassified_collision_survives_failed_retry (tests.test_clearance.Clearance.test_reclassified_collision_survives_failed_retry) ... ok
+test_reordered_conjunctions_and_revision_change (tests.test_clearance.Clearance.test_reordered_conjunctions_and_revision_change) ... ok
+test_same_title_different_doi_and_versions (tests.test_clearance.Clearance.test_same_title_different_doi_and_versions) ... ok
+test_version_change_prevents_topic_reuse (tests.test_clearance.Clearance.test_version_change_prevents_topic_reuse) ... ok
 test_candidate_still_requires_fresh_final_review (tests.test_continuation.ContinuationTests.test_candidate_still_requires_fresh_final_review) ... ok
 test_meter_persists_on_interruption (tests.test_continuation.ContinuationTests.test_meter_persists_on_interruption) ... ok
 test_missing_historical_batch_never_redispatched (tests.test_continuation.ContinuationTests.test_missing_historical_batch_never_redispatched) ... ok
@@ -317,6 +326,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 316 tests in 33.550s
+Ran 325 tests in 33.394s
 
 OK

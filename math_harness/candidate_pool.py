@@ -5,12 +5,12 @@ import re
 import time
 from collections import defaultdict
 
-from math_harness import discovery, profiles, scouting
+from math_harness import discovery, profiles, scouting, sources
 from math_harness.runtime import digest, encode
 
 
 def save(store, job, area, lead, score, epoch, receipt=None):
-    key = scouting.identity(lead["identity"])
+    key = sources.identity(lead["identity"])
     body = encode(
         dict(
             lead=lead,
@@ -124,7 +124,7 @@ def shortlist(run, blocked, prior):
     buckets = defaultdict(list)
     for item in pool_records(run.store):
         c = item["lead"]
-        key = scouting.identity(c["identity"])
+        key = sources.identity(c["identity"])
         if item["job"] == run.name or key in blocked:
             continue
         if area != "general" and area not in (

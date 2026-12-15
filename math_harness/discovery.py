@@ -6,9 +6,9 @@ from collections import Counter
 
 from math_harness import costs, novelty, profiles, scouting
 from math_harness.runtime import Pause, digest, encode, stamp, write
+from math_harness.sources import TTL as TTL
 
 ROLES = ("scout", "assessor", "discovery_repair")
-TTL = 14400
 
 
 def read(path):
@@ -294,13 +294,7 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
         if specific:
             ready.append(c)
             continue
-        spec = (
-            novelty.discovery_plan(c)
-            if run.cfg.automatic
-            else novelty.target_plan(c, run.novelty.get("topic"))
-        )
-        if run.enhanced:
-            spec = novelty.scoped(spec, c["statement"], logical=run.knowledge)
+        spec = novelty.target_spec(run, c, discovery=True)
         run.lead_specs[c["identity"]] = spec
         report_key = digest(encode(spec))
         if report_key not in run.lead_reports:

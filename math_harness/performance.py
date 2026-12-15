@@ -5,7 +5,7 @@ import time
 from datetime import datetime
 from decimal import Decimal
 
-from math_harness import costs, ledger, literature, novelty, prooftrace
+from math_harness import costs, ledger, literature, prooftrace
 from math_harness.prooftrace import read
 from math_harness.runtime import digest, encode, write
 
@@ -200,22 +200,20 @@ def retrieval(folder, packets, rows):
         if flags:
             notes[step] = flags
     reviews = {}
+    decisions = {}
     for step, packet in packets.items():
         if packet.get("role") != "priority":
             continue
         inputs = prooftrace.inputs(folder, step, packet.get("prompt_hash"))
         evidence = inputs.get("prior_evidence")
+        audit = {}
+        result = literature.replay(folder, step, packet, inputs, audit=audit)
+        decisions[step] = literature.comparison_replay(
+            packet["output"], evidence, inputs.get("public_search"), result
+        )
         if evidence is None:
             continue
-        if literature.read(folder, step)["evidence"] != evidence:
-            raise ValueError("Changed prior evidence for " + step)
-        audit = {}
-        result = literature.gate(packet["output"], evidence, audit=audit)
         decision = result["decision"]
-        if decision == "clear":
-            public = inputs.get("public_search")
-            if public and novelty.missing_fallbacks(public, result["search_log"]):
-                decision = "uncertain"
         reviews[step] = dict(
             ids=[row["id"] for row in evidence["results"]],
             omitted=evidence["omitted"],
@@ -228,6 +226,7 @@ def retrieval(folder, packets, rows):
     matches = costs.observed(rows)["matching_actions"]
     return dict(
         literature=reviews,
+        clearance=decisions,
         registry_screens=len(logs),
         registry_attempts=len(attempts),
         format_errors=sum(a.get("failure_kind") == "format" for a in attempts),

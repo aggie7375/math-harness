@@ -210,22 +210,7 @@ class Run:
                 return self.discover()
 
     def screen_sources(self, stage, spec):
-        if (self.cfg.home / (self.budget.name + ".stop")).exists():
-            raise Pause("Campaign stopped")
-        path = self.dir / ("novelty-" + stage + ".json")
-        if self.stages and stage != "refresh" and not path.exists():
-            raise Pause("Missing initial literature receipt")
-        if self.staged and not stage.startswith(("refresh", "renew-")):
-            key = digest(encode(spec))
-            if (
-                stage.startswith("before")
-                and key in self.lead_reports
-                and not path.exists()
-            ):
-                write(path, discovery.read(self.dir / ("lead-" + key + ".json")))
-            report = novelty.screen(path, spec, self.budget.deadline, store=self.store)
-        else:
-            report = novelty.screen(path, spec, self.budget.deadline)
+        report = novelty.screen_stage(self, stage, spec)
         self.novelty[stage] = report
         self.event(
             "director",
@@ -236,38 +221,7 @@ class Run:
         return report
 
     def literature_review(self, step, frozen, **context):
-        report = None
-        if not self.cfg.demo and not self.provider:
-            previous = self.novelty.get("topic")
-            spec = self.lead_specs.get(frozen["identity"]) or novelty.target_plan(
-                frozen, previous
-            )
-            if self.enhanced:
-                spec = novelty.scoped(spec, frozen["statement"], logical=self.knowledge)
-            if step == "before" and previous and previous["spec"] == spec:
-                report = previous
-            else:
-                report = self.screen_sources(step, spec)
-            if report["decision"] != "review":
-                return dict(decision="uncertain", closest=novelty.reason(report))
-            context["public_search"] = novelty.summary(
-                report, deduplicate=self.coordinated
-            )
-        if self.knowledge:
-            context["prior_evidence"] = literature.prepare(
-                self, step, frozen, report or {}
-            )
-        result = self.ask(step, "priority", target=frozen, **context)
-        if self.knowledge:
-            result = literature.gate(result, context["prior_evidence"])
-        if report and result["decision"] == "clear":
-            missing = novelty.missing_fallbacks(report, result["search_log"])
-            if missing:
-                return dict(
-                    decision="uncertain",
-                    closest="Missing fallback searches for " + ", ".join(missing),
-                )
-        return result
+        return literature.review(self, step, frozen, **context)
 
     def discover(self):
         if (
@@ -367,11 +321,7 @@ class Run:
             raise Pause("Fixed target does not match the original clearance")
         self.stage = "literature_screening"
         if restored:
-            first = self.records[step]["output"]
-            if self.knowledge:
-                first = literature.gate(
-                    first, literature.read(self.dir, step)["evidence"]
-                )
+            first = literature.restore(self, step, frozen)
         else:
             first = self.literature_review(step, frozen, phase="before investigation")
         if first["decision"] == "clear":
@@ -609,7 +559,7 @@ class Run:
         if last["decision"] != "clear":
             return self.finish(last["decision"], last["closest"])
         if self.open_search:
-            self.open_search.clearance = self.records[refresh]["epoch"]
+            self.open_search.clearance = literature.clearance_epoch(self, refresh)
         root = self.ask(
             "root" + refresh[len("refresh") :],
             "integrate",

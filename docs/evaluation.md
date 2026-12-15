@@ -4,6 +4,12 @@
 
 Use the offline evaluator to check what changed on saved investigations and compare fresh results from different revisions. It reads the existing `live/` history and opens the feedback database read-only when present. It never launches workers, queries registries, compiles Lean, records feedback or changes scheduling.
 
+## Historical literature decisions
+
+Each job in `data.history` has a `clearance` entry per saved priority review. The same decisions appear in regenerated usage data under `retrieval.clearance`. Policy 0 denotes a review without structured prior evidence. Policy 1 uses the original exact comparison list. Policy 2 separates supplementary findings from required comparisons. The saved screen controls the applicable fallback checks.
+
+For policy 1, `reevaluation` records what policy 2 would decide on the same evidence. It never replaces the historical decision, clears a stopped job or counts as a fresh investigation. Replaying the same sources cannot establish current novelty. A screen that stopped before a worker ran has no independent review entry.
+
 ## Capture a baseline
 
 Choose a private output directory outside the research history and checkout. Keep each report intact.

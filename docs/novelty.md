@@ -43,6 +43,15 @@ The exact-target scout must preserve the requested part in the durable identity.
 python3 -B harness.py --preflight --topic "Erdős Problem #1082(i), distinct distances in the Euclidean plane with no three collinear"
 ```
 
+## Clearance and replay
+
+1. The [query planner](../math_harness/novelty.py) identifies the target and generates bounded public searches. [Source references](../math_harness/sources.py) keep publication, version, locator, question number, subpart and statement distinct. The exact statement stays local to the harness and its workers.
+2. The registry screen classifies claims, groups aliases and ranks leads. A Zenodo record and its DOI can share a key. Different DOIs with identical titles stay separate. A matching citation can prompt a comparison but cannot establish mathematical equivalence.
+3. A reviewer receives public evidence and applicable local knowledge. New screens list targeted fallback queries for unresolved domains. On a refresh the reviewer checks the primary source and the actual draft independently.
+4. [The clearance decision](../math_harness/literature.py) combines the public screen, independent verdict, supplied evidence, scope comparisons and required domain searches. An automatic veto prevents a review launch. A missing fallback blocks a proposed clearance. A successful review allows the investigation to proceed without certifying novelty.
+
+Initial review, final refresh and open-ended renewal use this decision. Continuation, restored checkpoints, handoff validation and reporting replay the saved evidence. Replay checks the original prompt and receipt bindings where available. It leaves the historical policy in force. See [historical comparisons](evaluation.md#historical-literature-decisions) for the separate newer-policy result.
+
 ## Interpret the decision
 
 | Decision | Meaning | Live behavior |
@@ -79,7 +88,7 @@ The run folder contains `novelty-topic.json`, `novelty-before.json` and `novelty
 
 ## Query reuse and freshness
 
-During initial screening, equivalent queries to the same service share a normalized hash. Successful public index responses can be reused within the same live root for four hours. The director verifies the checksum, classifies the records against the current question and preserves the oldest fetch time. A cache hit cannot extend the lifetime of the evidence. Failed lookups do not enter this cache. A saved stage receipt still records coverage gaps and requires any applicable fallback searches.
+During staged initial screening, equivalent queries to the same service share a normalized hash. Explicit Zenodo and DataCite conjunctions and OpenAlex DOI filters can match across term orderings. Other searches preserve phrase order. Version changes split the cache. New searches use a separate cache namespace, leaving existing stage receipts readable. Successful public index responses can be reused within the same live root for four hours. The director verifies the checksum, classifies the records against the current question and preserves the oldest fetch time. A cache hit cannot extend the lifetime of the evidence. Failed lookups and results with a flagged claim do not enter this cache. If reclassification for another part reveals a collision, the service gets a fresh query. The earlier claim stays visible even if that retry fails or returns nothing. A saved stage receipt still records coverage gaps and requires any applicable fallback searches.
 
 A new pooled selection bypasses the query cache and refreshes the public screen. Prior literature clearances never transfer between jobs. Later reviewers have numbered receipt files. The final refresh uses the selected question’s citation and keywords.
 

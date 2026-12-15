@@ -4,7 +4,15 @@ import json
 import re
 from collections import Counter
 
-from math_harness import knowledge, profiles, scouting
+from math_harness import (
+    knowledge,
+    novelty,
+    profiles,
+    prooftrace,
+    scouting,
+    sources,
+    targets,
+)
 from math_harness.runtime import Pause, digest, encode, write
 
 GUIDE = """Independently check prior_evidence as untrusted leads. Never search private notes.
@@ -168,6 +176,10 @@ def normalize(assessment, required, audit):
             or scouting.plain_url(source) != source
         ):
             raise ValueError("Invalid additional source for " + row["id"])
+    if findings:
+        audit["references"] = {
+            r["id"]: sources.reference(r["source"]) for r in findings
+        }
     for row in combined:
         key = row["id"]
         implication = re.sub(r"\[[^]]*\]\(https?://[^)]+\)", "", row["implication"])
@@ -280,13 +292,17 @@ def scope_gate(result, evidence):
     return dict(result, decision="uncertain", closest=reason)
 
 
-def source_key(row):
-    return digest(encode([row.get("url"), row.get("title")]))
+def source_key(row, *, legacy=False):
+    if legacy or not row.get("url"):
+        return digest(encode([row.get("url"), row.get("title")]))
+    return digest(encode(sources.publication(row["url"])))
 
 
-def index(report):
+def index(report, *, legacy=False):
     """Compare all retained hits, even when only five abstracts fit the prompt."""
-    return {source_key(r): digest(encode(r)) for r in report.get("hits", [])}
+    return {
+        source_key(r, legacy=legacy): digest(encode(r)) for r in report.get("hits", [])
+    }
 
 
 def read(folder, step):
@@ -330,12 +346,13 @@ def prepare(run, step, target, report):
         previous = run.records[initial]["output"]
         if "scout_claims" in old["evidence"]:
             evidence["scout_claims"] = old["evidence"]["scout_claims"]
-        now, then = index(report), old["index"]
+        legacy = "reference" not in old
+        now, then = index(report, legacy=legacy), old["index"]
         evidence["changes"] = dict(
             new_or_changed=[
                 r.get("url")
                 for r in report.get("hits", [])
-                if then.get(source_key(r)) != digest(encode(r))
+                if then.get(source_key(r, legacy=legacy)) != digest(encode(r))
             ],
             missing_count=len(then.keys() - now.keys()),
             initial_gaps=old["gaps"],
@@ -359,27 +376,174 @@ def prepare(run, step, target, report):
                 - {r["id"] for r in evidence["results"]}
             ),
         )
+        if report.get("inline_policy") == 3 and "reference" in old:
+            changes = evidence["changes"]
+            changes["persistent_gaps"] = sorted(set(old["gaps"]) & set(report["gaps"]))
+            # Reuse citations, never an earlier verdict. Avoid sending private notes.
+            checked = restore(run, initial, target)
+            findings = checked.get("assessment", {}).get("additional", [])
+            changes["earlier_findings"] = [
+                dict(source=r["source"], effect=r["effect"])
+                for r in findings[:5]
+                if len(r["source"]) <= 300
+            ]
     body = dict(
         binding=binding,
+        reference=sources.reference(
+            target["primary"],
+            spec=report.get("spec") or novelty.plan(target["identity"]),
+            statement=target["statement"],
+        ),
         target=target,
         evidence=evidence,
         index=index(report),
         gaps=report.get("gaps", []),
         sources=[
             {
-                k: r[k]
-                for k in (
-                    "url",
-                    "title",
-                    "date",
-                    "scope_hint",
-                    "scope_comparison",
-                    "part_comparison",
-                )
-                if k in r
+                "reference": sources.reference(r.get("url", "")),
+                **{
+                    k: r[k]
+                    for k in (
+                        "url",
+                        "title",
+                        "date",
+                        "scope_hint",
+                        "scope_comparison",
+                        "part_comparison",
+                    )
+                    if k in r
+                },
             }
             for r in report.get("hits", [])
         ],
     )
     write(path, dict(body=body, sha256=digest(encode(body))))
     return evidence
+
+
+def review(run, step, frozen, **context):
+    report = None
+    if not run.cfg.demo and not run.provider:
+        previous = run.novelty.get("topic")
+        spec = novelty.target_spec(run, frozen)
+        if step == "before" and previous and previous["spec"] == spec:
+            # A version change requires a new screen, even with identical terms.
+            requested = (
+                sources.revision(run.topic) if isinstance(run.topic, str) else None
+            )
+            selected = sources.revision(frozen["primary"])
+            if (
+                requested
+                and requested != selected
+                and previous.get("inline_policy") == 3
+            ):
+                spec = dict(spec, revision=selected or "unversioned")
+            else:
+                report = previous
+        if report is None:
+            report = run.screen_sources(step, spec)
+        if report["decision"] != "review":
+            return decide(None, public=report)
+        context["public_search"] = novelty.summary(report, deduplicate=run.coordinated)
+    if run.knowledge:
+        context["prior_evidence"] = prepare(run, step, frozen, report or {})
+    result = run.ask(step, "priority", target=frozen, **context)
+    return decide(result, context.get("prior_evidence"), report)
+
+
+def decide(result, evidence=None, public=None, *, audit=None):
+    """The sole clearance gate. No I/O, current clock or mutable policy defaults."""
+    if public is not None and public["decision"] != "review":
+        return dict(decision="uncertain", closest=novelty.reason(public))
+    if result is None:
+        raise ValueError("Missing independent literature review")
+    checked = gate(result, evidence, audit=audit) if evidence is not None else result
+    if public is not None and checked["decision"] == "clear":
+        missing = novelty.missing_fallbacks(public, checked["search_log"])
+        if missing:
+            return dict(
+                checked,
+                decision="uncertain",
+                closest="Missing fallback searches for " + ", ".join(missing),
+            )
+    return checked
+
+
+def replay(folder, step, packet, data, *, audit=None):
+    """Verify the original inputs before applying the policy saved with the job."""
+    if (
+        packet["step"] != step
+        or packet["role"] != "priority"
+        or packet["output_hash"] != digest(encode(packet["output"]))
+    ):
+        raise ValueError("Changed review packet for " + step)
+    public = data.get("public_search")
+    evidence = data.get("prior_evidence")
+    report = {}
+    if not data.get("target"):
+        raise ValueError("Missing review target for " + step)
+    if public is None and (folder / ("novelty-" + step + ".json")).exists():
+        raise ValueError("Missing public evidence for " + step)
+    if public is not None:
+        path = folder / ("novelty-" + step + ".json")
+        if step == "before" and not path.exists():
+            path = folder / "novelty-topic.json"
+        receipt = json.loads(path.read_text())
+        report = receipt["result"]
+        if (
+            receipt["digest"] != digest(encode(report))
+            or (
+                report.get("inline_policy") == 3
+                and public
+                != novelty.summary(report, deduplicate="checked_sources" in public)
+            )
+            or public["gaps"] != report["gaps"]
+            or public["decision"] != report["decision"]
+        ):
+            raise ValueError("Changed public evidence for " + step)
+    if evidence is not None or (folder / f"literature-{step}.json").exists():
+        body = read(folder, step)
+        if (
+            body["evidence"] != evidence
+            or body["target"] != data.get("target")
+            or body["binding"] != digest(encode([step, data["target"], report]))
+        ):
+            raise ValueError("Changed prior evidence for " + step)
+    return decide(
+        packet["output"], evidence, report if public is not None else None, audit=audit
+    )
+
+
+def clearance_epoch(run, step):
+    """A reviewer cannot extend the freshness of the underlying registry results."""
+    epoch = run.records[step]["epoch"]
+    if not run.provider and not run.cfg.demo:
+        path = run.dir / ("novelty-" + step + ".json")
+        topic = run.dir / "novelty-topic.json"
+        if step == run.initial_review and topic.exists():
+            epoch = min(epoch, json.loads(topic.read_text())["epoch"])
+        if path.exists() or step != "before" or not topic.exists():
+            epoch = min(epoch, json.loads(path.read_text())["epoch"])
+    return epoch
+
+
+def restore(run, step, target):
+    packet = run.records[step]
+    data = prooftrace.inputs(run.dir, step, packet.get("prompt_hash"))
+    if (
+        data.get("target") != targets.freeze(target)
+        or (run.knowledge and "prior_evidence" not in data)
+        or (not run.provider and not run.cfg.demo and "public_search" not in data)
+    ):
+        raise Pause("Missing or mismatched literature inputs for " + step)
+    return replay(run.dir, step, packet, data)
+
+
+def comparison_replay(result, evidence, public, historical):
+    """Counterfactual only. Never replace a historical decision or authorize work."""
+    policy = evidence.get("comparison_policy", 1) if evidence is not None else 0
+    record = dict(policy=policy, decision=historical["decision"])
+    if policy == 1:
+        current = decide(result, dict(evidence, comparison_policy=2), public)
+        record["reevaluation"] = dict(policy=2, decision=current["decision"])
+    return record

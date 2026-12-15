@@ -4,16 +4,13 @@ import json
 
 from math_harness import benchmarks, novelty
 from math_harness.runtime import digest, encode
+from math_harness.sources import query_key
 
 
 def strings(values):
     return isinstance(values, list) and all(
         isinstance(x, str) and x.strip() for x in values
     )
-
-
-def query_key(source, terms):
-    return source, tuple(" ".join(t.casefold().split()) for t in terms)
 
 
 def score(case):

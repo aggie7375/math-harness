@@ -79,11 +79,8 @@ def handoff(folder, status, packets, draft):
             }
             # The raw response stays pinned. Reproduce the exact normalized input
             # seen by integration instead of accepting a second stored verdict.
-            if (
-                role == "priority"
-                and data.get("prior_evidence", {}).get("comparison_policy") == 2
-            ):
-                out = literature.gate(out, data["prior_evidence"])
+            if role == "priority":
+                out = literature.replay(folder, step, packets[step], data)
                 if out["decision"] != "clear":
                     continue
             if data.get("target") != target or out != ctx[name]:

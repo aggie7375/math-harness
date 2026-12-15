@@ -8,6 +8,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Literature pipeline | Version and subpart identity, identical titles, equivalent queries, conflicting cache hits, historical policies, fallback enforcement and tamper detection | [Clearance tests](../tests/test_clearance.py) |
 | Orchestration | Phase 10 prompt identity, zero-launch replay, invalid fresh and cached outputs, changed targets and approvals, pause accounting and direct import cycles | [Lifecycle tests](../tests/test_orchestration.py) |
 | Mathematical routing | Renamed targets, mixed domains, finite answers, invalid inputs, experiment limits and cached receipts | [Domain tests](../tests/test_structures.py) and [benchmark](../evidence/domains.json) |
 | Screening and spending | Query replay with outages, qualifiers, subpart filtering, review holds, cost discrepancies, reranking and experiment routing | [Reliability tests](../tests/test_reliability.py) and [retrieval results](../evidence/retrieval.json) |

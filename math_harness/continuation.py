@@ -3,6 +3,7 @@
 import json
 import time
 
+from math_harness import literature, prooftrace, sources
 from math_harness.config import Config, new_budget, valid_name
 from math_harness.director import Run
 from math_harness.runtime import Pause, digest, encode, lock, stamp, write
@@ -33,12 +34,15 @@ def verify_history(folder, status, attempts):
         ):
             raise ValueError("Changed evidence for " + step)
         workers += packet["role"] == "worker"
-        if step in required and time.time() - packet["epoch"] > 14400:
+        if step in required and not 0 <= time.time() - packet["epoch"] <= sources.TTL:
             raise Pause("Source audit expired. Start a new investigation.")
-        if step == review and (
-            packet["role"] != "priority" or packet["output"]["decision"] != "clear"
-        ):
-            raise Pause("Literature review did not clear the target")
+        if step == review:
+            data = prooftrace.inputs(folder, step, packet.get("prompt_hash"))
+            if (
+                "public_search" not in data
+                or literature.replay(folder, step, packet, data)["decision"] != "clear"
+            ):
+                raise Pause("Literature review did not clear the target")
     if workers != attempts or not attempts or not (folder / "plan.json").is_file():
         raise ValueError("Incomplete proof history")
     for stage in status["novelty"]:
@@ -48,7 +52,7 @@ def verify_history(folder, status, attempts):
             or receipt["result"]["decision"] != "review"
         ):
             raise ValueError("Invalid novelty evidence")
-        if time.time() - receipt["epoch"] > 14400:
+        if not 0 <= time.time() - receipt["epoch"] <= sources.TTL:
             raise Pause("Novelty search expired. Start a new investigation.")
 
 

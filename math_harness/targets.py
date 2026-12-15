@@ -3,21 +3,12 @@
 import json
 import re
 
+from math_harness.sources import identity as identity
+
 
 def freeze(target):
     """Keep the exact mathematical statement separate from ranking metadata."""
     return {k: target[k] for k in ("identity", "statement", "primary")}
-
-
-def identity(value):
-    key = "".join(value.casefold().split())
-    # Strip only a publication version. Preserve every mathematical subpart.
-    key = re.sub(
-        r"^(?:https?://(?:www\.)?arxiv\.org/(?:abs|pdf)/|arxiv:)(?=\d{4}\.\d{4,5})",
-        "",
-        key,
-    )
-    return re.sub(r"^(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?(?=#|$)", r"\1", key)
 
 
 def ledger_path(run, key):
