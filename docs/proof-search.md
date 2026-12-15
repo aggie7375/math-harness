@@ -40,6 +40,8 @@ The graph records separate alternatives for the target. A child candidate only a
 
 The `reduction` field records the central equation or invariant with its hypotheses. The planner recognizes simple reversed equalities, reversed inequalities, common operator spellings and close wording. For example, `x ≤ 4` and `4 >= x` can agree while `x < 4` is different. Overlap lowers repeat priority and suggests a pivot. Repeated deductions in the same task and scope receive no extra progress credit. Identical conclusions for even and odd parameters can both contribute. These rules cannot establish general mathematical equivalence.
 
+Word overlap can suggest a pivot. It cannot veto a repair, close a branch or remove a deduction. Repetition checks retain mathematical punctuation, variable case and negation, and collapse runs of whitespace. Thus `n! = m` differs from `n = m`, and a change from `x = y` to `x != y` can reach the referee. Within a shared task and boundary the planner also recognizes reversed comparisons of single letters or unsigned integer literals. More complex algebraic signatures serve as hints only.
+
 ## Try to falsify the target
 
 Counterexample and experimentation workers must report concrete checks, a bounded exclusion or a specific obstruction. The director can quarantine vague method reports. Verify any witness against every hypothesis. A finite pass cannot establish an unbounded assertion.

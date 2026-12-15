@@ -34,6 +34,8 @@ Replay validates saved evidence and uses the same handoff and Lean receipt check
 
 Check exclusions before comparing cost or yield. Each included job contributes its own launch records once. Skips, pauses, failed launches and unsuccessful investigations remain in the spending denominator. A pause supersedes the earlier outcome. An unknown charge leaves total cost and cost per outcome null. The known subtotal stays visible. Parent activity and account measurements have separate scopes. A formal handoff requires a checked Lean receipt and a successful internal handoff. An independent success requires a valid recorded verdict.
 
+An internal handoff remains part of the historical handoff count after an unsuccessful assessment. Use `verdict` and `review_issue` for independent outcomes. A stale or legacy label without a matching review binding contributes to `ignored_feedback` when its archive is otherwise readable. Damaged archives can instead appear in `excluded`. Simulated jobs are excluded even when identified only by a per-launch receipt.
+
 ## Check novelty classification
 
 ```sh

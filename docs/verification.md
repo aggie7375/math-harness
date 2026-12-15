@@ -8,6 +8,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Mathematical integrity | Corrected inequalities reach referees, aliases share reservations, tampering removes verification credit, dissent blocks formal imports and synthetic handoffs stay isolated | [Integration tests](../tests/test_integrity.py) |
 | Empirical evaluation | Read-only replay, review integrity, held-out difficulty, explicit strategy credit, missing measurements and matched revisions | [Evaluation tests](../tests/test_evaluation.py) and [novelty results](../evidence/novelty.json) |
 | Modular Lean | Graph validation, guarded dispatch, independent specification rejection, real definition and lemma repairs, source reuse and tamper detection | [Project tests](../tests/test_modular.py) |
 | Offline supervision | Active and saved summaries, chained deltas, incomplete parent telemetry, repetition, draft integrity, reproducible bundles and altered Lean logs | [Supervision tests](../tests/test_supervision.py), `test_real_lean` |
@@ -53,7 +54,7 @@ python3 audit_costs.py
 python3 replay.py
 ```
 
-The [regression suite](../tests/test_harness.py) skips the real Lean test unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional computation libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
+The [regression suite](../tests/test_harness.py) skips the real Lean tests unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional computation libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.
 
 The [automatic discovery tests](../tests/test_pursuit.py) exercise strategy rotation, out-of-band carryover, a fresh pool check, multiple initial literature decisions, continuation, cumulative launch limits, profile widths and stagnation. A scripted Economy run reaches a sixth fresh round with `--until-selected` and an increased discovery allowance. These cases demonstrate control flow. Real clearance rates and cost savings require live matched trials.
 

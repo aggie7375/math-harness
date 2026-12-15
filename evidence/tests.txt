@@ -115,6 +115,20 @@ test_return_to_parent_after_failure (tests.test_harness.Tests.test_return_to_par
 test_semantic_mismatch (tests.test_harness.Tests.test_semantic_mismatch) ... ok
 test_stale (tests.test_harness.Tests.test_stale) ... ok
 test_stalls_terminate (tests.test_harness.Tests.test_stalls_terminate) ... ok
+test_aliases_cannot_multiply_calibration (tests.test_integrity.Integrity.test_aliases_cannot_multiply_calibration) ... ok
+test_changed_draft_cannot_receive_review (tests.test_integrity.Integrity.test_changed_draft_cannot_receive_review) ... ok
+test_changed_relation_reaches_referee (tests.test_integrity.Integrity.test_changed_relation_reaches_referee) ... ok
+test_dissent_propagates_and_history_survives (tests.test_integrity.Integrity.test_dissent_propagates_and_history_survives) ... ok
+test_formal_dissent_and_tampering (tests.test_integrity.Integrity.test_formal_dissent_and_tampering) ... ok
+test_legacy_alias_and_sibling (tests.test_integrity.Integrity.test_legacy_alias_and_sibling) ... ok
+test_legacy_feedback_requires_rebinding (tests.test_integrity.Integrity.test_legacy_feedback_requires_rebinding) ... ok
+test_mathematical_changes_survive (tests.test_integrity.Integrity.test_mathematical_changes_survive) ... ok
+test_missing_review_and_pause (tests.test_integrity.Integrity.test_missing_review_and_pause) ... ok
+test_paused_snapshot_hash_uses_saved_bytes (tests.test_integrity.Integrity.test_paused_snapshot_hash_uses_saved_bytes) ... ok
+test_provider_and_legacy_simulation_isolation (tests.test_integrity.Integrity.test_provider_and_legacy_simulation_isolation) ... ok
+test_repair_scope_matters_but_whitespace_does_not (tests.test_integrity.Integrity.test_repair_scope_matters_but_whitespace_does_not) ... ok
+test_review_bound_to_prompt_even_after_local_rehash (tests.test_integrity.Integrity.test_review_bound_to_prompt_even_after_local_rehash) ... ok
+test_unattempted_strategy_cannot_receive_credit (tests.test_integrity.Integrity.test_unattempted_strategy_cannot_receive_credit) ... ok
 test_assessment_gate (tests.test_knowledge.Knowledge.test_assessment_gate) ... ok
 test_bad_attestations_and_tampering (tests.test_knowledge.Knowledge.test_bad_attestations_and_tampering) ... ok
 test_blind_and_legacy (tests.test_knowledge.Knowledge.test_blind_and_legacy) ... ok
@@ -250,6 +264,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 249 tests in 21.082s
+Ran 263 tests in 24.461s
 
 OK

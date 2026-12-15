@@ -234,7 +234,7 @@ class Knowledge(unittest.TestCase):
         self.c.responses.update(
             before=review(comparisons=[]), refresh=review(comparisons=[])
         )
-        r = self.c.run_case(strategies=1)
+        r = self.c.run_case(strategies=1, mocked=True)
         later = Run(r.cfg, "later", "other")
         self.assertFalse(list(knowledge.reviewed(later)))
         outcomes.record(r.store, "sample", "verified", "private local notes")
@@ -242,8 +242,7 @@ class Knowledge(unittest.TestCase):
         self.assertEqual(items[0]["status"], "independent")
         self.assertNotIn("private local notes", encode(items))
         (self.c.folder / "root.prompt.txt").write_text("changed")
-        with self.assertRaises(Pause):
-            list(knowledge.reviewed(later))
+        self.assertFalse(list(knowledge.reviewed(later)))
 
     def test_snapshot_changes_and_supplied_context(self):
         self.c.responses.update(

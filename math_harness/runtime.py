@@ -107,6 +107,7 @@ class Store:
             CREATE INDEX IF NOT EXISTS by_campaign ON calls(campaign);
             CREATE VIRTUAL TABLE IF NOT EXISTS notes USING fts5(job UNINDEXED,kind,title,body,source UNINDEXED);
             CREATE TABLE IF NOT EXISTS mail(job,sender,recipient,event,body,at);
+            CREATE TABLE IF NOT EXISTS review_history(job,review TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS feedback(job PRIMARY KEY,review TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS results(job PRIMARY KEY,subject,selector,plan,status,notes);
             CREATE TABLE IF NOT EXISTS ratings(task,area,policy,score,expense,PRIMARY KEY(task,area,policy));
@@ -154,6 +155,9 @@ class Store:
             return []
         q = " OR ".join('"' + w + '"' for w in words)
         found = []
+        from math_harness import integrity
+
+        checked = {}
         with self.db() as db:
             for r in db.execute(
                 "SELECT job,kind,body,source,title FROM notes WHERE notes MATCH ? AND job!=? ORDER BY bm25(notes,0,1,0.25,2,0),rowid LIMIT 40",
@@ -161,6 +165,11 @@ class Store:
             ):
                 note = dict(r)
                 if not deductions.relevant(query, note.pop("title")):
+                    continue
+                job = note["job"]
+                if job not in checked:
+                    checked[job] = integrity.reusable_notes(self.path.parent / job)
+                if not checked[job]:
                     continue
                 n = len(encode(note))
                 if n <= limit and deductions.safe_note(self.path.parent, note):

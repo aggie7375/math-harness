@@ -5,7 +5,7 @@ import json
 import re
 
 from math_harness import deductions, outcomes, scouting
-from math_harness.runtime import Pause, digest, encode, lock, write
+from math_harness.runtime import digest, encode, lock, write
 
 REQUIRED = {
     "id",
@@ -108,74 +108,36 @@ def update(root, item=None, retire=None, verification=None):
 
 def reviewed(run):
     """Only use the target of a reviewed handoff, never a loose note or alternative."""
-    for sample in outcomes.samples(run.store):
+    samples = list(outcomes.samples(run.store, reviewed_only=True))
+    disputed = {
+        scouting.identity(s["target"])
+        for s in samples
+        if s["status"] == "human_review"
+        and s["feedback"].get("verdict") == "unsuccessful"
+    }
+    for sample in samples:
         job, review = sample["job"], sample["feedback"]
         if (
             job == run.name
+            or scouting.identity(sample["target"]) in disputed
             or sample["status"] != "human_review"
             or review.get("verdict") != "verified"
             or not KEY.fullmatch(job)
         ):
             continue
-        folder = run.cfg.home / job
-        if (folder / "pause.json").exists():
-            continue
-        status = json.loads((folder / "status.json").read_text())
-        evidence = status["evidence"]
-        if (
-            status["status"] != "human_review"
-            or digest(encode(evidence)) != review["fingerprint"]
-        ):
-            raise Pause("Changed independent review evidence for " + job)
-        step = status.get("initial_review", "before")
-        if not KEY.fullmatch(step) or step not in evidence:
-            raise Pause("Invalid review step")
-        packet = json.loads((folder / (step + ".json")).read_text())
-        if not packet.get("prompt_hash"):
-            continue  # Old reviews without a bound statement require manual registration.
-        message = (folder / (step + ".prompt.txt")).read_text()
-        target = json.loads(message.rsplit("Input data\n", 1)[1])["target"]
-        if (
-            packet["role"] != "priority"
-            or packet["output"]["decision"] != "clear"
-            or digest(message) != packet["prompt_hash"]
-            or target["identity"] != sample["target"]
-            or digest(encode(packet["output"])) != evidence[step]
-        ):
-            raise Pause("Changed reviewed statement for " + job)
-        # The evidence locator may be a private local path. Keep it out of prompts.
-        integration = next(
-            (key for key in evidence if re.fullmatch("root(-[0-9]+)?", key)), None
-        )
-        if not integration:
-            continue
-        handoff = json.loads((folder / (integration + ".json")).read_text())
-        prompt = (folder / (integration + ".prompt.txt")).read_text()
-        if (
-            handoff["role"] != "integrate"
-            or digest(prompt) != handoff.get("prompt_hash")
-            or digest(encode(handoff["output"])) != evidence[integration]
-        ):
-            raise Pause("Changed reviewed handoff for " + job)
-        inputs = json.loads(prompt.rsplit("Input data\n", 1)[1])
-        draft = inputs["draft"]
-        if (
-            inputs["target"] != target
-            or digest(encode(draft)) != inputs["draft_sha256"]
-            or handoff["output"]["decision"] != "ready"
-        ):
-            raise Pause("Changed reviewed draft for " + job)
+        selected = sample["selected"]
+        target, draft = selected["target"], selected["draft"]
         yield dict(
             id="job:" + job,
             identity=target["identity"],
             source=target["primary"],
             statement=target["statement"],
             status="independent",
-            evidence=review["fingerprint"],
+            evidence=review["binding"],
             limitations="Only the reviewed answer to this question. Check direction and scope.",
             scope=draft["boundary"],
             conclusion=draft["claim"],
-            proof=inputs["draft_sha256"],
+            proof=selected["draft_sha256"],
         )
 
 

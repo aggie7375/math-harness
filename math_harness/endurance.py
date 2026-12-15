@@ -3,7 +3,7 @@
 import json
 import time
 
-from math_harness import literature, scouting
+from math_harness import literature, scouting, targets
 from math_harness.roles import STRATEGIES
 from math_harness.runtime import Pause, digest, encode, lock, stamp, write
 
@@ -102,15 +102,10 @@ def resume(run):
     if data["spec"]:
         run.lead_specs[frozen["identity"]] = data["spec"]
     identity = frozen["identity"]
-    key = (
-        scouting.identity(identity)
-        if run.cfg.automatic
-        else "".join(identity.casefold().split())
-    )
-    ledger = run.cfg.home / (digest(key) + ".json")
+    key = targets.identity(identity)
+    ledger = targets.ledger_path(run, key)
     with lock(ledger.with_suffix(".lock")):
-        if ledger.exists():
-            old = read(ledger)
+        for old in targets.reservations(run, key):
             if old["job"] != run.name and old["status"] not in (
                 "uncertain",
                 "skipped",

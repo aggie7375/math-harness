@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from math_harness import novelty, profiles
 from math_harness.roles import schema
+from math_harness.targets import identity as identity
 
 BASE = ("identity", "primary", "statement")
 METADATA = ("title", "authors", "keywords", "field", "tractability", "partial_results")
@@ -34,17 +35,6 @@ Ambiguous follow-ups belong to the literature reviewer."""
 REPAIR = """Correct only the named fields for this one item using the supplied data.
 No search, new citations, invented facts or changes to the mathematical statement.
 For a URL extract the sole literal URL already in primary. Return unresolved if unsure."""
-
-
-def identity(value):
-    key = "".join(value.casefold().split())
-    # Strip only a publication version. Preserve every mathematical subpart.
-    key = re.sub(
-        r"^(?:https?://(?:www\.)?arxiv\.org/(?:abs|pdf)/|arxiv:)(?=\d{4}\.\d{4,5})",
-        "",
-        key,
-    )
-    return re.sub(r"^(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?(?=#|$)", r"\1", key)
 
 
 def plain_url(text):

@@ -205,6 +205,11 @@ def main():
         help="Record an independent human assessment for a completed search",
     )
     p.add_argument("--verdict", choices=["verified", "unsuccessful"])
+    p.add_argument(
+        "--review-issue",
+        choices=["correctness", "novelty", "scope", "other"],
+        help="Reason for an unsuccessful independent review",
+    )
     p.add_argument("--evidence", help="Reference to the independent review")
     p.add_argument(
         "--difficulty", type=int, help="Human assessment of difficulty on a 0-100 scale"
@@ -521,6 +526,7 @@ def main():
                     args.evidence,
                     args.difficulty,
                     args.credit,
+                    args.review_issue,
                 ),
                 indent=2,
             )
@@ -528,7 +534,13 @@ def main():
         return
     if any(
         v is not None
-        for v in (args.verdict, args.evidence, args.difficulty, args.credit)
+        for v in (
+            args.verdict,
+            args.evidence,
+            args.difficulty,
+            args.credit,
+            args.review_issue,
+        )
     ):
         p.error("Use --record NAME for review feedback")
     if args.preflight:

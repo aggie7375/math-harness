@@ -37,6 +37,8 @@ Choose one input and add `--plan` for a budget preview or `--live` to allow mode
 
 ## How target selection works
 
+Explicit selection, automatic discovery, open-ended resumes, review calibration and knowledge lookup share one statement key. For example, `arXiv:1810.03533v1#conjecture-2.15` and `https://arxiv.org/pdf/1810.03533v2.pdf#conjecture-2.15` share a reservation. Subpart 2.16 remains distinct. The original locator and statement stay in the evidence. Verify the source version separately. Older ledgers are consulted under the shared lock without rewriting their records.
+
 Use a consistent `--area` label to group research and feedback. Choose a [profile](credits.md#choose-a-profile) independently of any spending guards.
 
 ```sh
@@ -173,7 +175,7 @@ Use a completed profiled job directory. The audit checks worker output hashes ag
 
 ## When proof search stops
 
-Each profiled worker reports a deduction, remaining obstacle and progress relative to its preceding attempt. The director treats a repeated deduction as a reformulation. Two successive reports of blockage or reformulation close that branch. Two independent roots reporting the same unresolved obstacle without progress can stop together. Other branches remain eligible. Exact and near-text matches are heuristics and can miss equivalences or stop a promising route. Check the recorded arguments in `tree.json`.
+Each profiled worker reports a deduction, remaining obstacle and progress relative to its preceding attempt. The director treats a repeated deduction as a reformulation. Two successive reports of blockage or reformulation close that branch. Two independent roots reporting the same unresolved obstacle without progress can stop together. Other branches remain eligible. Near-text matches can suggest another route. A repair is rejected as a repeat only if its claim, boundary and proof all match after whitespace normalization. Check the recorded arguments in `tree.json`.
 
 A pending experiment or lemma request can lead to further work. Failed dependencies return control to the parent. Exhausted branches, redundant repairs and repeated experiments have their own stopping rules. The director avoids paying for synthesis when only stalled branches remain. A complete candidate still goes through review and a final literature check. Evidence of an earlier resolution blocks handoff.
 
@@ -325,7 +327,11 @@ python3 harness.py --record graphs02 --verdict unsuccessful --evidence "reviews/
 python3 harness.py --stats
 ```
 
-The reference is stored as supplied. The harness cannot authenticate a reviewer or verify the contents of that reference. Only a completed profiled handoff can receive verification credit. Optional `--credit` names one attempted strategy. Optional `--difficulty` is a human rating from 0 to 100. Repeating the command replaces that job's assessment. A change to the evidence fingerprint invalidates the previous label.
+The reference is stored as supplied. The harness cannot authenticate a reviewer or verify the contents of that reference. Only a completed profiled handoff can receive verification credit. Optional `--credit` names one attempted strategy. Optional `--difficulty` is a human rating from 0 to 100. Only strategies with recorded work are eligible. For an unsuccessful assessment, optionally supply `--review-issue correctness`, `novelty`, `scope` or `other`. A novelty objection alone says nothing about the mathematical validity of a proof.
+
+The current verdict is bound to the job, status, target, draft, evidence outputs, prompt hashes, tickets, strategies and applicable Lean receipt. Repeating the command archives the previous assessment in the local `review_history` table before replacing it. Use this only for genuine reassessment. Keep the database and job files together.
+
+A paused job or a damaged handoff cannot earn verification credit. Old labels without this binding remain on disk as historical evidence. They no longer count toward learning or reuse. If all required prompts and hashes exist, an authorized reviewer can reassess and record a fresh verdict. Never fabricate hashes or reconstruct missing evidence to restore credit.
 
 For automatic jobs `usage.json` separates `discovery_calls` and `investigation_calls`. `call_limit` is the investigation allowance and `campaign_call_limit` is the effective combined limit. `assessments_by_size` groups actual batch costs by the number of leads supplied. Separate fresh rounds from retries and pool clearances from new candidates.
 
@@ -335,7 +341,7 @@ The `research` section in `--stats` covers completed profiled proof searches. It
 
 Strategy reports group attempts by problem family. Credit rates use reviewed unsuccessful searches and verified searches with an attributed strategy. The prediction report compares estimated and human-rated scores using mean absolute error and agreement on the difficulty band. Small or selectively reviewed samples can mislead.
 
-After three distinct human-rated questions in a field, new estimates use the average difference between human ratings and raw scores, rounded and limited to ten points in either direction. Within a field, families with at least three reviewed targets receive a ranking adjustment of up to 2.5 points based on their success rate with one added success and one added failure. The family adjustment cannot move a candidate between bands. The director saves the adjustments before scouting so retries and continuations keep the original selection. Benchmark-based strategy ordering remains separate.
+Live calibration excludes targets with multiple current reviewed observations, including aliases and conflicting ratings. After three distinct human-rated questions in a field, new estimates use the average difference between human ratings and raw scores, rounded and limited to ten points in either direction. Within a field, families with at least three reviewed targets receive a ranking adjustment of up to 2.5 points based on their success rate with one added success and one added failure. The family adjustment cannot move a candidate between bands. The director saves the adjustments before scouting so retries and continuations keep the original selection. Benchmark-based strategy ordering remains separate.
 
 ## Finite series experiments
 

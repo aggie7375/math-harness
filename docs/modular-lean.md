@@ -42,6 +42,8 @@ Each repair costs one extra launch. The bounded `--lean-repairs` allowance is sh
 
 Repeat `--lean-use JOB` for each direct dependency. Give job names under the same `live/` directory. Eligible jobs have an internally reviewed draft, a successful Lean receipt with a matching statement comparison, compatible Lean version and library, and no pause. Both single-declaration and modular jobs can supply proofs. Conflicting versions of the same transitive development block reuse.
 
+An independent verdict is optional for an internally checked Lean dependency. A simulated, unsuccessfully reviewed or unbound job cannot be supplied through `--lean-use`. An unsuccessful assessment may concern the intended scope or priority even if the formal theorem compiles.
+
 The controller checks the draft and review receipts, source, compiler logs, audit, replay and independent check. It pins the prior receipt hashes and structured declarations in `lean-dependencies.json`. It rebuilds those declarations in separate namespaces using the current trusted environment. Each prior theorem is available as a qualified `Result`. The new specification imports only Std or the trusted Mathlib environment. If an imported proof relies on definitions, inspect how the new proof relates them to its own definitions.
 
 The [public results library](knowledge.md) supplies literature context. A registered name or a verification log alone cannot supply code. External repositories and arbitrary Lean files are outside this import path. Nothing is automatically added to public knowledge or published.

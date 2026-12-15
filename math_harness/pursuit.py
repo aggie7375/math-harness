@@ -3,7 +3,7 @@
 from collections import Counter
 from contextlib import ExitStack
 
-from math_harness import candidate_pool, discovery, profiles, scouting
+from math_harness import candidate_pool, discovery, profiles, scouting, targets
 from math_harness.runtime import (
     BudgetExhausted,
     Pause,
@@ -84,7 +84,7 @@ def review(run, chosen, target, step, complete):
     """Hold the identity lock continuously from review through the investigation."""
     frozen = {k: target[k] for k in scouting.BASE}
     key = scouting.identity(target["identity"])
-    ledger = run.cfg.home / (digest(key) + ".json")
+    ledger = targets.ledger_path(run, key)
     path = run.dir / (step + ".json")
     decision_path = run.dir / ("verdict-" + step + ".json")
     if (
@@ -108,12 +108,16 @@ def review(run, chosen, target, step, complete):
                 decision_path, dict(identity=key, decision="duplicate", local=True)
             )
             return "duplicate", None
-        if not path.exists() and ledger.exists():
-            earlier = discovery.read(ledger)
-            if earlier["job"] != run.name and earlier["status"] not in (
-                "skipped",
-                "uncertain",
-                "duplicate",
+        for earlier in targets.reservations(run, key):
+            if (
+                not path.exists()
+                and earlier["job"] != run.name
+                and earlier["status"]
+                not in (
+                    "skipped",
+                    "uncertain",
+                    "duplicate",
+                )
             ):
                 checkpoint(
                     decision_path, dict(identity=key, decision="duplicate", local=True)
@@ -131,11 +135,10 @@ def review(run, chosen, target, step, complete):
         if decision != "clear":
             discovery.remember(run, target, decision, chosen["score"])
             return decision, None
-        if (
-            ledger.exists()
-            and discovery.read(ledger)["job"] != run.name
-            and discovery.read(ledger)["status"]
-            not in ("uncertain", "skipped", "duplicate")
+        if any(
+            old["job"] != run.name
+            and old["status"] not in ("uncertain", "skipped", "duplicate")
+            for old in targets.reservations(run, key)
         ):
             raise Pause("Target reserved by another investigation")
         run.discovery["rounds"][-1]["reviews"][-1]["decision"] = "clear"

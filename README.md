@@ -32,6 +32,8 @@ Use public topics only. Short search terms go to external services. The reviewer
 
 New profiled jobs bring relevant earlier results to both literature reviews and the proof team. Reviewers separate covered cases from the remaining obligations. The final check repeats the search and highlights changed sources. [Register a result or inspect the evidence](docs/knowledge.md). The [Merta 2.15 example](docs/examples/merta-215.json) is optional.
 
+Use [independent reviews](docs/running.md#record-independent-reviews) to record an external assessment. The harness checks the saved statement, proof, prompts, outputs and applicable Lean receipts before using a verdict. A disputed or unbound handoff stays available for investigation and is withheld from candidate export and formal reuse. Check `independent_review` in [the summary](docs/supervision.md).
+
 ## Choose a research profile
 
 A profile sets the difficulty of questions the scout looks for and the size of the proof search. Economy is the default. Token, dollar and five-hour guards are **off by default** for new campaigns. You can combine them with any profile.

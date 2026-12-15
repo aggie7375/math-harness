@@ -6,8 +6,8 @@ import sqlite3
 from collections import Counter
 from contextlib import closing, nullcontext
 
-from math_harness import costs, efficiency, evidence, performance
-from math_harness.prooftrace import inputs, read
+from math_harness import costs, efficiency, evidence, integrity, performance
+from math_harness.prooftrace import read
 from math_harness.runtime import digest, encode
 
 
@@ -100,58 +100,15 @@ def findings(register, packets):
     return result
 
 
-def validate_job(folder, config, report, trace, packets, pause, status, draft, graph):
-    selected = None
-    synthetic = config.get("demo") or report.get("synthetic", False)
-    if (
-        not pause
-        and status.get("status") == "human_review"
-        and not synthetic
-        and status.get("published") is False
-    ):
-        if not trace["draft_sources"] or not any(
-            e["ticket"] in trace["draft_sources"] and e["step"] in status["evidence"]
-            for e in trace["lineage"]
-        ):
-            raise ValueError("Missing or quarantined draft source")
-        selected = evidence.handoff(folder, status, packets, draft)
-        if config.get("lean") and (
-            not isinstance(status.get("lean"), dict) or not status["lean"]
-        ):
-            raise ValueError("Missing Lean handoff receipt")
-        for name in ("before", "refresh"):
-            review = report["retrieval"]["literature"].get(
-                selected["reviews"][name]["step"]
-            )
-            if review and review["decision"] != "clear":
-                raise ValueError("Literature clearance mismatch")
-    verification, source = evidence.verification(folder, status, packets, selected)
-    target = selected["target"] if selected else graph.get("target")
-    if not target:
-        for entry in reversed(trace["lineage"]):
-            if entry["role"] in ("priority", "worker"):
-                step = entry["step"]
-                target = inputs(folder, step, packets[step].get("prompt_hash")).get(
-                    "target"
-                )
-                if target:
-                    break
-    return selected, verification, source, target
-
-
 def describe(folder, parent, export, prior):
-    config, report, parts, trace, packets = performance.analyze(folder)
-    pause = read(folder, "pause")
-    status = dict({"status": "paused"}, **pause) if pause else read(folder, "status")
-    tree = read(folder, "tree")
+    archive = integrity.Archive(folder)
+    config, report, parts, trace, packets = archive.analysis
+    status, tree, graph = archive.status, archive.tree, archive.graph
+    synthetic, details = archive.synthetic, archive.details
+    disposition = archive.disposition()
+    selected = archive.selected if disposition in ("verified", "unreviewed") else None
+    verification, source, target = archive.verification, archive.source, archive.target
     register = read(folder, "register")
-    draft = read(folder, "draft")
-    graph = read(folder, "obligations").get("data", {})
-    synthetic = config.get("demo") or report.get("synthetic", False)
-    selected, verification, source, target = validate_job(
-        folder, config, report, trace, packets, pause, status, draft, graph
-    )
-    details = efficiency.diagnostics(parts["job"], tree, trace, packets)
     provisional = findings(register, packets)
     obligations = graph.get("obligations", {})
     signals = Counter(item["signal"] for item in details["repeat_signals"])
@@ -161,13 +118,15 @@ def describe(folder, parent, export, prior):
     }
     sections = dict(
         state=dict(
-            status=status.get("status", "unfinished"),
+            status=status.get("status", "paused" if archive.paused else "unfinished"),
             reason=clip(status.get("reason") or status.get("note", "")),
             identity=(target or {}).get("identity")
             or (status.get("selection") or {}).get("identity"),
             profile=config.get("profile"),
             model=config.get("model"),
             synthetic=synthetic,
+            independent_review=disposition,
+            review_issue=archive.issue,
             attempts=tree.get("attempts"),
             cache_hits=report.get("cache_hits"),
             warnings=len(trace["warnings"]),
@@ -234,6 +193,10 @@ def describe(folder, parent, export, prior):
             "verification.json": verification,
             "performance.md": performance.render(folder, report, parts, trace, config),
         }
+        if disposition in ("synthetic", "unsuccessful", "unbound"):
+            files["performance.md"] = (
+                f"**Evidence withheld ({disposition}).**\n\n" + files["performance.md"]
+            )
         if parent:
             files["performance.md"] += efficiency.parent_report(sections["parent"])
         if selected:

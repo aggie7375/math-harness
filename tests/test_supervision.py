@@ -30,7 +30,7 @@ class Supervision(unittest.TestCase):
                 "check-0": fixture.respond("pass", "check"),
             }
         )
-        self.c.run_case(strategies=1)
+        self.c.run_case(strategies=1, mocked=True)
 
     def test_export_and_provenance(self):
         self.candidate()
@@ -152,7 +152,7 @@ class Supervision(unittest.TestCase):
         self.assertTrue(load(self.out / "analysis.json")["repeat_signals"])
 
     def test_parent_scope(self):
-        self.candidate()
+        self.c.run_case(strategies=1)
         row = dict(
             id="private",
             model="gpt-6.3-astra",

@@ -37,6 +37,8 @@ python3 -B harness.py --root "$ROOT" --retire-result merta-215
 
 ## What reaches a reviewer
 
+The shared [archive validator](../math_harness/integrity.py) rechecks the handoff whenever a verified result is retrieved. Missing, changed, superseded or simulated evidence cannot supply a verified result. A reviewed handoff with an unsuccessful verdict also suppresses verified claims under the same normalized identity. Unrelated intact jobs remain usable. Loose notes from simulated or disputed jobs stay out of worker memory. Explicit public registration remains a separate source of evidence.
+
 New profiled investigations look up relevant records before initial review, renewal and final review. Selection ranks normalized identities, matching arXiv identifiers or primary URLs, then overlap of at least two subject terms. Normalization preserves subparts. Inspect the version even when the identifier matches. Selection is heuristic and can miss an equivalent theorem under different terminology.
 
 In addition to the manually registered records listed by `--knowledge`, retrieval checks [independent verdicts](running.md#record-independent-reviews) in the same live history. A completed handoff needs a matching verified verdict, evidence fingerprint and integrity-checked prompts and outputs. Reviewers receive the question, conclusion, scope and hashes. The independent review's private locator stays local. Older jobs lacking bound prompts require manual registration. A worker's claim, a provisional deduction or a `human_review` status alone never qualifies.

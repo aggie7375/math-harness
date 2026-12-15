@@ -12,6 +12,7 @@ from math_harness.director import Config
 from math_harness.prooftrace import inputs, read
 from math_harness.runtime import BudgetExhausted, write
 from tests import test_harness as cases
+from tests.mock_dispatch import dispatch
 
 
 def example():
@@ -138,7 +139,7 @@ class Projects(unittest.TestCase):
 
         t = self.t
         first = t.job("one", lean_modules=True, lean_repairs=2, custom=answer)
-        self.assertEqual(first.run(), "human_review")
+        self.assertEqual(dispatch(first), "human_review")
         directory = first.dir / "formal-project"
         manifest = read(directory, "manifest")
         ns = lean_project.namespace("one")
@@ -180,7 +181,7 @@ class Projects(unittest.TestCase):
                 )
 
         second = t.job("two", lean_modules=True, lean_use=["one"], custom=use)
-        self.assertEqual(second.run(), "human_review")
+        self.assertEqual(dispatch(second), "human_review")
         self.assertIn(
             "one", read(second.dir / "formal-project", "manifest")["dependencies"]
         )

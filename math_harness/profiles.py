@@ -2,6 +2,7 @@
 
 import re
 
+from math_harness import targets
 from math_harness.roles import ROLES
 
 LIMITS = {
@@ -135,7 +136,7 @@ def validate_scout(data, limit=3):
             or any(not isinstance(c[k], str) or not c[k].strip() for k in fields)
         ):
             raise ValueError("Incomplete candidate")
-        key = "".join(c["identity"].casefold().split())
+        key = targets.identity(c["identity"])
         if (
             key in seen
             or c["family"] not in FAMILIES

@@ -37,6 +37,16 @@ def signature(text):
     return s
 
 
+def same_deduction(left, right):
+    # Only allow reversing a single atomic comparison. General algebraic
+    # signatures are useful for routing but cannot certify equivalence.
+    atomic = r"\s*(?:[a-zA-Z]|[0-9]+)\s*(?:<=|>=|[=<>≤≥])\s*(?:[a-zA-Z]|[0-9]+)\s*"
+    return progress.similar(left, right) or (
+        all(re.fullmatch(atomic, s) for s in (left, right))
+        and signature(left) == signature(right)
+    )
+
+
 def lemma(answer, task):
     suggested = deductions.lemma(answer, task)
     if suggested:
@@ -297,7 +307,7 @@ class Planner:
                     continue
                 if other["node"] == n["id"] or not (
                     signature(other["reduction"]) == signature(reduction)
-                    or progress.similar(other["reduction"], reduction)
+                    or progress.overlap(other["reduction"], reduction)
                 ):
                     continue
                 item["overlap"] = earlier
@@ -308,7 +318,7 @@ class Planner:
                     and h.get("score")
                     and previous["decision"] == "partial"
                     and a["boundary"] == previous["boundary"]
-                    and signature(a["deduction"]) == signature(previous["deduction"])
+                    and same_deduction(a["deduction"], previous["deduction"])
                     and self.tree.nodes[other["node"]]["task"] == n["task"]
                 ):
                     h.update(score=0, duplicate_of=earlier, progress="reformulation")

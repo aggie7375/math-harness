@@ -2,78 +2,21 @@
 
 import fcntl
 import json
-import sqlite3
 from collections import Counter
-from contextlib import closing, nullcontext
+from contextlib import nullcontext
 
 from math_harness import (
     benchmarks,
     discovery,
     efficiency,
+    integrity,
     performance,
     profiles,
     revisions,
     scouting,
-    supervision,
 )
 from math_harness.prooftrace import read
 from math_harness.runtime import Pause, digest, encode
-
-
-def feedback(live):
-    path = live / "research.sqlite"
-    if not path.is_file():
-        return {}
-    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-        tables = {
-            r[0]
-            for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
-        }
-        if not {"results", "feedback"} <= tables:
-            return {}
-        return {
-            job: (status, notes, review)
-            for job, status, notes, review in db.execute(
-                "SELECT job,status,notes,review FROM results JOIN feedback USING(job)"
-            )
-        }
-
-
-def label(record, status, assessment, strategies, config):
-    if not record:
-        return {}
-    saved, notes, review = record
-    n = json.loads(notes)
-    f = json.loads(review)
-    rating = f.get("difficulty")
-    if (
-        not assessment
-        or not strategies
-        or not n.get("branches")
-        or {v["strategy"] for v in n["branches"].values() if v["steps"]}
-        != set(strategies) - {"unassigned"}
-        or n.get("profile") != config.get("profile")
-        or n.get("assessment") != assessment
-        or saved != status["status"]
-        or not n.get("fingerprint")
-        or n["fingerprint"] != digest(encode(status["evidence"]))
-        or f.get("fingerprint") != n["fingerprint"]
-        or not isinstance(f.get("evidence"), str)
-        or not f["evidence"].strip()
-        or f.get("verdict") not in ("verified", "unsuccessful")
-        or (f["verdict"] == "verified" and saved != "human_review")
-        or (rating is not None and (type(rating) is not int or not 0 <= rating <= 100))
-        or (
-            f.get("credit")
-            and (
-                f["verdict"] != "verified"
-                or f["credit"] not in strategies
-                or f["credit"] == "unassigned"
-            )
-        )
-    ):
-        return {}
-    return f
 
 
 def replay_scouts(folder, rows):
@@ -122,48 +65,28 @@ def replay_selection(selection):
 
 
 def replay_job(folder, record):
-    config, usage, parts, trace, packets = performance.analyze(folder)
+    analysis = performance.analyze(folder)
+    config, usage, parts, trace, packets = analysis
     rows = parts["job"]
-    if (
-        config.get("demo")
-        or usage.get("synthetic")
-        or any(r["api_cost"]["basis"] == "simulation" for r in rows)
-    ):
+    if integrity.simulated(config, usage, folder.name):
         return None
     if not config:
         raise ValueError("Missing run manifest")
-    pause = read(folder, "pause")
-    status = pause or read(folder, "status")
-    state = status.get("status", "paused" if pause else "unfinished")
-    if state == "evaluated":
+    if read(folder, "status").get("status") == "evaluated":
         return None
-    if not pause and any(
-        k not in packets or packets[k]["output_hash"] != v
-        for k, v in status.get("evidence", {}).items()
-    ):
-        raise ValueError("Incomplete evidence")
-    if len({r["id"] for r in rows}) != len(rows):
-        raise ValueError("Duplicate launch")
-    tree = read(folder, "tree")
-    graph = read(folder, "obligations").get("data", {})
-    selected, verification, _, target = supervision.validate_job(
-        folder,
-        config,
-        usage,
-        trace,
-        packets,
-        pause,
-        status,
-        read(folder, "draft"),
-        graph,
+    archive_data = integrity.Archive(folder, analysis)
+    status, pause, tree = archive_data.status, archive_data.paused, archive_data.tree
+    state = status.get("status", "paused" if pause else "unfinished")
+    selected, verification, target = (
+        archive_data.selected,
+        archive_data.verification,
+        archive_data.target,
     )
-    selection = read(folder, "selection")
-    a = selection.get("selected") or {}
-    if not pause and a != (status.get("selection") or {}):
-        raise ValueError("Changed selection")
-    if a and target and a["identity"] != target["identity"]:
-        raise ValueError("Changed target")
-    details = efficiency.diagnostics(rows, tree, trace, packets)
+    selection, a, details = (
+        archive_data.selection,
+        archive_data.assessment,
+        archive_data.details,
+    )
     strategies = {
         name: dict(
             launches=v["cost"]["launches"],
@@ -174,9 +97,7 @@ def replay_job(folder, record):
         )
         for name, v in details["strategies"].items()
     }
-    review = {}
-    if record and not pause and target and (state != "human_review" or selected):
-        review = label(record, status, a, strategies, config)
+    review = archive_data.review(record)
     price = usage["job_api_cost"]
     timing = usage.get("timing", {})
     provenance = usage.get("provenance", {})
@@ -223,7 +144,7 @@ def replay_job(folder, record):
                 rows,
                 selection,
                 tree,
-                graph,
+                archive_data.graph,
                 read(folder, "register"),
                 {step: p.get("prompt_hash") for step, p in packets.items()},
             ]
@@ -255,6 +176,7 @@ def replay_job(folder, record):
         raw=a.get("raw"),
         score=a.get("score"),
         verdict=review.get("verdict"),
+        review_issue=review.get("issue"),
         credit=review.get("credit"),
         difficulty=review.get("difficulty"),
         ignored_feedback=bool(record and not review),
@@ -319,7 +241,7 @@ def evaluate(root, cases=None, baseline=None):
     live = root / "live"
     if not live.is_dir():
         raise ValueError("No live history under this root")
-    records = feedback(live)
+    records = integrity.feedback(live)
     jobs = []
     excluded = {}
     for folder in sorted(live.iterdir()):

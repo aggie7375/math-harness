@@ -12,6 +12,7 @@ import replay
 from math_harness import costs, deductions, fixture, lab, novelty
 from math_harness.director import Config, Run
 from math_harness.runtime import Store, encode
+from tests.mock_dispatch import dispatch
 from tests.test_profiles import answer, candidate, scout
 
 
@@ -38,7 +39,7 @@ class Coordination(unittest.TestCase):
         self.calls = []
         self.folder = self.root / "live" / "sample"
 
-    def run_case(self, legacy=False, stages=(), **overrides):
+    def run_case(self, legacy=False, stages=(), mocked=False, **overrides):
         def scripted(step, role):
             self.calls.append(step)
             if role == "scout":
@@ -56,7 +57,10 @@ class Coordination(unittest.TestCase):
         if legacy:
             r.coordinated = False
         with contextlib.redirect_stdout(io.StringIO()):
-            r.run()
+            if mocked:
+                dispatch(r)
+            else:
+                r.run()
         return r
 
     def inputs(self, step):

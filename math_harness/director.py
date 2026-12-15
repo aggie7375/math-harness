@@ -28,6 +28,7 @@ from math_harness import (
     reviews,
     revisions,
     scouting,
+    targets,
 )
 from math_harness.formal import Lean, formalize
 from math_harness.learning import benchmark, policy
@@ -278,7 +279,7 @@ class Run:
         self.store = self.budget.store
         self.provider = provider
         self.topic = topic
-        self.mode = "SIMULATION ONLY" if cfg.demo else "UNVERIFIED RESEARCH"
+        self.mode = "SIMULATION ONLY" if cfg.demo or provider else "UNVERIFIED RESEARCH"
         self.records = {}
         self.cache_hits = 0
         self.calls = 0
@@ -964,6 +965,19 @@ class Run:
                 topic=self.topic, campaign=self.budget.name, suite=digest(encode(suite))
             )
             f = self.dir / "run.json"
+            if self.provider and (not f.exists() or discovery.read(f).get("synthetic")):
+                conf["synthetic"] = True
+            if f.exists() and (self.dir / "usage.json").is_file():
+                from math_harness.integrity import simulated
+
+                if simulated(
+                    discovery.read(f),
+                    discovery.read(self.dir / "usage.json"),
+                    self.name,
+                ) != bool(self.provider or self.cfg.demo):
+                    raise ValueError(
+                        "Cannot mix simulated and live receipts in one job"
+                    )
             if f.exists() and f.read_text() != encode(conf):
                 previous = json.loads(f.read_text())
                 previous.setdefault("raw_tokens", False)
@@ -1063,7 +1077,7 @@ class Run:
                 report.update(
                     cache_hits=self.cache_hits,
                     fresh_calls=self.calls,
-                    synthetic=self.cfg.demo,
+                    synthetic=bool(self.cfg.demo or self.provider),
                     token_allowance=self.budget.tokens,
                     cost_cap_usd=self.budget.cost_cap / costs.NANO
                     if self.budget.cost_cap
@@ -1309,11 +1323,11 @@ class Run:
                 return self.finish("skipped", target["comparison"])
         self.target = target
         frozen = {k: target[k] for k in ("identity", "statement", "primary")}
-        key = digest("".join(target["identity"].casefold().split()))
-        ledger = self.cfg.home / (key + ".json")
-        with lock(ledger.with_suffix(".lock")):
-            if ledger.exists():
-                old = json.loads(ledger.read_text())
+        identity = targets.identity(target["identity"])
+        key = digest(identity)
+        ledger = targets.ledger_path(self, identity)
+        with lock(self.cfg.home / (key + ".lock")):
+            for old in targets.reservations(self, identity):
                 if old["job"] != self.name and old["status"] in (
                     "human_review",
                     "prior",
@@ -1431,14 +1445,16 @@ class Run:
         objections = []
         for n in count(campaign.review_index if campaign else 0):
             h = digest(encode(draft))
-            if draft["proof"].strip() in seen or (
-                cfg.profile
-                and any(progress.similar(draft["proof"], old) for old in seen)
-            ):
+            # A corrected statement or boundary can change what the same argument proves.
+            key = tuple(
+                " ".join(draft[field].split())
+                for field in ("claim", "boundary", "proof")
+            )
+            if key in seen:
                 return "blocked", "Repair repeated the prior proof."
             if campaign:
                 campaign.review_index = n + 1
-            seen.add(draft["proof"].strip())
+            seen.add(key)
             context = dict(target=frozen, draft=draft, draft_sha256=h)
             ref, check = reviews.dispatch(self, n, context)
             if check and check["decision"] == "pass":

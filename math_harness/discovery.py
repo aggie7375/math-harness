@@ -173,6 +173,8 @@ def ledger(store):
 
 def history(run):
     """Import legacy target reservations as well as current lead records."""
+    from math_harness import targets
+
     with run.store.db() as db:
         prior = db.execute(
             """SELECT identity,reason,profile,epoch FROM leads WHERE job!=?
@@ -193,20 +195,24 @@ def history(run):
             "stalled",
             "hold",
         ):
-            blocked.setdefault(row["identity"], reason)
+            blocked.setdefault(scouting.identity(row["identity"]), reason)
         elif (
             time.time() - row["epoch"] < TTL
             and reason not in ("eligible", "selected", "history")
             and (reason != "out_of_band" or run.cfg.profile == row["profile"])
         ):
-            blocked.setdefault(row["identity"], reason)
+            blocked.setdefault(scouting.identity(row["identity"]), reason)
     for path in sorted(
         run.cfg.home.glob("?" * 64 + ".json"),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     ):
         item = read(path)
-        if item.get("job") == run.name or not item.get("target"):
+        if (
+            item.get("job") == run.name
+            or not item.get("target")
+            or not targets.live_reservation(run.cfg.home, item)
+        ):
             continue
         key = scouting.identity(item["target"]["identity"])
         if item["status"] not in ("uncertain", "skipped", "duplicate"):

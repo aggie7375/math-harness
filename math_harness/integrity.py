@@ -1,0 +1,244 @@
+"""One offline evidence check for human reviews, archives and downstream reuse."""
+
+import json
+import sqlite3
+from contextlib import closing
+
+from math_harness import efficiency, evidence, performance
+from math_harness.prooftrace import inputs, read
+from math_harness.runtime import digest, encode
+
+
+def simulated(config, usage, job):
+    return bool(
+        config.get("demo")
+        or config.get("synthetic")
+        or usage.get("synthetic")
+        or any(
+            row["job"] == job and row["api_cost"]["basis"] == "simulation"
+            for row in usage.get("records", ())
+        )
+    )
+
+
+def feedback(live, name=None):
+    path = live / "research.sqlite"
+    if not path.is_file():
+        return {}
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        tables = {
+            r[0]
+            for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        if not {"results", "feedback"} <= tables:
+            return {}
+        return {
+            job: (status, notes, review)
+            for job, status, notes, review in db.execute(
+                "SELECT job,status,notes,review FROM results JOIN feedback USING(job) WHERE ? IS NULL OR job=?",
+                (name, name),
+            )
+        }
+
+
+def label(record, status, assessment, strategies, config):
+    if not record:
+        return {}
+    saved, notes, review = record
+    n = json.loads(notes)
+    f = json.loads(review)
+    rating = f.get("difficulty")
+    if (
+        not assessment
+        or not strategies
+        or not n.get("branches")
+        or {v["strategy"] for v in n["branches"].values() if v["steps"]}
+        != set(strategies) - {"unassigned"}
+        or n.get("profile") != config.get("profile")
+        or n.get("assessment") != assessment
+        or saved != status["status"]
+        or not n.get("fingerprint")
+        or n["fingerprint"] != digest(encode(status["evidence"]))
+        or f.get("fingerprint") != n["fingerprint"]
+        or not isinstance(f.get("evidence"), str)
+        or not f["evidence"].strip()
+        or f.get("verdict") not in ("verified", "unsuccessful")
+        or (f["verdict"] == "verified" and saved != "human_review")
+        or (
+            f.get("issue") is not None
+            and (
+                f["verdict"] != "unsuccessful"
+                or f["issue"] not in ("correctness", "novelty", "scope", "other")
+            )
+        )
+        or (rating is not None and (type(rating) is not int or not 0 <= rating <= 100))
+        or (
+            f.get("credit")
+            and (
+                f["verdict"] != "verified"
+                or f["credit"] not in strategies
+                or f["credit"] == "unassigned"
+            )
+        )
+    ):
+        return {}
+    return f
+
+
+def validate_job(folder, config, report, trace, packets, pause, status, draft, graph):
+    selected = None
+    synthetic = simulated(config, report, folder.name)
+    if (
+        not pause
+        and status.get("status") == "human_review"
+        and not synthetic
+        and status.get("published") is False
+    ):
+        if not trace["draft_sources"] or not any(
+            e["ticket"] in trace["draft_sources"] and e["step"] in status["evidence"]
+            for e in trace["lineage"]
+        ):
+            raise ValueError("Missing or quarantined draft source")
+        selected = evidence.handoff(folder, status, packets, draft)
+        if config.get("lean") and (
+            not isinstance(status.get("lean"), dict) or not status["lean"]
+        ):
+            raise ValueError("Missing Lean handoff receipt")
+        for name in ("before", "refresh"):
+            review = report["retrieval"]["literature"].get(
+                selected["reviews"][name]["step"]
+            )
+            if review and review["decision"] != "clear":
+                raise ValueError("Literature clearance mismatch")
+    verification, source = evidence.verification(folder, status, packets, selected)
+    target = selected["target"] if selected else graph.get("target")
+    if not target:
+        for entry in reversed(trace["lineage"]):
+            if entry["role"] in ("priority", "worker"):
+                step = entry["step"]
+                target = inputs(folder, step, packets[step].get("prompt_hash")).get(
+                    "target"
+                )
+                if target:
+                    break
+    return selected, verification, source, target
+
+
+class Archive:
+    """Reconstruct the current handoff. Never trust a database verdict alone."""
+
+    def __init__(self, folder, analysis=None):
+        self.folder = folder
+        self.analysis = analysis or performance.analyze(folder)
+        config, usage, parts, trace, packets = self.analysis
+        self.synthetic = simulated(config, usage, folder.name)
+        pause = read(folder, "pause")
+        self.status = status = pause or read(folder, "status")
+        self.paused = (folder / "pause.json").exists()
+        if self.paused and not pause:
+            raise ValueError("Invalid pause record")
+        self.tree = read(folder, "tree")
+        self.graph = read(folder, "obligations").get("data", {})
+        self.selection = read(folder, "selection")
+        self.assessment = self.selection.get("selected") or {}
+        self.draft = read(folder, "draft")
+        rows = parts["job"]
+        if len({r["id"] for r in rows}) != len(rows):
+            raise ValueError("Duplicate launch")
+        pins = status.get("evidence", {})
+        if not pause:
+            if any(
+                k not in packets or packets[k]["output_hash"] != v
+                for k, v in pins.items()
+            ):
+                raise ValueError("Incomplete evidence")
+            if self.assessment != (status.get("selection") or {}):
+                raise ValueError("Changed selection")
+        self.selected, self.verification, self.source, self.target = validate_job(
+            folder, config, usage, trace, packets, pause, status, self.draft, self.graph
+        )
+        if (
+            self.assessment
+            and self.target
+            and self.assessment["identity"] != self.target["identity"]
+        ):
+            raise ValueError("Changed target")
+        self.details = efficiency.diagnostics(rows, self.tree, trace, packets)
+        self.strategies = set(self.details["strategies"]) - {"unassigned"}
+        self.issue = None
+        self.binding = None
+        if (
+            not self.synthetic
+            and not self.paused
+            and pins
+            and self.target
+            and (status.get("status") != "human_review" or self.selected)
+        ):
+            prompts = {}
+            read_quarantine = read(folder, "register").get("quarantine", {})
+            for step in pins:
+                packet = packets[step]
+                path = folder / (step + ".prompt.txt")
+                expected = packet.get("prompt_hash")
+                if not expected or not path.is_file():
+                    break
+                # prooftrace already checks every prompt outside quarantine.
+                if step in read_quarantine and digest(path.read_text()) != expected:
+                    raise ValueError("Changed prompt for " + step)
+                prompts[step] = [packet["role"], packet["ticket"], expected]
+            else:
+                self.binding = digest(
+                    encode(
+                        [
+                            "review-v1",
+                            folder.name,
+                            status,
+                            self.target,
+                            self.draft,
+                            prompts,
+                            sorted(self.strategies),
+                            self.verification.get("receipt"),
+                        ]
+                    )
+                )
+
+    def review(self, record):
+        if not record or not self.binding:
+            return {}
+        try:
+            f = label(
+                record, self.status, self.assessment, self.strategies, self.analysis[0]
+            )
+            if f.get("binding") == self.binding:
+                return f
+        except (ValueError, KeyError, TypeError, AttributeError):
+            pass
+        return {}
+
+    def disposition(self):
+        if self.synthetic:
+            return "synthetic"
+        record = feedback(self.folder.parent, self.folder.name).get(self.folder.name)
+        if not record:
+            return "unreviewed"
+        review = self.review(record)
+        self.issue = review.get("issue")
+        return review.get("verdict", "unbound")
+
+
+def simulated_folder(folder):
+    config = read(folder, "run")
+    return simulated(config, read(folder, "usage"), folder.name)
+
+
+def reusable_notes(folder):
+    """Loose notes remain provisional. Exclude disputed and simulated sources."""
+    try:
+        if simulated_folder(folder):
+            return False
+        record = feedback(folder.parent, folder.name).get(folder.name)
+        if record:
+            return Archive(folder).review(record).get("verdict") == "verified"
+        return True
+    except (ValueError, KeyError, TypeError, OSError, AttributeError, IndexError):
+        return False

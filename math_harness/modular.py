@@ -12,7 +12,7 @@ from math_harness.runtime import BudgetExhausted, digest, encode, write
 
 def dependencies(run):
     """Resolve authorized jobs before dispatch. Never import their binaries."""
-    from math_harness import evidence, performance
+    from math_harness import integrity
 
     programs = {}
     pins = {}
@@ -20,24 +20,15 @@ def dependencies(run):
         folder = run.dir.parent / name
         if name == run.name or folder.is_symlink() or (folder / "pause.json").exists():
             raise ValueError("Unavailable Lean dependency " + name)
-        config, usage, _, trace, packets = performance.analyze(folder)
-        status = read(folder, "status")
+        archive = integrity.Archive(folder)
         if (
-            status.get("status") != "human_review"
-            or config.get("demo")
-            or usage.get("synthetic")
-            or not trace["draft_sources"]
-            or not isinstance(status.get("lean"), dict)
+            not archive.selected
+            or archive.disposition() not in ("verified", "unreviewed")
+            or not archive.verification.get("receipt")
         ):
-            raise ValueError("Require a prior internally reviewed formal result")
-        selected = evidence.handoff(folder, status, packets, read(folder, "draft"))
-        for key in ("before", "refresh"):
-            review = usage["retrieval"]["literature"].get(
-                selected["reviews"][key]["step"]
-            )
-            if review and review["decision"] != "clear":
-                raise ValueError("Prior literature clearance mismatch")
-        verified, _ = evidence.verification(folder, status, packets, selected)
+            raise ValueError("Require an undisputed internally reviewed formal result")
+        verified = archive.verification
+        packets = archive.analysis[-1]
         receipt = verified["receipt"]
         if receipt["version"] != run.lean.version or receipt["library"] != run.lean.lib:
             raise ValueError("Lean dependency environment mismatch")

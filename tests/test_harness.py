@@ -18,6 +18,7 @@ from math_harness.director import Config, Run, new_budget
 from math_harness.learning import analytics, policy
 from math_harness.roles import validate
 from math_harness.runtime import Pause, Store, digest, lock
+from tests.mock_dispatch import dispatch
 
 
 class Tests(unittest.TestCase):
@@ -94,7 +95,7 @@ class Tests(unittest.TestCase):
         first = self.job(
             "one", changes={"screen": {"statement": "Primality of Euler polynomials"}}
         )
-        first.run()
+        dispatch(first)
         second = self.job(
             "two",
             changes={
@@ -464,7 +465,7 @@ class Tests(unittest.TestCase):
     @unittest.skipUnless(os.getenv("LEAN_BIN"), "Set LEAN_BIN for compiler test")
     def test_real_lean(self):
         r = self.job(lean=True)
-        self.assertEqual(r.run(), "human_review")
+        self.assertEqual(dispatch(r), "human_review")
         self.assertIn("lean-1", r.records)
         self.assertEqual(r.formal_receipt["steps"]["independent"]["exit"], 0)
         self.assertEqual(r.formal_receipt["axioms"], [])

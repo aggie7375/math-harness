@@ -5,24 +5,16 @@ import re
 from math_harness.profiles import BANDS
 
 
-def tokens(text):
-    return re.findall(r"\w+|[^\w\s.,:;!?]", text.strip())
-
-
 def similar(a, b):
-    x, y = tokens(a), tokens(b)
-    if not x or not y or x == ["none"] or y == ["none"]:
-        return False
-    if x == y:
-        return True
+    """Only harmless whitespace changes may suppress a mathematical step."""
+    x = " ".join(a.split())
+    return bool(x and x != "none" and x == " ".join(b.split()))
 
-    # Preserve constants, variables and relation signs when comparing paraphrases.
-    def anchors(words):
-        return [w for w in words if len(w) == 1 or not w.isalpha()]
 
-    if min(len(x), len(y)) < 6 or anchors(x) != anchors(y):
-        return False
-    return len(set(x) & set(y)) / len(set(x) | set(y)) >= 0.85
+def overlap(a, b):
+    """Soft planning hint only. Never use word overlap to reject a proof."""
+    x, y = (set(re.findall(r"\w+|[^\w\s]", t)) for t in (a, b))
+    return min(len(x), len(y)) >= 6 and len(x & y) / len(x | y) >= 0.85
 
 
 def record(n, a, *, scoped=False):

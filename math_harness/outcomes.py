@@ -4,13 +4,20 @@ import json
 from collections import defaultdict
 from statistics import mean
 
-from math_harness import costs
+from math_harness import costs, targets
 from math_harness.profiles import band
-from math_harness.runtime import digest, encode, lock, stamp
+from math_harness.runtime import encode, lock, stamp
 
 
-def record(store, job, verdict, evidence, difficulty=None, credit=None):
+def record(store, job, verdict, evidence, difficulty=None, credit=None, issue=None):
     """Tie a reviewed result to a specific completed investigation and its evidence."""
+    from math_harness import integrity
+
+    if issue is not None and (
+        verdict != "unsuccessful"
+        or issue not in ("correctness", "novelty", "scope", "other")
+    ):
+        raise ValueError("Supply an issue only for an unsuccessful review")
     home = store.path.parent
     folder = home / job
     if (
@@ -30,29 +37,26 @@ def record(store, job, verdict, evidence, difficulty=None, credit=None):
         notes = json.loads(row["notes"])
         if not notes.get("assessment") or not notes["branches"]:
             raise ValueError("Choose a completed profiled proof search")
-        status = json.loads((folder / "status.json").read_text())
-        if (
-            status["status"] != row["status"]
-            or digest(encode(status["evidence"])) != notes["fingerprint"]
-        ):
-            raise ValueError("Review evidence changed")
-        for step, expected in status["evidence"].items():
-            if (
-                not step.isascii()
-                or not step.replace("_", "").replace("-", "").isalnum()
-            ):
-                raise ValueError("Invalid evidence reference")
-            packet = json.loads((folder / (step + ".json")).read_text())
-            if digest(encode(packet["output"])) != expected:
-                raise ValueError("Review evidence changed")
+        try:
+            archive = integrity.Archive(folder)
+        except (
+            OSError,
+            ValueError,
+            KeyError,
+            TypeError,
+            IndexError,
+            AttributeError,
+        ) as exc:
+            raise ValueError("Review evidence changed") from exc
+        if archive.synthetic or not archive.binding:
+            raise ValueError(
+                "Require a complete non-simulated evidence record with hashed prompts"
+            )
         if verdict == "verified" and row["status"] != "human_review":
             raise ValueError(
                 "Only completed handoffs can receive independent verification credit"
             )
-        if credit and (
-            verdict != "verified"
-            or credit not in {b["strategy"] for b in notes["branches"].values()}
-        ):
+        if credit and (verdict != "verified" or credit not in archive.strategies):
             raise ValueError("Credit an attempted strategy on a verified result")
         entry = dict(
             verdict=verdict,
@@ -60,23 +64,49 @@ def record(store, job, verdict, evidence, difficulty=None, credit=None):
             difficulty=difficulty,
             credit=credit,
             fingerprint=notes["fingerprint"],
+            binding=archive.binding,
+            issue=issue,
             utc=stamp(),
         )
+        if not archive.review((row["status"], row["notes"], encode(entry))):
+            raise ValueError("Review evidence changed")
+        previous = db.execute(
+            "SELECT review FROM feedback WHERE job=?", (job,)
+        ).fetchone()
+        if previous:
+            db.execute(
+                "INSERT INTO review_history VALUES(?,?)", (job, previous["review"])
+            )
         db.execute("INSERT OR REPLACE INTO feedback VALUES(?,?)", (job, encode(entry)))
     return entry
 
 
-def samples(store):
+def samples(store, *, reviewed_only=False):
+    from math_harness import integrity
+
     with store.db() as db:
         rows = db.execute("""SELECT job,subject,status,notes,review FROM results
             LEFT JOIN feedback USING(job) ORDER BY results.rowid DESC""").fetchall()
     for row in rows:
+        if reviewed_only and not row["review"]:
+            continue
         n = json.loads(row["notes"])
         if not n.get("assessment") or not n["branches"]:
             continue
-        review = json.loads(row["review"] or "{}")
-        if review.get("fingerprint") != n.get("fingerprint"):
-            review = {}
+        review, selected = {}, None
+        folder = store.path.parent / row["job"]
+        try:
+            if row["review"]:
+                archive = integrity.Archive(folder)
+                if archive.synthetic:
+                    continue
+                review = archive.review((row["status"], row["notes"], row["review"]))
+                if review.get("verdict") == "verified":
+                    selected = archive.selected
+            elif integrity.simulated_folder(folder):
+                continue
+        except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError):
+            continue
         yield dict(
             job=row["job"],
             area=row["subject"],
@@ -84,8 +114,11 @@ def samples(store):
             target=n["assessment"]["identity"],
             assessment=n["assessment"],
             profile=n["profile"],
-            strategies=sorted({v["strategy"] for v in n["branches"].values()}),
+            strategies=sorted(
+                {v["strategy"] for v in n["branches"].values() if v["steps"]}
+            ),
             feedback=review,
+            selected=selected,
         )
 
 
@@ -95,15 +128,17 @@ def offset(errors):
 
 def calibration(store, area):
     """Freeze an area-specific estimate before scouting. Count distinct reviewed targets."""
-    seen = set()
     errors = []
     families = defaultdict(list)
-    for row in samples(store):
-        f = row["feedback"]
-        target = "".join(row["target"].casefold().split())
-        if not f or row["area"] != area or target in seen:
+    grouped = defaultdict(list)
+    for row in samples(store, reviewed_only=True):
+        if row["feedback"]:
+            grouped[targets.identity(row["target"])].append(row)
+    for items in grouped.values():
+        if len(items) != 1 or items[0]["area"] != area:
             continue
-        seen.add(target)
+        row = items[0]
+        f = row["feedback"]
         a = row["assessment"]
         if f["difficulty"] is not None:
             errors.append(f["difficulty"] - a["raw"])

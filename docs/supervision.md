@@ -49,6 +49,22 @@ Input includes cached reads and cache writes. For separately priced writes suppl
 
 `parent.phases` counts parent activity alone. `before_publication` adds the job once to research, reporting and Lean. `including_publication` includes publication too. Each amount separates known USD from a nullable total. Without a file, only harness costs are available. Estimates use saved worker prices and the local price table for parent counters. They do not alter guards, charge the account or measure subscription credits. Keep five-hour percentage points separate.
 
+## Interpret independent review
+
+`sections.state.independent_review` complements the original job status. An internal handoff can still say `human_review` after an independent assessment.
+
+| Value | Effect |
+|---|---|
+| `unreviewed` | An intact candidate can be prepared for private review. |
+| `verified` | An evidence-bound external verdict is on file. Publication still requires separate authorization. |
+| `unsuccessful` | The private summary shows the optional `review_issue`. Candidate files and formal reuse are withheld pending reassessment. |
+| `unbound` | A saved verdict lacks a current evidence match. Inspect the original record. |
+| `synthetic` | Demo or scripted provider data. Keep it separate from research. |
+
+A damaged archive can fail validation before a summary is produced. Synthetic, unsuccessful and unbound jobs omit the selected candidate and publication directory. Diagnostic files may still contain sensitive mathematics. Keep them private. The evidence locator stays in the local review record.
+
+Python integrations using `Run(provider=...)` produce simulations. New provider jobs have separate target ledgers. Older jobs are recognized by their own simulation charges even when the top-level flag is absent. A job cannot switch between live and simulated receipts on resume. Use a disposable root for tests.
+
 ## Prepare evidence for review
 
 ```sh
