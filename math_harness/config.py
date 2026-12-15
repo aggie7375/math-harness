@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from math_harness import budget as policy
 from math_harness import (
     costs,
     profiles,
@@ -66,7 +67,7 @@ class Config:
 
     @property
     def formal_calls(self):
-        return 4 if self.lean_modules else 2 if self.lean else 0
+        return len(policy.formal(self))
 
     def __post_init__(self):
         if self.lean_modules:
@@ -195,51 +196,10 @@ class Config:
         }
 
     def hold(self, role, key=None):
-        from math_harness.runtime import RATES
-
-        model = self.route(role, key).get("model")
-        return costs.reservation(
-            model,
-            self.reserve,
-            self.raw_tokens or model not in RATES,
-            role in ("referee", "priority", "scout"),
-        )
+        return policy.hold(self, role, key)
 
     def downstream(self, role="worker", step=""):
-        formal = (
-            ["specification", "equivalence", "development", "equivalence"]
-            if self.lean_modules
-            else ["formal", "equivalence"]
-            if self.lean
-            else []
-        )
-        written = ["referee", "check", "priority", "integrate"]
-        if self.automatic and (
-            role in ("scout", "assessor", "discovery_repair")
-            or role == "priority"
-            and step.startswith("before")
-        ):
-            # Discovery must leave at least a worker, clearance and a review path.
-            workers = self.hold("worker") + (
-                self.hold("worker", "blind") if self.blind else 0
-            )
-            clearance = self.hold("priority") if role != "priority" else 0
-            return workers + clearance + self.downstream()
-        if role in ("worker", "synthesis", "solve"):
-            tail = written + formal
-        elif role in ("referee", "check", "integrate") or (
-            role == "priority" and step.startswith("refresh")
-        ):
-            tail = written[written.index(role) + 1 :] + formal
-        elif role == "specification":
-            tail = formal[1:]
-        elif step == "lean-spec-check":
-            tail = formal[2:]
-        elif role in ("formal", "development", "lean_patch"):
-            tail = ["equivalence"]
-        else:
-            tail = []
-        return sum(self.hold(r) for r in tail)
+        return policy.downstream(self, role, step)
 
     def review_usd(self):
         try:
@@ -283,11 +243,7 @@ def new_budget(cfg, name, *, window_path=None):
     )
     if cfg.new_usage_window:
         budget.window.request_new_window()
-    budget.discovery_limit = cfg.discovery_cap
-    budget.campaign_cap = cfg.campaign_cap
-    if cfg.automatic:
-        budget.proof_reserve = 4 + cfg.formal_calls + (2 if cfg.blind else 1)
-        budget.token_reserve = cfg.reserve * budget.proof_reserve
+    budget.configure(cfg)
     return budget
 
 

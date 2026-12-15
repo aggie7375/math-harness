@@ -85,19 +85,8 @@ def campaign(
             print(job, result, run.dir / "dossier.md")
             index += 1
             if continuous or index < len(unique) * cycles:
-                if cfg.automatic and budget.capacity(cfg.reserve, discovery=True) < 1:
-                    break
-                minimum = (
-                    (0 if cfg.automatic else 3 if cfg.profile else 2)
-                    + max(1, int(cfg.blind) * 2)
-                    + 4
-                    + cfg.formal_calls
-                )
-                if (
-                    budget.capacity(cfg.reserve) < minimum
-                    and not (
-                        cfg.home / (name + "-" + str(index + 1)) / "run.json"
-                    ).exists()
+                if not budget.next_target(
+                    (cfg.home / (name + "-" + str(index + 1)) / "run.json").exists()
                 ):
                     print("Stopping before another target. Review capacity reserved.")
                     break

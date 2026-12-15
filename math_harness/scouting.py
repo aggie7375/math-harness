@@ -20,6 +20,8 @@ Before spending time on follow-ups, check for a plausible route and a difficulty
 Only exclude for resolution when a claim clearly covers the whole question. Keep special cases, partial progress and uncertain overlap for independent review. Avoid supplied identities. Summarize exclusions. Use scope=discovery, select with viable leads or skip with an empty list."""
 DETAIL = ("impact", "attack", "family", "rationale", "ratings")
 URL = r"^https?://[^/\s]+/[^\s<>]*$"
+EXACT = """Set scope=exact. Assess only the requested published question regardless of difficulty. Never weaken or substitute. Verify the versioned primary URL, source-id#statement-number/subpart identity, definitions and quantifiers. Use supplied follow-up abstracts. Skip unverified targets and known full solution claims. Refer ambiguous claims to review. Explain impact, a self-contained attack, refutation criteria and partial cases. Rate each factor independently from 0 (negligible barrier) to 100 (severe), ignoring band fit. Justify with obstacles, progress and methods. Choose the most specific family. Select a viable candidate or skip with []. Explain exclusions in comparison."""
+
 LEADS = """Find up to three distinct published questions fitting the request and profile.
 Use a short search and verify each statement at the primary source. Return a durable
 source-id#statement/subpart, one plain versioned HTTP(S) URL and the exact statement with
@@ -63,12 +65,14 @@ def plain_url(text):
     return text
 
 
-def contract(role, inputs):
+def contract(role, inputs, *, brief=False):
     full, prompt = profiles.contract("scout", schema("scout"))
     fields = full["properties"]["candidates"]["items"]["properties"]
     fields["primary"]["pattern"] = URL
     if role == "scout":
         if inputs.get("specific_request"):
+            if brief:
+                prompt = EXACT
             full["properties"]["candidates"]["maxItems"] = 1
             if part := inputs.get("locator", {}).get("part"):
                 prompt += f" Preserve the requested part ({part}) in the statement and in the identity immediately after the problem number, using parentheses. Never substitute another part."

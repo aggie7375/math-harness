@@ -220,7 +220,7 @@ def formalize(run, target, draft):
         if (
             i
             and not (run.dir / f"lean-{i}.json").exists()
-            and run.budget.capacity(run.cfg.reserve) < 2
+            and not run.budget.authorize("formal")
         ):
             raise BudgetExhausted(
                 "Reserve room for the Lean repair and statement comparison"

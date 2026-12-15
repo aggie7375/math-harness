@@ -5,7 +5,6 @@ import threading
 
 from math_harness import (
     completion,
-    costs,
     deductions,
     discovery,
     dispatch,
@@ -57,7 +56,7 @@ class Run:
         self.dir = cfg.home / name
         self.dir.mkdir(parents=True, exist_ok=True)
         self.budget = budget or new_budget(cfg, name)
-        self.budget.downstream = cfg.downstream
+        self.budget.configure(cfg, investigation=True)
         self.store = self.budget.store
         self.provider = provider
         self.topic = topic
@@ -85,6 +84,10 @@ class Run:
                 not (self.dir / "run.json").exists()
                 or (self.dir / "proof-v2.json").is_file()
             )
+        )
+        self.compact_prompts = self.coordinated and (
+            not (self.dir / "run.json").exists()
+            or (self.dir / "prompts-v2.json").is_file()
         )
         self.enhanced = bool(
             self.coordinated
@@ -130,23 +133,7 @@ class Run:
         return self.cfg.route(role, key)
 
     def affordable(self, routes, role="worker"):
-        """Size a fresh batch using the same campaign holds as the atomic guard."""
-        if self.budget.cost_cap is None:
-            return len(routes)
-        try:
-            with self.store.db() as db:
-                free = (
-                    self.budget.cost_cap
-                    - costs.committed(db, self.budget.name)
-                    - self.cfg.downstream()
-                )
-            for i, route in enumerate(routes):
-                free -= self.cfg.hold(role, route)
-                if free < 0:
-                    return i
-            return len(routes)
-        except ValueError as exc:
-            raise Pause(str(exc)) from exc
+        return self.budget.authorize(role, routes)
 
     def ask(self, step, role, route=None, **inputs):
         return dispatch.dispatch(self, step, role, route, inputs, agent)
@@ -186,6 +173,8 @@ class Run:
                 write(self.dir / "discovery-v2.json", dict(version=2))
             if self.coordinated:
                 write(self.dir / "proof-v2.json", dict(version=2))
+            if self.coordinated and self.compact_prompts:
+                write(self.dir / "prompts-v2.json", dict(version=2))
             if self.enhanced and self.coordinated:
                 write(self.dir / "research-v3.json", dict(version=3))
             if self.knowledge:
@@ -501,11 +490,8 @@ class Run:
                     return "blocked", "Repeated review objection"
             elif n == cfg.repairs:
                 return "blocked", "Repair allowance exhausted."
-            minimum = 5 + cfg.formal_calls
-            if (
-                not (self.dir / f"repair-{n}.json").exists()
-                and self.budget.capacity(cfg.reserve) < minimum
-            ):
+            receipt = self.dir / f"repair-{n}.json"
+            if not receipt.exists() and not self.budget.authorize("solve"):
                 raise BudgetExhausted(
                     "Preserving incomplete draft. Insufficient room for repair and independent checks."
                 )
@@ -581,7 +567,7 @@ class Run:
             if (
                 not cfg.lean_modules
                 and not (self.dir / "lean-0.json").exists()
-                and self.budget.capacity(cfg.reserve) < 2
+                and not self.budget.authorize("formal")
             ):
                 raise BudgetExhausted(
                     "Written review complete. Reserve two calls for Lean and statement comparison."

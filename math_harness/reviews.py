@@ -13,7 +13,7 @@ def plan(run, n):
         return False, "worker limit"
     if cfg.usage_cap or cfg.cost_cap or cfg.tokens:
         return False, "usage, cost or token guard"
-    if run.budget.capacity(cfg.reserve) < 5 + cfg.formal_calls:
+    if not run.budget.authorize("worker"):
         return False, "preserve downstream capacity"
     if cfg.review_schedule == "adaptive":
         routes = {

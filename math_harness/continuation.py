@@ -236,7 +236,7 @@ def extend(args):
                 or report["tokens_charged"] != usage["tokens_charged"]
             ):
                 raise ValueError("Ledger and checkpoint disagree")
-            if budget.capacity(cfg.reserve) <= 4 + cfg.formal_calls:
+            if budget.slots() < 1:
                 raise Pause(
                     "Raise cumulative --cap or --tokens to reserve review capacity"
                 )

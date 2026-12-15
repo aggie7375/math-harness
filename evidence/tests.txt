@@ -55,6 +55,12 @@ test_reported_model_beats_configured_price (tests.test_costs.CostTests.test_repo
 test_simulated_and_empty_runs (tests.test_costs.CostTests.test_simulated_and_empty_runs) ... ok
 test_timeout_preserves_search_fees (tests.test_costs.CostTests.test_timeout_preserves_search_fees) ... ok
 test_unknown_costs_keep_known_components (tests.test_costs.CostTests.test_unknown_costs_keep_known_components) ... ok
+test_compact_clearance_keeps_inputs_and_contract (tests.test_credit_policy.CreditPolicy.test_compact_clearance_keeps_inputs_and_contract) ... ok
+test_exact_optional_repetitions_only (tests.test_credit_policy.CreditPolicy.test_exact_optional_repetitions_only) ... ok
+test_exact_prompt_rechecked_inside_reservation (tests.test_credit_policy.CreditPolicy.test_exact_prompt_rechecked_inside_reservation) ... ok
+test_repeated_queries_preserve_coverage (tests.test_credit_policy.CreditPolicy.test_repeated_queries_preserve_coverage) ... ok
+test_scout_needs_assessment_clearance_and_proof (tests.test_credit_policy.CreditPolicy.test_scout_needs_assessment_clearance_and_proof) ... ok
+test_shared_review_path (tests.test_credit_policy.CreditPolicy.test_shared_review_path) ... ok
 test_batch_assessment_salvages_good_sibling (tests.test_discovery.Discovery.test_batch_assessment_salvages_good_sibling) ... ok
 test_conflicts_quarantined_even_when_sibling_malformed (tests.test_discovery.Discovery.test_conflicts_quarantined_even_when_sibling_malformed) ... ok
 test_exact_locator_rejects_substitution (tests.test_discovery.Discovery.test_exact_locator_rejects_substitution) ... ok
@@ -334,6 +340,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 333 tests in 33.914s
+Ran 339 tests in 33.894s
 
 OK

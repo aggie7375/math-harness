@@ -10,6 +10,14 @@ python3 harness.py --plan --topic "Open questions in graph theory"
 
 **A launch cap is a hard count of worker processes. A token allowance is an estimate.** One worker can make several inference or search requests. Usage arrives after execution, so active calls can exceed the remaining token allowance. Set provider spending limits separately if you need a fixed monetary ceiling.
 
+## How a launch is authorized
+
+[Budget](../math_harness/budget.py) owns the route prices, campaign limits and remaining review steps. The scheduler uses `slots` to size work and `authorize` to price a proposed route or batch in order. The result is a forecast. A saved batch cannot spend an earlier forecast.
+
+Before dispatch, `begin` checks the optional account window and deadline, then checks the ledger inside a SQLite write transaction. It includes pending siblings, the actual message reservation and one shared allowance for the remaining reviews. A large prompt can therefore stop a launch even after a successful forecast. A fresh automatic scout must also leave room for assessment and initial clearance. A saved response bypasses fresh dispatch.
+
+[Accounting](../math_harness/accounting.py) settles the ticket from telemetry or retains the reservation when measurements are missing. [Reconciliation](../math_harness/ledger.py) compares receipts with the ledger. [Performance reports](../math_harness/performance.py) summarize the evidence. Standalone budget clients can still reserve individual calls. Attaching a budget to a run activates the investigation review path.
+
 ## Choose a profile
 
 | Profile | Target difficulty | Concurrent workers | Strategies | Solver launches | Depth | Draft repairs | Investigation launches |
@@ -73,7 +81,7 @@ Use a [priced model](#rates-and-assumptions). With no routes or model specified,
 
 The plan reports `review_reserve_usd` for the referee, independent checker, literature refresh and integration. It adds two calls for single-declaration Lean or four for modular Lean. With 8,000 weighted units per role at Astra rates, these floors are $1.30, $1.94 and $2.58 respectively. The written review includes two search fees. A missing price produces a null plan estimate. The reserve is a projection and is never charged as a launch.
 
-Under `--cost-cap`, automatic discovery also protects initial clearance and a first solver attempt, plus a blind worker when required. Before saving a fresh batch the scheduler narrows it to an affordable prefix in priority order. A complete candidate can bypass optional synthesis if the reserve would be consumed. Repairs must leave room for another review. The atomic launch check counts settled estimates, concurrent holds, the current prompt reservation and one shared allowance for remaining mandatory calls. The allowance shrinks as review steps complete. Cached responses need no new reservation.
+Under `--cost-cap`, a fresh automatic scout also protects assessment, initial clearance and a first solver attempt, plus a blind worker when required. Before saving a fresh batch the scheduler narrows it to an affordable prefix in priority order. A complete candidate can bypass optional synthesis if the reserve would be consumed. Repairs must leave room for another review. The atomic launch check counts settled estimates, concurrent holds, the current prompt reservation and one shared allowance for remaining mandatory calls. The allowance shrinks as review steps complete. Cached responses need no new reservation.
 
 Inspect `usage.json` → `cost_guard.review_reserve_usd` for the full review estimate. Future prompt lengths, extra searches, unsuccessful reviews, renewed clearance and repeated Lean repairs are unknown. A successful check cannot guarantee completion under a cap. Call, token and account guards remain independent.
 
@@ -217,17 +225,25 @@ Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy an
 
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
-| Existing resolution found at the first source check | 2 | 6,089 |
-| Two branches, first draft accepted | 10 | 29,673 |
-| First draft rejected and repaired | 12 | 34,329 |
-| Same repair with the full literature checklist | 12 | 43,387 |
+| Existing resolution found at the first source check | 2 | 5,659 |
+| Two branches, first draft accepted | 10 | 27,523 |
+| First draft rejected and repaired | 12 | 31,749 |
+| Same repair with the full literature checklist | 12 | 40,807 |
 | Completed investigation resumed | 0 | 0 |
-| Same target selected under another name | 1 | 2,489 |
-| Balanced, three immediate candidates | 9 | 26,123 |
-| Balanced, proof-bearing brief and two immediate candidates | 8 | 23,485 |
+| Same target selected under another name | 1 | 2,274 |
+| Balanced, three immediate candidates | 9 | 24,188 |
+| Balanced, proof-bearing brief and two immediate candidates | 8 | 21,765 |
 
 The last two scenarios use the same scripted candidate. The guided opening avoids one launch and retains both written reviews. This comparison tests scheduling on a known example. It cannot predict live credit savings or solve rates.
 
-Compared with the previous snapshot, the revised literature prompt and assessment format reduced the early stop by 46 prompt bytes and each completed example by 60. Launch counts stayed the same. Actual requests may carry additional evidence and the measurement excludes the response schema.
+Across all eight scenarios, the same 54 launches used 153,965 UTF-8 prompt bytes, down from 165,575 at `fc97fa2` (7.0%). Steps, cache hits and outcomes were unchanged. The scripts exclude live searches and schema overhead.
 
 The compact checklist saved 9,058 prompt bytes in the repair example. This measures input size only. Use `--full-venues` for the [detailed search protocol](../resources/prior-art-venues.md) when coverage matters more than prompt length.
+
+### Literature replay
+
+For the archived #1082(i) rerun, we reconstructed the two original messages byte for byte with the legacy settings, then changed only prompt wording. The scout went from 10,005 to 9,366 bytes and the reviewer from 12,089 to 11,098. Total input text shrank by 1,630 bytes (7.4%). Both JSON inputs and response contracts were unchanged. This comparison isolates wording and retains the historical evidence contract. New investigations still use current comparison rules.
+
+All 13 automatic registry requests were distinct under the existing source-specific query rules. Separately, the workers reported 37 web actions, including seven unclassified actions. One page open matched an earlier open in the same launch. The receipt cannot establish whether it was a necessary retry. We found no defensible reduction in that run's web count. A [controlled duplicate-query test](../tests/test_credit_policy.py) reduces 13 potential lookups to five when every query is identical, preserving ranked hits, gaps and the screening decision. This tests the existing registry deduplication rule only.
+
+Provider-side context, cached tokens, live search coverage, credit savings and solving performance require matched live measurements. The archived rerun stopped before proof search.

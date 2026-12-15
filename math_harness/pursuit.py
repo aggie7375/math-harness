@@ -197,7 +197,7 @@ def pursue(run, inputs, prior):
                 and not (run.dir / "attempts" / (step + ".json")).exists()
             ):
                 # Avoid paying for leads when the remaining slots cannot assess and review one.
-                if run.budget.capacity(cfg.reserve, discovery=True) < 3:
+                if not run.budget.authorize("scout"):
                     raise BudgetExhausted(
                         "Insufficient discovery capacity for a scout, assessment and review"
                     )

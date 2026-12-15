@@ -74,6 +74,8 @@ The [novelty tests](../tests/test_novelty.py) simulate scholarly and GitHub resp
 
 The [profile tests](../tests/test_profiles.py) use local substitutes for models, account readings and public indexes. They verify the decision rules. Predictive accuracy and the savings from early stopping require independently reviewed research data.
 
+The [credit policy tests](../tests/test_credit_policy.py) check shared review reserves, the exact message size at dispatch, automatic discovery boundaries, prompt contracts and repeated registry queries. See the [offline measurements](credits.md#offline-dispatch-audit).
+
 The [budget tests](../tests/test_budgets.py) cover cache weighting, raw token accounting, concurrent launches, resumption, missing readings, resets and interruption of an active process. They use simulated account readings.
 
 The [API cost tests](../tests/test_costs.py) use recorded token totals and simulated search events to verify pricing, duplicate detection, interrupted launches, queue totals, historical ledgers and resumption. They check the standard API estimate independently of any provider invoice.
@@ -115,7 +117,7 @@ Inspect [the example declaration](../evidence/Candidate.lean) and [its verificat
 | `formal_verification` | When requested, enforce the Lean budget and verification checks above. A failed proof or statement comparison stops the handoff. |
 | `human_review` | Record the approved handoff for inspection. The demo retains the outcome `demo_complete`. |
 
-[Prompt construction](../math_harness/prompts.py) produces the message, schema, route and cache key without launching a worker. [Dispatch](../math_harness/dispatch.py) validates cached evidence before reuse. Fresh work passes the stop, renewal and telemetry checks and reserves a ticket through [Budget](../math_harness/runtime.py). Accounting closes the ticket even if the worker fails validation. Discovery retains its repair path, and the literature gate still examines saved assessments before search.
+[Prompt construction](../math_harness/prompts.py) produces the message, schema, route and cache key without launching a worker. [Dispatch](../math_harness/dispatch.py) validates cached evidence before reuse. Fresh work passes the stop, renewal and telemetry checks and reserves a ticket through [Budget](../math_harness/budget.py). Accounting closes the ticket even if the worker fails validation. Discovery retains its repair path, and the literature gate still examines saved assessments before search.
 
 [Completion](../math_harness/completion.py) writes the dossier, results and status for a terminal decision. An interrupted session records its reason in `pause.json` and preserves the original error. Both paths save usage and performance reports. A successful retry archives the previous pause. Incompatible settings fail before a session starts, preserving the saved job.
 

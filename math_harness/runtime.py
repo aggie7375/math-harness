@@ -1,4 +1,4 @@
-"""Durable budget, reusable evidence, and isolated agent processes."""
+"""Durable evidence storage, isolated agent processes and legacy runtime imports."""
 
 import contextlib
 import json
@@ -11,45 +11,20 @@ import time
 from pathlib import Path
 
 from math_harness import costs, deductions
+from math_harness.accounting import RATES as RATES
+from math_harness.accounting import charge as charge
+from math_harness.budget import DISCOVERY_SQL as DISCOVERY_SQL
+from math_harness.budget import Budget as Budget
 from math_harness.common import (
     POLL_SECONDS,
-    BudgetExhausted,
     Pause,
     encode,
     stamp,
 )
+from math_harness.common import BudgetExhausted as BudgetExhausted
 from math_harness.common import digest as digest
 from math_harness.common import lock as lock
 from math_harness.common import write as write
-
-# Keep the accounting rule identical for admission, reports and resume.
-DISCOVERY_SQL = "(role IN ('scout','assessor','discovery_repair') OR (role='priority' AND step LIKE 'before%'))"
-
-
-# Published standard Codex rates in credits per million tokens.
-# A unit is the cost of one Astra output token. Round up once per call.
-RATES = {
-    "gpt-6.3-astra": (200, 10, 1000),
-    "gpt-6.2-astra": (200, 10, 1000),
-    "gpt-6.2-sol": (50, 2.5, 250),
-}
-
-
-def charge(usage, model):
-    inp, cached, out = (
-        usage.get(k, 0)
-        for k in ("input_tokens", "cached_input_tokens", "output_tokens")
-    )
-    if model not in RATES:
-        return inp + out
-    normal, discount, output = RATES[model]
-    # Rates use half-credit increments. Keep the ceiling exact even for large totals.
-    cost = (
-        (inp - cached) * int(2 * normal)
-        + cached * int(2 * discount)
-        + out * int(2 * output)
-    )
-    return (cost + 1999) // 2000
 
 
 class Store:
@@ -167,256 +142,6 @@ class Store:
             uncertain=sum(r["state"] != "measured" for r in rows),
             records=rows,
         )
-
-
-class Budget:
-    def __init__(
-        self,
-        store,
-        name,
-        cap,
-        tokens,
-        seconds,
-        parallel,
-        timeout,
-        usage_cap=None,
-        raw=False,
-        window_path=None,
-        cost_cap=None,
-    ):
-        self.store, self.name, self.cap, self.tokens, self.parallel, self.timeout = (
-            store,
-            name,
-            cap,
-            tokens,
-            parallel,
-            timeout,
-        )
-        path = window_path or store.path.parent / (name + ".window.json")
-        if path.exists() and usage_cap is None:
-            raise Pause("Resume with the original --usage-cap")
-        self.window = None
-        if usage_cap is not None:
-            from math_harness.meter import Window
-
-            self.window = Window(path, usage_cap)
-        self.raw = raw
-        self.cost_cap = cost_cap
-        with self.store.db() as db:
-            self.start_ticket = db.execute(
-                "SELECT coalesce(max(id),0) FROM calls"
-            ).fetchone()[0]
-            prior = db.execute(
-                "SELECT tokens,cost_cap FROM limits WHERE campaign=?", (name,)
-            ).fetchone()
-            if prior:
-                if prior["tokens"] is not None and tokens is None:
-                    raise Pause("Keep --tokens on a guarded campaign")
-                if prior["cost_cap"] is not None and cost_cap is None:
-                    raise Pause("Keep --cost-cap on a guarded campaign")
-        self.discovery_limit = None
-        self.campaign_cap = None
-        self.downstream = None
-        self.proof_reserve = 0
-        self.token_reserve = 0
-        self.deadline = time.monotonic() + seconds if seconds is not None else None
-
-    def remaining(self):
-        if self.deadline is None:
-            return self.timeout
-        left = int(self.deadline - time.monotonic())
-        if left < 1:
-            raise BudgetExhausted("Wall clock limit reached")
-        return min(left, self.timeout)
-
-    def counts(self, db):
-        return db.execute(
-            f"""SELECT count(*),coalesce(sum(charged),0),
-            coalesce(sum(CASE WHEN {DISCOVERY_SQL} THEN 1 ELSE 0 END),0)
-            FROM calls WHERE campaign=?""",
-            (self.name,),
-        ).fetchone()
-
-    def available(self, counts, discovery=False):
-        total, _, used = counts
-        limit = float("inf") if self.cap is None else self.cap
-        if self.discovery_limit is None:
-            return limit - total
-        slots = self.discovery_limit - used if discovery else limit - (total - used)
-        if discovery and limit - (total - used) < self.proof_reserve:
-            return 0
-        return (
-            min(
-                slots,
-                self.campaign_cap - total - (self.proof_reserve if discovery else 0),
-            )
-            if self.campaign_cap
-            else slots
-        )
-
-    def capacity(self, reserve, *, discovery=False):
-        with self.store.db() as db:
-            counts = self.counts(db)
-        slots = self.available(counts, discovery)
-        return (
-            min(
-                slots,
-                (self.tokens - counts[1] - (self.token_reserve if discovery else 0))
-                // reserve,
-            )
-            if self.tokens is not None
-            else slots
-        )
-
-    def free(self):
-        return self.capacity(1)
-
-    def begin(self, job, step, role, model, message, reserve):
-        if self.window:
-            self.window.start(step)
-        try:
-            return self._reserve(job, step, role, model, message, reserve)
-        except BaseException:
-            if self.window:
-                self.window.finish(step)
-            raise
-
-    def _reserve(self, job, step, role, model, message, reserve):
-        self.remaining()
-        with self.store.db() as db:
-            db.execute("BEGIN IMMEDIATE")
-            counts = self.counts(db)
-            used = counts[1]
-            discovery = role in ("scout", "assessor", "discovery_repair") or (
-                role == "priority" and step.startswith("before")
-            )
-            if self.available(counts, discovery) <= 0:
-                if (
-                    self.discovery_limit
-                    and discovery
-                    and counts[2] >= self.discovery_limit
-                ):
-                    raise BudgetExhausted("Discovery launch cap reached")
-                raise BudgetExhausted("Campaign call cap reached")
-            prior = db.execute(
-                "SELECT tokens,cost_cap FROM limits WHERE campaign=?", (self.name,)
-            ).fetchone()
-            if prior and (
-                (prior[0] is not None and self.tokens is None)
-                or (prior[1] is not None and self.cost_cap is None)
-            ):
-                raise Pause("Cannot remove a saved campaign guard")
-            if (
-                self.tokens is not None
-                and used + reserve + (self.token_reserve if discovery else 0)
-                > self.tokens
-            ):
-                raise BudgetExhausted(
-                    "Insufficient token allowance for another reservation"
-                )
-            if self.cost_cap is not None:
-                try:
-                    if db.execute(
-                        "SELECT 1 FROM calls WHERE campaign=? AND state='pending' AND id<=?",
-                        (self.name, self.start_ticket),
-                    ).fetchone():
-                        raise Pause(
-                            "Incomplete launch from an earlier invocation prevents cost accounting"
-                        )
-                    hold = costs.reserve(
-                        db,
-                        self.name,
-                        self.cost_cap,
-                        model,
-                        role,
-                        reserve,
-                        self.raw or model not in RATES,
-                        role in ("scout", "priority", "referee"),
-                        self.downstream(role, step) if self.downstream else 0,
-                    )
-                except ValueError as e:
-                    if str(e).startswith("Cost cap reached"):
-                        raise BudgetExhausted(str(e)) from e
-                    raise Pause(str(e)) from e
-            db.execute(
-                "INSERT OR REPLACE INTO limits VALUES(?,?,?)",
-                (self.name, self.tokens, self.cost_cap),
-            )
-            ticket = db.execute(
-                """INSERT INTO calls(campaign,job,step,role,model,started,state,charged,reserve,prompt_bytes)
-                VALUES (?,?,?,?,?,?,'pending',?,?,?)""",
-                (
-                    self.name,
-                    job,
-                    step,
-                    role,
-                    model,
-                    stamp(),
-                    reserve,
-                    reserve,
-                    len(message.encode()),
-                ),
-            ).lastrowid
-            if self.cost_cap is not None:
-                db.execute("INSERT INTO cost_holds VALUES(?,?)", (ticket, hold))
-            return ticket
-
-    def end(
-        self,
-        ticket,
-        start,
-        usage,
-        external=False,
-        *,
-        web=False,
-        synthetic=False,
-        failure=None,
-        purpose=None,
-    ):
-        with self.store.db() as db:
-            reserve, model, step = db.execute(
-                "SELECT reserve, model, step FROM calls WHERE id=?", (ticket,)
-            ).fetchone()
-            keys = ("input_tokens", "cached_input_tokens", "output_tokens")
-            inp, cache, out = (usage.get(k, 0) for k in keys)
-            measured = (
-                all(type(n) is int and n >= 0 for n in (inp, cache, out))
-                and inp > 0
-                and out > 0
-                and cache <= inp
-            )
-            api_cost = costs.estimate(model, usage, web=web, synthetic=synthetic)
-            db.execute(
-                "INSERT INTO telemetry VALUES(?,?)",
-                (
-                    ticket,
-                    encode(dict(costs.telemetry(usage, web, failure), purpose=purpose)),
-                ),
-            )
-            db.execute(
-                "INSERT INTO api_costs(ticket,snapshot) VALUES(?,?)",
-                (ticket, encode(api_cost)),
-            )
-            db.execute(
-                "UPDATE calls SET duration=?,state=?,charged=?,input=?,cached=?,output=? WHERE id=?",
-                (
-                    round(time.monotonic() - start, 3),
-                    "measured" if measured else "unknown",
-                    charge(usage, None if self.raw or external else model)
-                    if measured
-                    else reserve,
-                    inp if measured else None,
-                    cache if measured else None,
-                    out if measured else None,
-                    ticket,
-                ),
-            )
-        if self.window:
-            self.window.finish(step)
-        return measured
-
-
-
 
 
 def process(cmd, root, timeout, stdin="", env=None, monitor=None):

@@ -166,7 +166,7 @@ def launch(run, request, agent):
     start = time.monotonic()
     usage = {}
     failure = None
-    reserve = max(cfg.reserve, len(message.encode()) // 3 + 2000)
+    reserve = run.budget.message_reserve(message)
     ticket = run.budget.begin(
         run.name, step, role, model.get("model") or "default", message, reserve
     )

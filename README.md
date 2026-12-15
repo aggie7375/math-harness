@@ -52,7 +52,7 @@ Economy allows up to five fresh rounds of three leads. Balanced allows eight of 
 
 For a recognized specific conjecture, the scout assesses that question alone. Put the subpart next to the number, as in `Erdős Problem #1082(i)`. [Subpart screening](docs/novelty.md#numbered-subparts) keeps sibling results available for comparison without treating them as solutions to the requested part. The [literature validator](docs/knowledge.md#literature-comparisons) checks supplied claims and new reviewer findings together and records local corrections. A difficulty mismatch is reported without changing the target. Difficulty scores are estimates of obstacles.
 
-The solver limits in the table are the defaults. To let the director spend up to two more solver attempts on productive branches, add `--adaptive-extra 2` to the plan and run. The [budget rules](docs/credits.md) still protect review capacity and enforce the existing launch limits.
+The solver limits in the table are the defaults. To let the director spend up to two more solver attempts on productive branches, add `--adaptive-extra 2` to the plan and run. The [budget policy](docs/credits.md#how-a-launch-is-authorized) checks campaign limits and reserves written and formal review capacity before dispatch. The [offline audit](docs/credits.md#offline-dispatch-audit) compares prompt sizes and launch counts.
 
 ## Keep working on one conjecture
 

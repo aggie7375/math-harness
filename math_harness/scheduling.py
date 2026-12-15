@@ -154,10 +154,7 @@ def lemma(tree, n, a):
     if not gate.exists():
         if tree.total < tree.replay_until:
             raise Pause("Missing lemma allocation")
-        room = (
-            tree.r.budget.capacity(tree.r.cfg.reserve)
-            >= 6 + tree.r.cfg.formal_calls + tree.reserved
-        )
+        room = tree.r.budget.slots() >= 2 + tree.reserved
         if room and tree.current_policy:
             routes = ["lemma", tree.worker_route(n)]
             room = tree.r.affordable(routes) == len(routes)
@@ -183,7 +180,7 @@ def maybe_extra(tree):
     if not path.exists():
         if tree.total < tree.replay_until:
             raise Pause("Missing historical allocation")
-        room = tree.r.budget.capacity(tree.r.cfg.reserve) > 4 + tree.r.cfg.formal_calls
+        room = tree.r.budget.slots() > 0
         write(path, dict(granted=room, eligible=eligible))
     saved = json.loads(path.read_text())
     if saved["eligible"] != eligible or not saved["granted"]:
@@ -266,9 +263,7 @@ def batch(tree):
     else:
         if tree.total < tree.replay_until:
             raise Pause("Missing historical batch")
-        spare = tree.r.budget.capacity(tree.r.cfg.reserve) - (
-            4 + tree.r.cfg.formal_calls
-        )
+        spare = tree.r.budget.slots()
         if spare < 1:
             raise BudgetExhausted(
                 "Reserve capacity for a draft and its mandatory review steps"
@@ -301,9 +296,7 @@ def batch(tree):
         if missing:
             if tree.campaign:
                 tree.campaign.fresh()
-            free = (
-                tree.r.budget.capacity(tree.r.cfg.reserve) - 4 - tree.r.cfg.formal_calls
-            )
+            free = tree.r.budget.slots()
             if free < len(missing) or (
                 tree.current_policy and admission(tree, missing, free) < len(missing)
             ):
@@ -319,7 +312,7 @@ def batch(tree):
                 start=tree.total,
                 remaining=tree.limit - tree.total,
                 width=tree.width,
-                review_reserve=4 + tree.r.cfg.formal_calls,
+                review_reserve=tree.r.budget.review_reserve,
                 eligible=scores,
                 selected=tree.schedule[-1],
             )

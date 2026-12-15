@@ -565,10 +565,7 @@ class Search:
             suffix = f"-wave-{len(self.campaign.waves)}"
         gate = self.r.dir / ("synthesis-plan" + suffix + ".json")
         if not gate.exists():
-            room = (
-                self.r.budget.capacity(self.r.cfg.reserve) > 4 + self.r.cfg.formal_calls
-            )
-            room = room and bool(self.r.affordable([None], role="synthesis"))
+            room = bool(self.r.affordable([None], role="synthesis"))
             if not room and not candidates:
                 raise BudgetExhausted("Need capacity for synthesis and review")
             write(gate, {"synthesize": room})

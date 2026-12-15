@@ -108,10 +108,9 @@ def develop(run, build, target, draft):
     env = [run.lean.version, run.lean.lib]
     steps = []
 
-    def ask(step, role, reserve, **data):
-        if (
-            not (run.dir / (step + ".json")).exists()
-            and run.budget.capacity(cfg.reserve) < reserve
+    def ask(step, role, **data):
+        if not (run.dir / (step + ".json")).exists() and not run.budget.authorize(
+            role, step=step
         ):
             raise BudgetExhausted(
                 "Preserve capacity for modular Lean and statement review"
@@ -126,7 +125,6 @@ def develop(run, build, target, draft):
         spec = ask(
             "lean-spec" if not errors else f"lean-spec-fix-{len(errors)}",
             "specification",
-            4,
             target=target,
             claim=draft["claim"],
             environment=env,
@@ -158,14 +156,13 @@ def develop(run, build, target, draft):
         proposition=spec["proposition"],
         definitions=spec["definitions"],
     )
-    review = ask("lean-spec-check", "equivalence", 3, **common, readback=statement)
+    review = ask("lean-spec-check", "equivalence", **common, readback=statement)
     if review["decision"] != "pass":
         return "lean_mismatch", review["obligations"]
     available = interfaces(prior["programs"])
     proof = ask(
         "lean-development",
         "development",
-        2,
         target=target,
         draft=draft,
         specification=spec,
@@ -215,7 +212,6 @@ def develop(run, build, target, draft):
             replacement = ask(
                 step,
                 "development",
-                2,
                 environment=env,
                 prior=available,
                 specification=spec,
@@ -241,7 +237,6 @@ def develop(run, build, target, draft):
         patch = ask(
             step,
             "lean_patch",
-            2,
             environment=env,
             prior=available,
             definitions=spec["definitions"],
@@ -281,7 +276,6 @@ def develop(run, build, target, draft):
     decision = ask(
         "equivalence",
         "equivalence",
-        1,
         **common,
         readback=receipt["readback"],
         manifest_sha256=receipt["manifest_sha256"],
