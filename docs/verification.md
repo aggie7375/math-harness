@@ -8,6 +8,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Mathematical routing | Renamed targets, mixed domains, finite answers, invalid inputs, experiment limits and cached receipts | [Domain tests](../tests/test_structures.py) and [benchmark](../evidence/domains.json) |
 | Screening and spending | Query replay with outages, qualifiers, subpart filtering, review holds, cost discrepancies, reranking and experiment routing | [Reliability tests](../tests/test_reliability.py) and [retrieval results](../evidence/retrieval.json) |
 | Mathematical integrity | Corrected inequalities reach referees, aliases share reservations, tampering removes verification credit, dissent blocks formal imports and synthetic handoffs stay isolated | [Integration tests](../tests/test_integrity.py) |
 | Empirical evaluation | Read-only replay, review integrity, held-out difficulty, explicit strategy credit, missing measurements and matched revisions | [Evaluation tests](../tests/test_evaluation.py) and [novelty results](../evidence/novelty.json) |
@@ -55,6 +56,7 @@ python3 audit_costs.py
 python3 replay.py
 python3 -B harness.py --novelty-benchmark
 python3 -B harness.py --retrieval-benchmark
+python3 -B harness.py --domain-benchmark
 ```
 
 The [regression suite](../tests/test_harness.py) skips the real Lean tests unless `LEAN_BIN` is set. Optional Python recipes run when their dependencies are installed. The recorded run used all four optional computation libraries. It did not contact a live model provider or test Linux isolation, Mathlib, Sage, PARI/GP or Wolfram Engine.

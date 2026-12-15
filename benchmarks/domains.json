@@ -1,0 +1,20 @@
+[
+  {"id":"pivot","statement":"Compute determinant of [[0,2],[3,4]].","domain":"linear","probe":"determinant","answer":-6},
+  {"id":"singular","statement":"Determinant: [[1,2,3],[2,4,6],[0,1,2]]","domain":"linear","probe":"determinant","answer":0},
+  {"id":"clockwise","statement":"Orientation of [[0,0],[0,3],[4,0]]","domain":"geometry","probe":"orientation","answer":-12},
+  {"id":"collinear","statement":"Find orientation of [[-1,-1],[0,0],[2,2]]","domain":"geometry","probe":"orientation","answer":0},
+  {"id":"cubes","statement":"Differences: [0,1,8,27,64]","domain":"sequence","probe":"differences","answer":[0,1,6,6,0]},
+  {"id":"alternation","statement":"Differences of [1,-1,1,-1]","domain":"sequence","probe":"differences","answer":[1,-2,4,-8]},
+  {"id":"zero-divisors","statement":"Modular roots of [[-1,0,1],8]","domain":"arithmetic","probe":"modular_roots","answer":[1,3,5,7]},
+  {"id":"obstruction","statement":"Modular roots of [[1,0,1],3]","domain":"arithmetic","probe":"modular_roots","answer":[]},
+  {"id":"digit","statement":"Does the compositional inverse of a digit sum series have prescribed zeros?","domain":"series","probe":"digit_inverse"},
+  {"id":"renamed","statement":"Is G(2r,r) · G(t,i) G(t,i+r)/G(t,r) unimodal?","domain":"enumeration","probe":"q_narayana"},
+  {"id":"other-ratio","statement":"Is G(2r,r) G(t,i) G(t,i+u)/G(t,r) unimodal?","domain":"enumeration","probe":null},
+  {"id":"clauses","statement":"Is this Boolean formula in CNF satisfiable?","domain":"logic","probe":null},
+  {"id":"ramsey","statement":"Bound the clique number of a bipartite graph.","domain":"graph","probe":null},
+  {"id":"jensen","statement":"Show the inequality using convexity.","domain":"inequality","probe":null},
+  {"id":"limits","statement":"Is every continuous map on a compact segment bounded?","domain":"analysis","probe":null},
+  {"id":"moments","statement":"Bound the variance of a random sum.","domain":"probability","probe":null},
+  {"id":"root","statement":"Find the integer roots of a monic polynomial.","domain":"polynomial","probe":null},
+  {"id":"noise","statement":"Compare an inverse map with a digit sum.","domain":null,"probe":null}
+]

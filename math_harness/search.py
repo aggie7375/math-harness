@@ -6,7 +6,7 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from math_harness import deductions, lab, planning, progress
+from math_harness import deductions, lab, planning, progress, structures
 from math_harness.lab import experiment
 from math_harness.roles import STRATEGIES, VARIANTS
 from math_harness.runtime import BudgetExhausted, Pause, digest, encode, write
@@ -217,7 +217,14 @@ class Search:
             for k in n["needs"] + n["children"]
         }
         strategy = n["strategy"]
-        instructions = STRATEGIES[strategy] + " " + VARIANTS[n["variant"]]
+        approach = STRATEGIES[strategy]
+        if self.active and "structure" in self.plan and not key.startswith("blind"):
+            profile = self.plan["structure"]
+            if n["parent"]:
+                profile = structures.recognize(n["task"], self.tools)
+            if method := structures.method(profile, strategy, len(n["history"])):
+                approach = method["guidance"]
+        instructions = approach + " " + VARIANTS[n["variant"]]
         context = dict(
             target=self.target,
             assignment=n["task"] if n["parent"] else "Entire target",
@@ -365,6 +372,18 @@ class Search:
         if self.limit - self.total <= 1 and not n["experiments"]:
             return {}
         text = (self.target["statement"] + " " + n["task"]).casefold()
+        if self.plan.get("recipe_policy") == 3:
+            if len(self.experiments) >= self.r.cfg.experiments:
+                return {}
+            names = set(self.plan.get("structure", {}).get("recipes", []))
+            follow = n.get("answer", {}).get("next_step", "")
+            if n["parent"] or follow:
+                names.update(
+                    structures.recognize(
+                        (n["task"] if n["parent"] else "") + " " + follow, self.tools
+                    )["recipes"]
+                )
+            return {k: self.tools[k] for k in sorted(names & self.tools.keys())}
         if self.plan.get("recipe_policy") == 2:
             if len(self.experiments) >= self.r.cfg.experiments:
                 return {}
@@ -405,6 +424,19 @@ class Search:
         return {k: self.tools[k] for k in sorted(keys & self.tools.keys())}
 
     def prime_experiment(self):
+        if self.plan.get("recipe_policy") == 3:
+            probe = self.plan.get("structure", {}).get("probe")
+            if probe and len(self.experiments) < self.r.cfg.experiments:
+                for key in self.roots:
+                    node = self.nodes[key]
+                    if not key.startswith("blind") and node["strategy"] in (
+                        "counter",
+                        "experiment",
+                    ):
+                        self.test_recipe(node, *probe)
+                        break
+            return
+        # Legacy plans must replay their historical source-specific probes.
         text = re.sub(r"\s+", "", self.target["statement"]).casefold()
         digit = (
             self.r.enhanced

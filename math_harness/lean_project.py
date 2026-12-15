@@ -171,6 +171,8 @@ class Build:
             key = digest(encode([text, [self.keys.get(k) for k in item["imports"]]]))
             if self.keys.get(name) == key:
                 continue
+            # A failed rebuild invalidates the old artifact too.
+            self.keys.pop(name, None)
             self.compiles.append(name)
             write(self.tmp / (name + ".lean"), text)
             write(self.folder / (name + ".lean"), text)

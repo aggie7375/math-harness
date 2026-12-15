@@ -42,13 +42,34 @@ The `reduction` field records the central equation or invariant with its hypothe
 
 Word overlap can suggest a pivot. It cannot veto a repair, close a branch or remove a deduction. Repetition checks retain mathematical punctuation, variable case and negation, and collapse runs of whitespace. Thus `n! = m` differs from `n = m`, and a change from `x = y` to `x != y` can reach the referee. Within a shared task and boundary the planner also recognizes reversed comparisons of single letters or unsigned integer literals. More complex algebraic signatures serve as hints only.
 
+## Recognize mathematical structure
+
+New profiled plans record the recognized domains, eligible recipes and optional initial experiment in `plan.json` under `structure`. The [domain registry](../math_harness/structures.py) reads the frozen statement. Paper IDs still matter for citations, prior work and duplicate detection. They play no part in these new method and experiment choices.
+
+The four calibrated routes keep their budgets and identities. Direct, algebra and counterexample workers receive a concrete tactic in the approach field. For a recurrence, one worker might strengthen the induction hypothesis while another tracks boundary terms in a generating function. For graphs they might use vertex deletion or double counting. The registry also covers linear algebra, plane geometry, formal series, enumeration, Boolean constraints, arithmetic, polynomials, inequalities, analysis and probability. Experiment workers retain their falsification instructions. Mixed targets rotate through matching domains on successive attempts. Children use their own task. Blind workers retain their original approach.
+
+Recognition uses text and notation patterns. A cue suggests a method and confers no mathematical evidence. Check the actual field, hypotheses, quantifiers and allowed parameter ranges. Unknown wording can miss a useful method. An unmatched assignment keeps the general strategy.
+
 ## Try to falsify the target
 
 Counterexample and experimentation workers must report concrete checks, a bounded exclusion or a specific obstruction. The director can quarantine vague method reports. Verify any witness against every hypothesis. A finite pass cannot establish an unbounded assertion.
 
-The `digit_runs` recipe takes `[prime, degree]` for primes from 2 to 97 and degrees 1 to 256. It inverts the digit-sum series and measures zeros and constant nonzero runs from index zero through the supplied degree, inclusive. For primes above three it also reports the first run exceeding the bound (p+3)/2, if any. A matching Merta 2.16 target can prime a counterexample or experiment branch with `[7,128]`. The existing 2.15 and q-Narayana checks remain separate. Receipts count toward the experiment limit and replay locally.
+The `digit_runs` recipe takes `[prime, degree]` for primes from 2 to 97 and degrees 1 to 256. It inverts the digit-sum series and measures zeros and constant nonzero runs from index zero through the supplied degree, inclusive. For primes above three it also reports the first run exceeding the bound (p+3)/2, if any. For a digit-sum compositional inverse with a run question, the initial sample uses `[7,128]`. A zero question uses `digit_inverse` with `[7,96]`. A unimodality question with the matching Gaussian quotient can trigger a 729-triple box, including when the three indices are consistently renamed. These are exploratory samples. Verify that the series, characteristic or quotient actually matches the question before using a receipt. A name alone never triggers these samples.
 
-New coordinated plans record `recipe_policy=2`. Available recipes are selected from the statement, current task and proposed next step. Mixed problems can receive several relevant tools. For example, a graph polynomial with a Boolean encoding may need graph, algebra and SAT checks. Unmatched topics receive an empty menu. Equivalent integer factoring adapters are offered one at a time, preferring PARI/GP, Sage and then Wolfram. Exhausting the experiment allowance removes the menu. Existing plans retain the original selection rules so cached prompts remain reproducible. The allowed operations, finite bounds and validation rules are unchanged.
+New plans use `recipe_policy=3`. The initial probe uses at most one experiment slot on an eligible nonblind counterexample or experiment branch. Replays reuse the receipt. The statement, branch task and proposed next step can contribute to the menu. Exhausting the experiment allowance removes it. Equivalent integer factoring adapters are offered one at a time, preferring PARI/GP, Sage and then Wolfram. Older plans retain their selection rules and cached prompts.
+
+### Add a bounded experiment
+
+Register a trusted Python function in [lab.py](../math_harness/lab.py) with `@recipe(name, description, validate)`. Use a unique name and a validator that rejects malformed inputs, booleans and oversized work before computation. The controller and isolated runner share the declaration. Jobs cannot load plugins or supply code. Associate the name with a domain in [structures.py](../math_harness/structures.py), add positive and near-miss examples, and test both validation and subprocess output.
+
+| Recipe | Input | Result |
+|---|---|---|
+| `determinant` | Square integer matrix of order 1–12 | Exact signed determinant by fraction-free elimination |
+| `orientation` | Three planar integer points in order | Signed double area, zero for collinearity |
+| `differences` | 1–64 integer terms | First entry at each order of the forward difference table, starting at order zero |
+| `modular_roots` | 1–18 polynomial coefficients in ascending order and modulus 2–256 | All zero residues, including for composite moduli |
+
+Entries have absolute value at most one million. An explicit request such as `Compute determinant of [[0,2],[3,4]]` can seed a validated finite input. The literal parser accepts the recipe name with spaces in place of underscores and a single JSON array. It leaves ambiguous prose to the worker. A finite difference pattern alone gives no continuation theorem.
 
 ## Select a draft
 

@@ -218,16 +218,16 @@ Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy an
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
 | Existing resolution found at the first source check | 2 | 6,135 |
-| Two branches, first draft accepted | 10 | 29,755 |
-| First draft rejected and repaired | 12 | 34,411 |
-| Same repair with the full literature checklist | 12 | 43,469 |
+| Two branches, first draft accepted | 10 | 29,733 |
+| First draft rejected and repaired | 12 | 34,389 |
+| Same repair with the full literature checklist | 12 | 43,447 |
 | Completed investigation resumed | 0 | 0 |
 | Same target selected under another name | 1 | 2,489 |
-| Balanced, three immediate candidates | 9 | 26,212 |
-| Balanced, proof-bearing brief and two immediate candidates | 8 | 23,563 |
+| Balanced, three immediate candidates | 9 | 26,183 |
+| Balanced, proof-bearing brief and two immediate candidates | 8 | 23,545 |
 
 The last two scenarios use the same scripted candidate. The guided opening avoids one launch and retains both written reviews. This comparison tests scheduling on a known example. It cannot predict live credit savings or solve rates.
 
-Compared with the preceding dispatch snapshot, focused experiment menus removed 1,044 prompt bytes from each two-branch example without changing launch counts. These are scripted measurements. Actual savings depend on the model, cache and problem.
+Using the domain tactic in place of the generic approach reduced the two-branch examples by 22 prompt bytes and the Balanced examples by 29 and 18 bytes compared with the previous snapshot. Launch counts stayed the same. This small difference depends on the selected methods and recipes.
 
 The compact checklist saved 9,058 prompt bytes in the repair example. This measures input size only. Use `--full-venues` for the [detailed search protocol](../resources/prior-art-venues.md) when coverage matters more than prompt length.

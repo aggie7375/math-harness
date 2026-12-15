@@ -266,16 +266,12 @@ def compare(old, new):
         if changed:
             replay_changes[row["job"]] = changed
 
-    retrieval_delta = None
-    if (
-        old.get("retrieval")
-        and new.get("retrieval")
-        and old["retrieval"]["suite_sha256"] == new["retrieval"]["suite_sha256"]
-    ):
-        prior = {r["id"]: r for r in old["retrieval"]["cases"]}
-        retrieval_delta = [
-            r["id"] for r in new["retrieval"]["cases"] if prior.get(r["id"]) != r
-        ]
+    def suite_changes(key):
+        before, after = old.get(key), new.get(key)
+        if not before or not after or before["suite_sha256"] != after["suite_sha256"]:
+            return None
+        prior = {r["id"]: r for r in before["cases"]}
+        return [r["id"] for r in after["cases"] if prior.get(r["id"]) != r]
 
     def index(rows):
         return groups([r for r in rows if r["match"]], lambda r: r["match"])
@@ -324,7 +320,8 @@ def compare(old, new):
     return dict(
         baseline_evaluator=old["evaluator"],
         novelty_changes=novelty_delta,
-        retrieval_changes=retrieval_delta,
+        retrieval_changes=suite_changes("retrieval"),
+        domain_changes=suite_changes("domains"),
         same_archive_replays=len(common),
         replay_changes=replay_changes,
         matched=len(pairs),

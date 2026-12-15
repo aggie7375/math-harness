@@ -148,8 +148,10 @@ test_scope_hints (tests.test_knowledge.Scope.test_scope_hints) ... ok
 test_audit_ignores_printed_text (tests.test_modular.Projects.test_audit_ignores_printed_text) ... ok
 test_closed_graph (tests.test_modular.Projects.test_closed_graph) ... ok
 test_frozen_specification_and_budget (tests.test_modular.Projects.test_frozen_specification_and_budget) ... ok
+test_helper_redesign (tests.test_modular.Projects.test_helper_redesign) ... ok
 test_incremental_repair_and_import (tests.test_modular.Projects.test_incremental_repair_and_import) ... ok
 test_plans (tests.test_modular.Projects.test_plans) ... ok
+test_redesign_cannot_bypass_guards (tests.test_modular.Projects.test_redesign_cannot_bypass_guards) ... ok
 test_reject_commands (tests.test_modular.Projects.test_reject_commands) ... ok
 test_spec_mismatch_stops_development (tests.test_modular.Projects.test_spec_mismatch_stops_development) ... ok
 test_abstract_alone_stops_without_pdf_or_worker (tests.test_novelty.NoveltyTests.test_abstract_alone_stops_without_pdf_or_worker) ... ok
@@ -253,6 +255,15 @@ test_proof_history (tests.test_research.Research.test_proof_history) ... ok
 test_rank_and_parallel (tests.test_research.Research.test_rank_and_parallel) ... ok
 test_reuse_and_failures (tests.test_research.Research.test_reuse_and_failures) ... ok
 test_veto_and_guards (tests.test_research.Research.test_veto_and_guards) ... ok
+test_automatic_exact_and_cap (tests.test_structures.Domains.test_automatic_exact_and_cap) ... ok
+test_benchmark_and_revision_guard (tests.test_structures.Domains.test_benchmark_and_revision_guard) ... ok
+test_blind_has_no_seed (tests.test_structures.Domains.test_blind_has_no_seed) ... ok
+test_exact (tests.test_structures.Domains.test_exact) ... ok
+test_mix (tests.test_structures.Domains.test_mix) ... ok
+test_out_of_scope (tests.test_structures.Domains.test_out_of_scope) ... ok
+test_renamed_target_and_cached_receipt (tests.test_structures.Domains.test_renamed_target_and_cached_receipt) ... ok
+test_restructure_gate (tests.test_structures.Domains.test_restructure_gate) ... ok
+test_source_alone_never_selects (tests.test_structures.Domains.test_source_alone_never_selects) ... ok
 test_active_ledger_supersedes_completion (tests.test_supervision.Supervision.test_active_ledger_supersedes_completion) ... ok
 test_changed_draft (tests.test_supervision.Supervision.test_changed_draft) ... ok
 test_cli_no_dispatch (tests.test_supervision.Supervision.test_cli_no_dispatch) ... ok
@@ -282,6 +293,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 281 tests in 24.630s
+Ran 292 tests in 31.797s
 
 OK

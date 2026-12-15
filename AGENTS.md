@@ -10,7 +10,7 @@ Use this guide from the repository root, alongside `harness.py`. Start with the 
 
 ## Evaluate development changes
 
-Use [offline evaluation](docs/evaluation.md) with the established root for performance analysis. Run `python3 -B harness.py --novelty-benchmark` for classification and `python3 -B harness.py --retrieval-benchmark` for offline query and ranking checks. Separate synthetic coverage from live recall. Keep evaluation snapshots outside the repository and research history. Separate changed replay decisions from matched fresh investigations. Report exclusions, missing telemetry, pair counts and independent review coverage. Treat recommendations as proposals. Never launch investigations to populate a benchmark without authorization.
+Use [offline evaluation](docs/evaluation.md) with the established root for performance analysis. Run `python3 -B harness.py --novelty-benchmark` for classification and `python3 -B harness.py --retrieval-benchmark` for offline query and ranking checks. Use `python3 -B harness.py --domain-benchmark` for mathematical routing and bounded answers. Report each separately from live solving performance. Separate synthetic coverage from live recall. Keep evaluation snapshots outside the repository and research history. Separate changed replay decisions from matched fresh investigations. Report exclusions, missing telemetry, pair counts and independent review coverage. Treat recommendations as proposals. Never launch investigations to populate a benchmark without authorization.
 
 ## Locate the research history
 

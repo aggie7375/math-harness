@@ -165,6 +165,11 @@ def main():
         action="store_true",
         help="Replay recorded registry responses offline",
     )
+    choice.add_argument(
+        "--domain-benchmark",
+        action="store_true",
+        help="Check mathematical routing and bounded exact answers offline",
+    )
     p.add_argument("--retrieval-cases", type=Path, help="Custom retrieval fixtures")
     p.add_argument("--novelty-cases", type=Path, help="Custom labeled case list")
     p.add_argument(
@@ -361,10 +366,15 @@ def main():
         p.error("--novelty-cases requires --evaluate or --novelty-benchmark")
     if args.retrieval_cases and not args.retrieval_benchmark:
         p.error("--retrieval-cases requires --retrieval-benchmark")
-    if args.evaluate or args.novelty_benchmark or args.retrieval_benchmark:
+    if (
+        args.evaluate
+        or args.novelty_benchmark
+        or args.retrieval_benchmark
+        or args.domain_benchmark
+    ):
         import sqlite3
 
-        from math_harness import benchmarks, evaluation, retrieval
+        from math_harness import benchmarks, domain_benchmark, evaluation, retrieval
 
         if (
             args.live
@@ -382,6 +392,8 @@ def main():
             result = (
                 evaluation.evaluate(args.root, args.novelty_cases, args.baseline)
                 if args.evaluate
+                else domain_benchmark.benchmark()
+                if args.domain_benchmark
                 else retrieval.benchmark(args.retrieval_cases)
                 if args.retrieval_benchmark
                 else benchmarks.challenge(args.novelty_cases)

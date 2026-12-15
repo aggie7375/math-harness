@@ -107,7 +107,7 @@ Replace `--plan` with `--live` to run it. After five attempts, a search limit of
 | Stage | What happens |
 |---|---|
 | Selection | The director filters prior attempts and checks sources before ranking. A separate reviewer examines competing claims and the scope of the selected question. |
-| Search | Workers pursue direct proofs, counterexamples, algebraic reductions or computational experiments. A worker can delegate smaller lemmas and specify dependencies. |
+| Search | Workers pursue direct proofs, counterexamples, algebraic reductions or computational experiments. Profiled searches [choose methods and experiments](docs/proof-search.md#recognize-mathematical-structure) from the statement. A worker can delegate smaller lemmas and specify dependencies. |
 | Scheduling | The director ranks open branches, prunes failed dependencies and returns control to parent tasks. All descendants share the campaign budget. |
 | Review | A referee examines the argument. A separate checker receives the draft without the referee's opinion. Revisions require another review. |
 | Formal verification | With `--lean`, the harness compiles a theorem, audits its axioms, replays it and checks the exported proof with Lean4Lean. A worker compares the formal statement with the intended claim. Modular mode adds a separate specification check and a build manifest. |
@@ -179,6 +179,8 @@ python3 -B harness.py --root "$ROOT" --evaluate --baseline "$PRIVATE/before.json
 ```
 
 The classifier benchmark checks 64 supplied examples. The [retrieval benchmark](docs/evaluation.md#replay-retrieval) tests whether the query planner finds labeled sources in offline responses and passes them to the reviewer. Both use synthetic cases. For guarded runs inspect the [review reserve](docs/credits.md#guard-estimated-api-cost) in `--plan` and the SQLite ledger comparison in `--summary`.
+
+Run `python3 -B harness.py --domain-benchmark` to check cross-domain routing and exact finite answers offline. See the [recorded results](evidence/domains.json).
 
 [Evaluation and matched comparisons](docs/evaluation.md) replay saved decisions, measure difficulty calibration and strategy credit, and suggest experiments from independent reviews. Keep reports private. Historical jobs without revision information remain available for replay.
 

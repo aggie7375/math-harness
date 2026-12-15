@@ -33,6 +33,125 @@ RECIPES = {
 }
 
 
+# Descriptions and callables are registered together in both the parent and
+# the isolated interpreter. No extension code is loaded from a job.
+EXACT = {}
+
+
+def recipe(name, description, validate):
+    def register(fn):
+        if name in RECIPES:
+            raise ValueError("Duplicate recipe")
+        RECIPES[name] = description
+
+        def checked(args):
+            validate(args)
+            return fn(args)
+
+        EXACT[name] = checked
+        checked.validate = validate
+        return checked
+
+    return register
+
+
+def square(rows):
+    if (
+        type(rows) is not list
+        or not 1 <= len(rows) <= 12
+        or any(type(row) is not list or len(row) != len(rows) for row in rows)
+    ):
+        raise ValueError("Expected square matrix of order 1..12")
+    for row in rows:
+        for x in row:
+            number(x)
+
+
+@recipe("determinant", "Square integer matrix, order 1..12. Exact determinant.", square)
+def determinant(rows):
+    a = [row[:] for row in rows]
+    # Fraction-free elimination (Bareiss), including row swaps.
+    sign = previous = 1
+    for k in range(len(a) - 1):
+        pivot = next((i for i in range(k, len(a)) if a[i][k]), None)
+        if pivot is None:
+            return 0
+        if pivot != k:
+            a[k], a[pivot] = a[pivot], a[k]
+            sign = -sign
+        for i in range(k + 1, len(a)):
+            for j in range(k + 1, len(a)):
+                a[i][j] = (a[k][k] * a[i][j] - a[i][k] * a[k][j]) // previous
+        previous = a[k][k]
+    return sign * a[-1][-1]
+
+
+def triangle(points):
+    if (
+        type(points) is not list
+        or len(points) != 3
+        or any(type(p) is not list or len(p) != 2 for p in points)
+    ):
+        raise ValueError("Expected three points")
+    for p in points:
+        for x in p:
+            number(x)
+
+
+@recipe(
+    "orientation",
+    "Three integer plane points [[x,y],...]. Signed double area, zero iff collinear.",
+    triangle,
+)
+def orientation(points):
+    return determinant([p + [1] for p in points])
+
+
+def sequence(terms):
+    if type(terms) is not list or not 1 <= len(terms) <= 64:
+        raise ValueError("Expected 1..64 terms")
+    for x in terms:
+        number(x)
+
+
+@recipe(
+    "differences",
+    "1..64 integer terms. Initial forward differences of all orders, finite data only.",
+    sequence,
+)
+def differences(terms):
+    row = terms
+    result = []
+    while row:
+        result.append(row[0])
+        row = [b - a for a, b in zip(row, row[1:])]
+    return result
+
+
+def congruence(args):
+    if type(args) is not list or len(args) != 2:
+        raise ValueError("Expected polynomial and modulus")
+    coeffs(args[0])
+    number(args[1], 2, 256)
+
+
+@recipe(
+    "modular_roots",
+    "[[constant,linear,...],modulus] up to 18 terms, modulus 2..256. All roots modulo m.",
+    congruence,
+)
+def modular_roots(args):
+    cs, m = args
+    roots = []
+    for x in range(m):
+        y = 0
+        for c in reversed(cs):
+            y = (y * x + c) % m
+        if not y:
+            roots.append(x)
+    return roots
+
+
 def available():
     libs = {
         "poly_factor": "sympy",
@@ -44,6 +163,7 @@ def available():
     result = {
         k: RECIPES[k]
         for k in (
+            *EXACT,
             "digit_runs",
             "digit_inverse",
             "series_inverse",
@@ -263,6 +383,8 @@ def finite_inverse(name, args):
 
 
 def calculate(name, args):
+    if name in EXACT:
+        return EXACT[name](args)
     if name in ("digit_inverse", "series_inverse", "digit_runs"):
         return finite_inverse(name, args)
     if name == "unimodality":

@@ -83,6 +83,24 @@ def formalize(run, target, draft):
         return develop(run, build, target, draft)
 
 
+def layout(dev):
+    return [(item["proposition"], item["needs"]) for item in dev["lemmas"]]
+
+
+def redesign_allowed(patches, failed, diagnostics):
+    if any(p.get("redesign") for p in patches):
+        return False
+    return any(p["module"] == failed for p in patches) or any(
+        token in diagnostics.casefold()
+        for token in (
+            "unknown identifier",
+            "unknown constant",
+            "unknown namespace",
+            "function expected",
+        )
+    )
+
+
 def develop(run, build, target, draft):
     ns = project.namespace(run.name)
     cfg = run.cfg
@@ -180,7 +198,7 @@ def develop(run, build, target, draft):
         ):
             return "lean_blocked", diagnostics
         item = choices[failed]
-        key = (failed, item["body"])
+        key = (failed, digest(encode(layout(dev))), item["body"])
         if key in seen:
             return "lean_blocked", "Repeated failed declaration"
         seen.add(key)
@@ -191,6 +209,35 @@ def develop(run, build, target, draft):
         ):
             return "lean_blocked", "Repeated Lean diagnostics"
         step = f"lean-patch-{len(patches)}"
+        if run.plan.get("helper_redesign") and redesign_allowed(
+            patches, failed, diagnostics
+        ):
+            replacement = ask(
+                step,
+                "development",
+                2,
+                environment=env,
+                prior=available,
+                specification=spec,
+                module=failed,
+                previous=deepcopy(dev),
+                diagnostics=diagnostics,
+                task="Redesign the helper statements or dependencies and update all affected proofs. Preserve unrelated helpers and the exact frozen specification.",
+            )
+            if replacement["decision"] != "submit":
+                return "lean_blocked", replacement["reason"]
+            if layout(replacement) == layout(dev):
+                return "lean_blocked", "Unchanged helper design"
+            patches.append(
+                dict(
+                    step=step,
+                    module=failed,
+                    diagnostics=digest(diagnostics),
+                    redesign=True,
+                )
+            )
+            program["proof"] = deepcopy(replacement)
+            continue
         patch = ask(
             step,
             "lean_patch",
@@ -210,7 +257,7 @@ def develop(run, build, target, draft):
         if patch["decision"] != "submit":
             return "lean_blocked", patch["reason"]
         patches.append(dict(step=step, module=failed, diagnostics=digest(diagnostics)))
-        if (failed, patch["body"]) in seen:
+        if (*key[:2], patch["body"]) in seen:
             return "lean_blocked", "Repeated failed declaration"
         item["body"] = patch["body"]
     receipt = build.verify(nodes, ns, count)
@@ -319,6 +366,7 @@ def extract(folder, saved, packets, selected, status):
             ns + "Main": dev,
             **{ns + f"L{i}": v for i, v in enumerate(dev["lemmas"], 1)},
         }
+        reconstructed = []
         for step in [*expected_steps, "equivalence"]:
             packet = packets[step]
             if status["evidence"].get(step) != packet["output_hash"]:
@@ -348,12 +396,36 @@ def extract(folder, saved, packets, selected, status):
                 if (
                     patch["step"] != step
                     or data["module"] != patch["module"]
-                    or data["previous"] != item["body"]
                     or digest(data["diagnostics"]) != patch["diagnostics"]
                     or packet["output"]["decision"] != "submit"
                 ):
                     raise ValueError("Changed Lean repair")
-                item["body"] = packet["output"]["body"]
+                if patch.get("redesign"):
+                    replacement = packet["output"]
+                    if (
+                        packet["role"] != "development"
+                        or data["previous"] != dev
+                        or data["specification"] != spec
+                        or data["prior"] != interfaces(manifest["programs"][:-1])
+                        or not redesign_allowed(
+                            reconstructed, patch["module"], data["diagnostics"]
+                        )
+                        or layout(replacement) == layout(dev)
+                    ):
+                        raise ValueError("Changed helper redesign")
+                    dev = deepcopy(replacement)
+                    choices = {
+                        ns + "Main": dev,
+                        **{ns + f"L{i}": v for i, v in enumerate(dev["lemmas"], 1)},
+                    }
+                else:
+                    if (
+                        data["previous"] != item["body"]
+                        or packet["role"] != "lean_patch"
+                    ):
+                        raise ValueError("Changed tactic patch")
+                    item["body"] = packet["output"]["body"]
+                reconstructed.append(patch)
             if step in ("lean-spec-check", "equivalence"):
                 expected = (
                     manifest["specification"]

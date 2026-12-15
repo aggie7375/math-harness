@@ -28,6 +28,7 @@ Each report contains `data` and a SHA-256 of its canonical JSON. This catches ac
 | `strategy_activity` | Recorded worker launches, candidate decisions, direct draft matches and synthesis inputs across included jobs |
 | `reviewed` | Distinct-target calibration, attributed strategy outcomes and proposed experiments |
 | `novelty` | Labeled classification results, independently of the size of the history |
+| `domains` | Statement routing and exact finite answers scored separately |
 | `retrieval` | Offline registry lookup, ranking, inline lead coverage and screening decisions |
 | `comparison` | Changes on identical archives, novelty case changes and matched fresh jobs when a baseline is supplied |
 
@@ -40,6 +41,12 @@ An internal handoff remains part of the historical handoff count after an unsucc
 Selection replay compares the original eligible order with the recomputed eligible order. `eligibility_changed` reports membership changes and `screened_past_first` distinguishes a later selection after literature checks. A change to the order leaves the final choice unknown because some reviews may never have run. Extra diagnostics alone do not count as changes against older baselines.
 
 Read `totals.ledger_states` alongside completeness. Disputed or unavailable receipts prevent matched cost comparisons and leave all-in evaluation cost unknown. A mismatched job uses the known ledger subtotal. For unreadable jobs, `excluded_known_usd` shows the recoverable amount separately from included totals. A damaged archive suppresses total cost and cost per outcome so excluding a failed run cannot silently improve yield.
+
+## Check cross-domain solving
+
+Run `python3 -B harness.py --domain-benchmark`. The [18 cases](../benchmarks/domains.json) test the first direct method’s domain and initial recipe choice, including unrelated wording and a renamed quotient. Eight also require exact answers across four domains. The router receives the statement and built-in catalog. It extracts the inputs itself and the local calculator computes the answer. Each answer is compared with a fixed reference. The [snapshot](../evidence/domains.json) separates both scores.
+
+The evaluator includes these controls. `comparison.domain_changes` lists changed cases for matching suite hashes and is null for older or incompatible baselines. These checks measure deterministic routing and finite computation. Estimating proof success or live credit savings requires matched investigations and independent reviews.
 
 ## Check novelty classification
 

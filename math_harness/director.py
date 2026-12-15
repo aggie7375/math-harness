@@ -28,6 +28,7 @@ from math_harness import (
     reviews,
     revisions,
     scouting,
+    structures,
     targets,
 )
 from math_harness.formal import Lean, formalize
@@ -1439,12 +1440,13 @@ class Run:
         if not f.exists():
             routes = policy(self.store, cfg.area, cfg.strategies)
             memory = self.store.recall(frozen["statement"], self.name)
-            write(
-                f,
-                dict(
-                    routes=routes, memory=memory, tools=lab.available(), recipe_policy=2
-                ),
-            )
+            tools = lab.available()
+            plan = dict(routes=routes, memory=memory, tools=tools, recipe_policy=3)
+            if cfg.lean_modules:
+                plan["helper_redesign"] = True
+            if self.coordinated:
+                plan["structure"] = structures.recognize(frozen["statement"], tools)
+            write(f, plan)
         self.plan = json.loads(f.read_text())
         if self.knowledge:
             evidence = literature.read(self.dir, self.initial_review)["evidence"]

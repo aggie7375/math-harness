@@ -31,6 +31,81 @@ class Projects(unittest.TestCase):
         self.addCleanup(t.doCleanups)
         self.t = t
 
+    @unittest.skipUnless(os.getenv("LEAN_BIN"), "Set LEAN_BIN for modular replay")
+    def test_helper_redesign(self):
+        def answer(step, role):
+            if role == "development":
+                return dict(
+                    fixture.respond(step, role),
+                    lemmas=[
+                        dict(
+                            proposition="True"
+                            if step == "lean-development"
+                            else "1 = 1",
+                            body="trivial" if step == "lean-development" else "rfl",
+                            needs=[],
+                        ),
+                        dict(proposition="1 = 1", body="exact L1", needs=[1]),
+                        dict(proposition=fixture.PROP, body=fixture.GOOD, needs=[]),
+                    ],
+                    body="exact L3",
+                )
+            if role == "lean_patch":
+                return dict(decision="submit", body="exact (L1)", reason="retry")
+
+        job = self.t.job("reshape", lean_modules=True, lean_repairs=2, custom=answer)
+        self.assertEqual(dispatch(job), "human_review")
+        manifest = read(job.dir / "formal-project", "manifest")
+        self.assertTrue(manifest["patches"][1]["redesign"])
+        self.assertEqual(
+            inputs(job.dir, "lean-patch-1")["specification"],
+            manifest["programs"][-1]["spec"],
+        )
+        ns = lean_project.namespace(job.name)
+        self.assertEqual(manifest["compiles"].count(ns + "Specification"), 1)
+        self.assertEqual(manifest["compiles"].count(ns + "L1"), 2)
+        self.assertEqual(manifest["compiles"].count(ns + "L2"), 3)
+        supervision.inspect_job(job.dir, export=self.t.root / "reshaped")
+        self.assertTrue(
+            (self.t.root / "reshaped" / "publication" / "Candidate.lean").exists()
+        )
+
+    def test_redesign_cannot_bypass_guards(self):
+        def answer(step, role):
+            if role == "development" and step != "lean-development":
+                return dict(
+                    fixture.respond(step, role),
+                    lemmas=[dict(proposition="True", body="sorry", needs=[])],
+                )
+
+        for limit in [0, 1]:
+            job = self.t.job(
+                "guard" + str(limit),
+                lean_modules=True,
+                lean_repairs=limit,
+                root=self.t.root / str(limit),
+                custom=answer,
+            )
+            ns = lean_project.namespace(job.name)
+            with (
+                patch("math_harness.director.Lean") as tool,
+                patch.object(
+                    lean_project.Build,
+                    "compile",
+                    side_effect=[
+                        None,
+                        lean_project.CompileError(ns + "L1", "unknown identifier"),
+                    ],
+                ) as compile_mock,
+                patch.object(lean_project.Build, "inspect", return_value="type"),
+            ):
+                tool.return_value.version = "test"
+                tool.return_value.lib = "Std"
+                self.assertEqual(job.run(), "lean_blocked")
+                self.assertEqual("lean-patch-0" in job.records, bool(limit))
+                self.assertEqual(compile_mock.call_count, 2)
+                self.assertNotIn("equivalence", job.records)
+
     def test_closed_graph(self):
         p = example()
         n = lean_project.namespace("trial")

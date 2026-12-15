@@ -1,0 +1,153 @@
+{
+    "cases": [
+        {
+            "answer": -6,
+            "correct": true,
+            "domain": "linear",
+            "id": "pivot",
+            "probe": "determinant",
+            "routed": true
+        },
+        {
+            "answer": 0,
+            "correct": true,
+            "domain": "linear",
+            "id": "singular",
+            "probe": "determinant",
+            "routed": true
+        },
+        {
+            "answer": -12,
+            "correct": true,
+            "domain": "geometry",
+            "id": "clockwise",
+            "probe": "orientation",
+            "routed": true
+        },
+        {
+            "answer": 0,
+            "correct": true,
+            "domain": "geometry",
+            "id": "collinear",
+            "probe": "orientation",
+            "routed": true
+        },
+        {
+            "answer": [
+                0,
+                1,
+                6,
+                6,
+                0
+            ],
+            "correct": true,
+            "domain": "sequence",
+            "id": "cubes",
+            "probe": "differences",
+            "routed": true
+        },
+        {
+            "answer": [
+                1,
+                -2,
+                4,
+                -8
+            ],
+            "correct": true,
+            "domain": "sequence",
+            "id": "alternation",
+            "probe": "differences",
+            "routed": true
+        },
+        {
+            "answer": [
+                1,
+                3,
+                5,
+                7
+            ],
+            "correct": true,
+            "domain": "arithmetic",
+            "id": "zero-divisors",
+            "probe": "modular_roots",
+            "routed": true
+        },
+        {
+            "answer": [],
+            "correct": true,
+            "domain": "arithmetic",
+            "id": "obstruction",
+            "probe": "modular_roots",
+            "routed": true
+        },
+        {
+            "domain": "series",
+            "id": "digit",
+            "probe": "digit_inverse",
+            "routed": true
+        },
+        {
+            "domain": "enumeration",
+            "id": "renamed",
+            "probe": "q_narayana",
+            "routed": true
+        },
+        {
+            "domain": "enumeration",
+            "id": "other-ratio",
+            "probe": null,
+            "routed": true
+        },
+        {
+            "domain": "logic",
+            "id": "clauses",
+            "probe": null,
+            "routed": true
+        },
+        {
+            "domain": "graph",
+            "id": "ramsey",
+            "probe": null,
+            "routed": true
+        },
+        {
+            "domain": "inequality",
+            "id": "jensen",
+            "probe": null,
+            "routed": true
+        },
+        {
+            "domain": "analysis",
+            "id": "limits",
+            "probe": null,
+            "routed": true
+        },
+        {
+            "domain": "probability",
+            "id": "moments",
+            "probe": null,
+            "routed": true
+        },
+        {
+            "domain": "polynomial",
+            "id": "root",
+            "probe": null,
+            "routed": true
+        },
+        {
+            "domain": null,
+            "id": "noise",
+            "probe": null,
+            "routed": true
+        }
+    ],
+    "exact": {
+        "passed": 8,
+        "total": 8
+    },
+    "routing": {
+        "passed": 18,
+        "total": 18
+    },
+    "suite_sha256": "94f79b1883c72e5d5f55b71730e788db802ef220dfb812bf009d7da8a5c4ff3e"
+}

@@ -8,6 +8,7 @@ from contextlib import nullcontext
 from math_harness import (
     benchmarks,
     discovery,
+    domain_benchmark,
     efficiency,
     integrity,
     ledger,
@@ -303,6 +304,7 @@ def evaluate(root, cases=None, baseline=None):
         evaluator=revisions.revision(),
         novelty=benchmarks.challenge(cases),
         retrieval=retrieval.benchmark(),
+        domains=domain_benchmark.benchmark(),
         history=jobs,
         excluded=excluded,
         totals=totals,
