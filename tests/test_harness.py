@@ -477,6 +477,12 @@ class Tests(unittest.TestCase):
             digest((bundle / "publication/Candidate.lean").read_text()),
             r.formal_receipt["source_sha256"],
         )
+        from math_harness import modular
+
+        importer = self.job("importer", lean_modules=True, lean_use=[r.name])
+        importer.lean = r.lean
+        prior = modular.dependencies(importer)
+        self.assertEqual(prior["programs"][0]["proof"]["body"], fixture.GOOD)
         (r.dir / "formal-1/replay.log").write_text("changed")
         with self.assertRaisesRegex(ValueError, "replay"):
             supervision.inspect_job(r.dir)

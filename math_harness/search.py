@@ -443,7 +443,7 @@ class Search:
                 raise Pause("Missing lemma allocation")
             room = (
                 self.r.budget.capacity(self.r.cfg.reserve)
-                >= 6 + 2 * int(self.r.cfg.lean) + self.reserved
+                >= 6 + self.r.cfg.formal_calls + self.reserved
             )
             write(gate, dict(granted=room))
         if not json.loads(gate.read_text())["granted"]:
@@ -609,8 +609,8 @@ class Search:
         if not path.exists():
             if self.total < self.replay_until:
                 raise Pause("Missing historical allocation")
-            room = self.r.budget.capacity(self.r.cfg.reserve) > 4 + 2 * int(
-                self.r.cfg.lean
+            room = (
+                self.r.budget.capacity(self.r.cfg.reserve) > 4 + self.r.cfg.formal_calls
             )
             write(path, dict(granted=room, eligible=eligible))
         saved = json.loads(path.read_text())
@@ -696,7 +696,7 @@ class Search:
                 if self.total < self.replay_until:
                     raise Pause("Missing historical batch")
                 spare = self.r.budget.capacity(self.r.cfg.reserve) - (
-                    4 + 2 * int(self.r.cfg.lean)
+                    4 + self.r.cfg.formal_calls
                 )
                 if spare < 1:
                     raise BudgetExhausted(
@@ -721,9 +721,10 @@ class Search:
                 ]
                 if missing:
                     self.campaign.fresh()
-                    if self.r.budget.capacity(self.r.cfg.reserve) < len(
-                        missing
-                    ) + 4 + 2 * int(self.r.cfg.lean):
+                    if (
+                        self.r.budget.capacity(self.r.cfg.reserve)
+                        < len(missing) + 4 + self.r.cfg.formal_calls
+                    ):
                         raise BudgetExhausted(
                             "Preserve room for the remaining batch and review"
                         )
@@ -810,8 +811,8 @@ class Search:
             suffix = f"-wave-{len(self.campaign.waves)}"
         gate = self.r.dir / ("synthesis-plan" + suffix + ".json")
         if not gate.exists():
-            room = self.r.budget.capacity(self.r.cfg.reserve) > 4 + 2 * int(
-                self.r.cfg.lean
+            room = (
+                self.r.budget.capacity(self.r.cfg.reserve) > 4 + self.r.cfg.formal_calls
             )
             if not room and not candidates:
                 raise BudgetExhausted("Need capacity for synthesis and review")

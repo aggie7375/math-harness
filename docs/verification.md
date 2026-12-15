@@ -8,6 +8,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Modular Lean | Graph validation, guarded dispatch, independent specification rejection, real definition and lemma repairs, source reuse and tamper detection | [Project tests](../tests/test_modular.py) |
 | Offline supervision | Active and saved summaries, chained deltas, incomplete parent telemetry, repetition, draft integrity, reproducible bundles and altered Lean logs | [Supervision tests](../tests/test_supervision.py), `test_real_lean` |
 | Proof allocation | Scripted briefs, focused follow-ups, counterexample checks, graph integrity, lemma return capacity and ranking | [Planning tests](../tests/test_planning.py) |
 | Knowledge reuse | The Merta example reaches both priority reviews. Uncompared results, conflicting scope, changed evidence and invalid receipts fail closed. | [Knowledge tests](../tests/test_knowledge.py) |
@@ -79,7 +80,7 @@ python3 -m unittest -v
 
 The demo uses the Lean standard library. For Mathlib, pass `--project /path/to/project` and a matching toolchain. The project and its dependencies must already be built and trusted. No project setup or dependency installation runs during verification.
 
-The [formalization workflow](../math_harness/formal.py) accepts one closed proposition and a tactic proof. Multi-module developments require separate preparation.
+Choose [modular Lean](modular-lean.md) for a multi-file development with specification review and verified dependencies. The original [`--lean` workflow](../math_harness/formal.py) accepts one closed proposition and a tactic proof.
 
 1. **Compile.** The controller creates a theorem named `HarnessResult` and treats warnings as errors. A failed compilation can trigger a repair. The proposition must remain unchanged.
 2. **Inspect dependencies.** A separate Lean file prints the theorem's type and transitive axioms. Only `propext`, `Classical.choice` and `Quot.sound` are allowed.

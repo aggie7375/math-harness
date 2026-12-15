@@ -62,7 +62,7 @@ python3 -B harness.py --plan --profile economy --until-solved --name graphs-open
 
 Replace `--plan` with `--live` to launch. **Without optional guards, this mode has no total proof-attempt, investigation-launch or wall-time ceiling.** Costs can continue to accumulate. Add `--cost-cap`, `--cap`, `--tokens` or `--seconds` to set limits. The usual discovery limits apply. Combine with `--until-selected` to remove the discovery round limit too.
 
-A successful run ends at `human_review` after independent checks and a fresh literature review. Add `--lean` to require formal checks. The harness can also stop for stagnation, prior work, unresolved checks, a guard or a manual stop. No mode guarantees a solution. See [open-ended proof search](docs/running.md#open-ended-proof-search) for recovery and spending controls.
+A successful run ends at `human_review` after independent checks and a fresh literature review. Add `--lean` for a single theorem or [`--lean-modules`](docs/modular-lean.md) for independent specification review, reusable dependencies and targeted lemma repairs. The harness can also stop for stagnation, prior work, unresolved checks, a guard or a manual stop. No mode guarantees a solution. See [open-ended proof search](docs/running.md#open-ended-proof-search) for recovery and spending controls.
 
 ## Plan an investigation
 
@@ -108,7 +108,7 @@ Replace `--plan` with `--live` to run it. After five attempts, a search limit of
 | Search | Workers pursue direct proofs, counterexamples, algebraic reductions or computational experiments. A worker can delegate smaller lemmas and specify dependencies. |
 | Scheduling | The director ranks open branches, prunes failed dependencies and returns control to parent tasks. All descendants share the campaign budget. |
 | Review | A referee examines the argument. A separate checker receives the draft without the referee's opinion. Revisions require another review. |
-| Formal verification | With `--lean`, the harness compiles a theorem, audits its axioms, replays it and checks the exported proof with Lean4Lean. A worker compares the formal statement with the intended claim. |
+| Formal verification | With `--lean`, the harness compiles a theorem, audits its axioms, replays it and checks the exported proof with Lean4Lean. A worker compares the formal statement with the intended claim. Modular mode adds a separate specification check and a build manifest. |
 | Handoff | The director saves the argument, review history, limitations and remaining obligations. The strongest live outcome is `human_review`. Nothing is published automatically. |
 
 [Proof allocation](docs/proof-search.md) adapts the first batch to the supplied argument. A promising proof can start with two attempts while other approaches wait. Secondary roots first work without the proposed route. Follow-ups target unresolved clauses and smaller lemmas. The scheduler flags overlapping reductions and estimates formalization effort when ranking complete drafts.

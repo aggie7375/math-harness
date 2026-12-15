@@ -90,7 +90,7 @@ def campaign(
                     (0 if cfg.automatic else 3 if cfg.profile else 2)
                     + max(1, int(cfg.blind) * 2)
                     + 4
-                    + 2 * int(cfg.lean)
+                    + cfg.formal_calls
                 )
                 if (
                     budget.capacity(cfg.reserve) < minimum
@@ -242,6 +242,18 @@ def main():
     p.add_argument("--blind", action="store_true")
     p.add_argument("--full-venues", action="store_true")
     p.add_argument("--lean", action="store_true")
+    p.add_argument(
+        "--lean-modules",
+        action="store_true",
+        help="Require a modular Lean proof and independent specification review",
+    )
+    p.add_argument(
+        "--lean-use",
+        action="append",
+        default=[],
+        metavar="JOB",
+        help="Rebuild a prior verified job as a Lean dependency",
+    )
     p.add_argument("--lean-bin")
     p.add_argument("--project", help="Trusted prebuilt Mathlib project")
     p.add_argument(
@@ -312,6 +324,12 @@ def main():
         help="Authorize one new five-hour window after the previous one expired, retaining the same cap on a paused --until-solved job.",
     )
     args = p.parse_args()
+    if args.lean_use and not args.lean_modules:
+        p.error("--lean-use requires --lean-modules")
+    if args.lean_modules:
+        args.lean = True
+        if not (args.live or args.plan or args.demo):
+            p.error("--lean-modules requires a plan, investigation or demo")
     if args.summary is not None:
         from math_harness import supervision
 
@@ -642,7 +660,7 @@ def main():
             + 2
             + cfg.repairs * 3
             + 2
-            + (2 + cfg.lean_repairs if cfg.lean else 0)
+            + (cfg.formal_calls + cfg.lean_repairs if cfg.lean else 0)
         )
         total = cfg.combined_limit
         if cfg.automatic:
@@ -672,6 +690,15 @@ def main():
                     if cfg.until_solved
                     else cfg.search + cfg.adaptive_extra,
                     depth=cfg.depth,
+                    **(
+                        dict(
+                            formal_calls=cfg.formal_calls,
+                            lean_use=cfg.lean_use,
+                            lean_repairs=None if cfg.until_solved else cfg.lean_repairs,
+                        )
+                        if cfg.lean_modules
+                        else {}
+                    ),
                     draft_repairs=None if cfg.until_solved else cfg.repairs,
                     cost_cap_usd=cfg.cost_cap / costs.NANO if cfg.cost_cap else None,
                     max_calls_per_target=total

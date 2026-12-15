@@ -118,6 +118,10 @@ def verification(folder, status, packets, selected):
     saved = status.get("lean")
     if not isinstance(saved, dict) or not saved:
         return dict(state="no completed Lean receipt"), None
+    if saved.get("format") == "modules-v1":
+        from math_harness import modular
+
+        return modular.extract(folder, saved, packets, selected, status)
     expected = {k: v for k, v in saved.items() if k != "semantic_review"}
     for step, packet in packets.items():
         if not re.fullmatch(r"lean-\d+", step):
@@ -164,6 +168,7 @@ def verification(folder, status, packets, selected):
                 raise ValueError("Unbound semantic review")
         return dict(
             state="saved checks only",
+            step=step,
             theorem="HarnessResult",
             proposition=prop,
             receipt=saved,

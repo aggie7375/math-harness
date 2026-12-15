@@ -232,7 +232,27 @@ def describe(folder, parent, export, prior):
             files["publication/candidate.md"] = evidence.manuscript(
                 selected, verification
             )
-            if source:
+            if isinstance(source, dict):
+                files.update({"publication/" + k: v for k, v in source.items()})
+                manifest = verification["manifest"]
+                receipt = verification["receipt"]
+                files["publication/manifest.json"] = dict(
+                    modules=manifest["modules"],
+                    order=manifest["order"],
+                    theorem="HarnessResult",
+                    **{
+                        key: receipt[key]
+                        for key in (
+                            "version",
+                            "library",
+                            "axioms",
+                            "export_sha256",
+                            "source_sha256",
+                            "steps",
+                        )
+                    },
+                )
+            elif source:
                 files["publication/Candidate.lean"] = source
         evidence.export(folder, export, files)
     return result

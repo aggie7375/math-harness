@@ -71,4 +71,6 @@ A strategy match indicates that an answer matched the draft or was supplied to i
 
 Publication preparation requires an unpublished, non-demo `human_review` candidate with a recorded source outside quarantine, paired passing reviews of the exact draft and target, initial and refreshed clearance and ready integration. Historical prompts without recorded hashes are flagged. Missing or inconsistent required receipts can block export. Quarantined deductions and checker alternatives cannot replace the selected proof. A local bundle confers no permission to publish.
 
+[Modular Lean](modular-lean.md) exports the complete generated module graph and a build manifest for eligible drafts. Extraction checks the frozen specification, repair sequence, dependency pins and both statement reviews.
+
 For Lean, extraction compares the recorded source with the submitted proposition and body, checks the saved logs against their hashes, reads the axiom audit and checks replay and independent kernel outcomes. A candidate also needs the matching internal statement comparison. This reads prior checks without running Lean again. Hashes help detect changes within local history. They cannot establish authorship, correctness, novelty or an independent verdict.

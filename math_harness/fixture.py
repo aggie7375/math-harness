@@ -98,6 +98,15 @@ def respond(step, role):
             "Exhibit divisor 41.",
             "Never publish this exercise.",
         )
+    if role == "specification":
+        return answer("submit", [], PROP, "Negate the universal assertion.")
+    if role == "development":
+        return answer(
+            "submit",
+            [dict(proposition=PROP, body=GOOD, needs=[])],
+            "exact L1",
+            "Use the witness.",
+        )
     if role == "formal":
         return answer(
             "submit",

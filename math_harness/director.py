@@ -90,7 +90,24 @@ class Config:
     full_venues: bool = False
     model: str | None = None
 
+    lean_modules: bool = False
+    lean_use: list[str] = field(default_factory=list)
+
+    @property
+    def formal_calls(self):
+        return 4 if self.lean_modules else 2 if self.lean else 0
+
     def __post_init__(self):
+        if self.lean_modules:
+            self.lean = True
+        if self.lean_use and (
+            not self.lean_modules
+            or self.demo
+            or len(set(self.lean_use)) != len(self.lean_use)
+        ):
+            raise ValueError("Use distinct prior jobs with live modular Lean")
+        for name in self.lean_use:
+            valid_name(name)
         if self.review_schedule not in ("serial", "parallel", "adaptive"):
             raise ValueError("Unknown review schedule")
         if self.new_usage_window and (not self.until_solved or self.usage_cap is None):
@@ -237,7 +254,7 @@ def new_budget(cfg, name, *, window_path=None):
     budget.discovery_limit = cfg.discovery_cap
     budget.campaign_cap = cfg.campaign_cap
     if cfg.automatic:
-        budget.proof_reserve = 4 + 2 * int(cfg.lean) + (2 if cfg.blind else 1)
+        budget.proof_reserve = 4 + cfg.formal_calls + (2 if cfg.blind else 1)
         budget.token_reserve = cfg.reserve * budget.proof_reserve
     return budget
 
@@ -842,7 +859,15 @@ class Run:
                     self.name + "/" + self.initial_review + ".json",
                 )
             )
-            if self.formal_receipt:
+            if self.formal_receipt and self.cfg.lean_modules:
+                notes.append(
+                    (
+                        "Modular Lean (" + status + ")",
+                        self.formal_receipt["readback"],
+                        self.name + "/formal-project/manifest.json",
+                    )
+                )
+            elif self.formal_receipt:
                 formal = [p for p in self.records.values() if p["role"] == "formal"][-1]
                 notes.append(
                     (
@@ -908,6 +933,9 @@ class Run:
                     "lean_bin",
                 )
             }
+            if not self.cfg.lean_modules:
+                conf.pop("lean_modules")
+                conf.pop("lean_use")
             if self.cfg.review_schedule == "serial":
                 conf.pop("review_schedule")
             if not self.cfg.automatic:
@@ -953,6 +981,8 @@ class Run:
                             previous[limit] = conf[limit]
                 adding_lean = not previous.get("lean") and self.cfg.lean
                 if adding_lean:
+                    if self.cfg.lean_modules:
+                        previous.update(lean_modules=True, lean_use=self.cfg.lean_use)
                     previous.update(
                         lean=True,
                         lean_repairs=self.cfg.lean_repairs,
@@ -996,6 +1026,10 @@ class Run:
                     return benchmark(self, suite)
                 if self.cfg.lean:
                     self.lean = Lean(self.cfg.lean_bin, self.cfg.project)
+                    if self.cfg.lean_modules:
+                        from math_harness import modular
+
+                        self.lean_dependencies = modular.dependencies(self)
                 if self.cfg.until_solved:
                     if (self.dir / "until-target.json").exists():
                         return endurance.resume(self)
@@ -1414,7 +1448,7 @@ class Run:
                     return "blocked", "Repeated review objection"
             elif n == cfg.repairs:
                 return "blocked", "Repair allowance exhausted."
-            minimum = 5 + 2 * int(cfg.lean)
+            minimum = 5 + cfg.formal_calls
             if (
                 not (self.dir / f"repair-{n}.json").exists()
                 and self.budget.capacity(cfg.reserve) < minimum
@@ -1479,13 +1513,19 @@ class Run:
             return self.finish("hold", root["handoff"])
         if cfg.lean:
             if (
-                not (self.dir / "lean-0.json").exists()
+                not cfg.lean_modules
+                and not (self.dir / "lean-0.json").exists()
                 and self.budget.capacity(cfg.reserve) < 2
             ):
                 raise BudgetExhausted(
                     "Written review complete. Reserve two calls for Lean and statement comparison."
                 )
-            outcome, note = formalize(self, frozen, draft)
+            if cfg.lean_modules:
+                from math_harness import modular
+
+                outcome, note = modular.formalize(self, frozen, draft)
+            else:
+                outcome, note = formalize(self, frozen, draft)
             if outcome != "human_review":
                 return self.finish(outcome, note)
         return self.finish(

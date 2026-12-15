@@ -4,6 +4,8 @@
 
 A related theorem can settle one obligation and leave the rest open. For example, Merta 2.15 forces zeros in a periodic band. This bounds nonzero runs for primes above three. The band alone leaves a positive fraction of positions unconstrained, so a density argument is still needed for 2.16. Both literature reviewers need this distinction.
 
+To rebuild a previous harness proof as a formal dependency, see [modular Lean imports](modular-lean.md#reuse-a-prior-proof). Public registration alone does not import executable code.
+
 ## Register public evidence offline
 
 Use the same research root as the investigation. These commands make no model calls or network requests. Inspect the [example record](examples/merta-215.json) and use the exact bytes of the [pinned verification log](https://github.com/aggie7375/solved-conjectures/blob/cf615789b03d3a5efc600eb05a3e82f1b894fe44/solutions/merta-thue-morse-conjecture-2-15/archive/verification.txt).

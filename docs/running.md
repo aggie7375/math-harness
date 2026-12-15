@@ -17,7 +17,7 @@ The director writes `performance.md` and `proofs.json` at completion or a handle
 
 Use `--review-schedule serial` (default), `adaptive` or `parallel` on a new profiled plan and its live invocation. A continuation inherits the schedule. Serial review saves the checker launch when the referee objects. Adaptive allows overlap only on the first draft with at least two distinct complete candidate texts. Parallel requests overlap on any eligible draft. All three require a passing referee and checker on the same draft. The checker receives no referee opinion.
 
-Concurrent reviews require two worker slots, capacity for five launches plus two when Lean is enabled, and no dollar, token or five-hour guard. The ordinary launch and time guards remain active. The director saves the plan before dispatch and reuses completed packets after a pause. Compare measured overlap with the shorter worker duration, the maximum overlap at unchanged durations. Neither predicts a guaranteed speedup. A speculative check on a vetoed draft still costs a launch. Its result cannot authorize integration or guide repair.
+Concurrent reviews require two worker slots, capacity for five launches plus two for `--lean` or four for [`--lean-modules`](modular-lean.md), and no dollar, token or five-hour guard. The ordinary launch and time guards remain active. The director saves the plan before dispatch and reuses completed packets after a pause. Compare measured overlap with the shorter worker duration, the maximum overlap at unchanged durations. Neither predicts a guaranteed speedup. A speculative check on a vetoed draft still costs a launch. Its result cannot authorize integration or guide repair.
 
 ## Choose a target
 

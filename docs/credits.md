@@ -30,7 +30,7 @@ Profiles control [target selection](running.md#how-target-selection-works) and s
 
 Automatic discovery starts with `--profile` and an optional `--area`. Scouts, batched assessments, one optional discovery repair and initial literature reviews draw from the discovery allowance. Proof workers, synthesis, referees, draft repairs, final refresh, integration and formalization share the investigation allowance. A failed launch counts. Replaying a saved response is free. The solver limit covers the proof tree and all descendants.
 
-Round counts are ceilings. A new scout requires room for a scout, assessor and reviewer. The controller also reserves capacity for at least one solver and four review launches, with an extra solver for blind work and two launches for Lean when requested. This reservation applies to launch counts and the token reservation floor. It cannot guarantee the investigation fits the remaining dollar, account or time limits. Every initial review draws a launch. Some campaigns reach a spending limit before their last possible round.
+Round counts are ceilings. A new scout requires room for a scout, assessor and reviewer. The controller also reserves capacity for at least one solver and four review launches, with an extra solver for blind work and either two launches for `--lean` or four for [`--lean-modules`](modular-lean.md). This reservation applies to launch counts and the token reservation floor. It cannot guarantee the investigation fits the remaining dollar, account or time limits. Every initial review draws a launch. Some campaigns reach a spending limit before their last possible round.
 
 An explicit `--cap` is a hard combined ceiling across both stages. The product of rounds and leads describes the largest fresh shortlist across rounds, regardless of how many actually pass screening. `--until-selected` removes only the round limit. Preview the effective limits before committing credits.
 
@@ -50,7 +50,7 @@ python3 -B harness.py --plan --profile balanced --until-solved --investigation-c
 python3 -B harness.py --plan --profile intensive --until-selected --until-solved --cap 80 --usage-cap 15
 ```
 
-Use `--cap` for a cumulative combined launch ceiling and `--investigation-cap` for post-clearance launches in automatic discovery. `--tokens` and `--cost-cap` remain cumulative. `--seconds` limits one invocation. The controller reserves four launches for review, plus two with Lean, before a solver batch. Repeated reviews, repairs, source renewals and web searches can increase costs. Stagnation checks are heuristics and cannot impose a spending ceiling.
+Use `--cap` for a cumulative combined launch ceiling and `--investigation-cap` for post-clearance launches in automatic discovery. `--tokens` and `--cost-cap` remain cumulative. `--seconds` limits one invocation. The controller reserves four launches for review, plus two for single-declaration Lean or four for modular Lean, before a solver batch. Repeated reviews, repairs, source renewals and web searches can increase costs. Stagnation checks are heuristics and cannot impose a spending ceiling.
 
 Track `usage.json` → `until_solved` and `until-solved.json` alongside the standard cost breakdown. The [run guide](running.md#open-ended-proof-search) describes pauses, reviews and strategy rotation.
 
@@ -117,7 +117,7 @@ The run's `usage.json` includes a campaign ledger, durations, prompt sizes, repo
 | `--adaptive-extra` | 0 | Allow up to this many additional solver attempts on productive branches. Total solver ceiling is 100. |
 | `--experiments` | 3 | Limits distinct local experiments per investigation. |
 
-For example, `--plan --profile economy --adaptive-extra 2` shows five base solver launches and a maximum of seven. The director awards one extra slot at a time after a distinct, supported advance in the latest batch. It holds back four launch reservations for mandatory review and two more with Lean. The option never increases discovery, investigation or campaign limits. On continuation the new cumulative `--search` takes precedence. Inspect `allocation-*.json` for the decision and `usage.json` for actual launches.
+For example, `--plan --profile economy --adaptive-extra 2` shows five base solver launches and a maximum of seven. The director awards one extra slot at a time after a distinct, supported advance in the latest batch. It holds back four launch reservations for mandatory review and two more for single-declaration Lean or four for modular Lean. The option never increases discovery, investigation or campaign limits. On continuation the new cumulative `--search` takes precedence. Inspect `allocation-*.json` for the decision and `usage.json` for actual launches.
 
 The controller reserves capacity in SQLite before dispatch. On completion, it replaces the reservation with a measured charge. Missing telemetry retains the reservation and stops further dispatch. `raw_tokens` counts reported input plus output, including cached input only once. `tokens_charged` counts budget units, including reservations.
 
@@ -185,7 +185,7 @@ The tracker prefers a reported model, then the configured model. If neither is a
 
 For a campaign that has never been extended with `--continue`, repeat the original command with the same name, topic, root and configuration. Raise `--cap` or `--tokens` to extend a budget. For example, use `--cap 14` to allow two additional launches after twelve. The elapsed timer restarts. Call and token counts persist.
 
-The controller validates cached inputs and output hashes. Discovery and source reviews expire after four hours. Start a new bounded campaign after expiry. Open-ended jobs with a pinned target can renew the clearance in place. To add formalization to a recent single investigation, repeat its command with `--lean` and a configured toolchain. Allow two additional launches for the formal proof and statement comparison, plus one per repair.
+The controller validates cached inputs and output hashes. Discovery and source reviews expire after four hours. Start a new bounded campaign after expiry. Open-ended jobs with a pinned target can renew the clearance in place. To add formalization to a recent single investigation, repeat its command with `--lean` and a configured toolchain. Allow two additional launches for the formal proof and statement comparison, plus one per repair. Modular mode reserves four launches plus one per repair.
 
 ## Continuation budgets
 

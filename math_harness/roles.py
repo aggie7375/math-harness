@@ -140,6 +140,33 @@ request. If no follow-up capacity remains, return your best result now.""",
 lemmas or witnesses into one standalone proof of the exact target. Check all dependencies.
 Reject inconsistent steps. Return partial or stalled unless the full target is discharged.""",
         ),
+        "specification": (
+            ("submit", "blocked"),
+            ("definitions", "proposition", "reason"),
+            """Translate the exact target and answer direction into Lean independently of any proof.
+Give a closed one-line proposition with explicit binders and up to eight ordered definitions
+named D1, D2, ... by position. Each has a one-line type and one-line value expression.
+If given diagnostics, correct elaboration errors without weakening the target.
+Use [] for no definitions. No commands, imports, comments, metaprogramming or placeholders.
+For a negative answer negate the full original claim. Block if unsure.""",
+        ),
+        "development": (
+            ("submit", "blocked"),
+            ("lemmas", "body", "reason"),
+            """Prove the frozen Lean proposition using the supplied definitions D1, D2, ... and
+optional qualified prior results. Give up to 16 ordered auxiliary theorems named L1, L2, ...
+by position. Each has a closed one-line proposition, tactic body without by and needs
+listing one-based indices of required earlier lemmas. Use [] for no lemmas. The final
+body is tactics proving the exact proposition, with all lemmas available. Never issue
+commands, imports, comments, placeholders, metaprogramming or native computation.""",
+        ),
+        "lean_patch": (
+            ("submit", "blocked"),
+            ("body", "reason"),
+            """Repair only the indicated failing Lean tactic body against its frozen proposition.
+Use only the supplied definitions and available theorems. Return tactics without by.
+No declarations, commands, comments, placeholders, metaprogramming or native computation.""",
+        ),
         "formal": (
             ("submit", "blocked"),
             ("proposition", "body", "reason"),
@@ -171,6 +198,26 @@ def schema(role):
     choices, fields, _ = ROLES[role]
     props = {"decision": {"type": "string", "enum": list(choices)}}
     props.update({f: {"type": "string"} for f in fields})
+    if role in ("specification", "development"):
+        field = "definitions" if role == "specification" else "lemmas"
+        item = (
+            {"type": {"type": "string"}, "value": {"type": "string"}}
+            if field == "definitions"
+            else {
+                "proposition": {"type": "string"},
+                "body": {"type": "string"},
+                "needs": {"type": "array", "items": {"type": "integer"}},
+            }
+        )
+        props[field] = dict(
+            type="array",
+            items=dict(
+                type="object",
+                properties=item,
+                required=list(item),
+                additionalProperties=False,
+            ),
+        )
     if role == "worker":
         props["difficulty"]["enum"] = ["easy", "medium", "hard"]
         props["lemmas"] = {
@@ -203,6 +250,32 @@ def validate(role, result):
         or result["decision"] not in options
     ):
         raise ValueError("Bad decision or fields for " + role)
+    if role in ("specification", "development"):
+        key, *fields = fields
+        items = result[key]
+        if not isinstance(items, list) or len(items) > (
+            8 if key == "definitions" else 16
+        ):
+            raise ValueError("Invalid Lean declaration count")
+        expected = schema(role)["properties"][key]["items"]["properties"]
+        for index, item in enumerate(items, 1):
+            if (
+                not isinstance(item, dict)
+                or item.keys() != expected.keys()
+                or any(
+                    not isinstance(item[k], str) or not item[k].strip()
+                    for k in item
+                    if k != "needs"
+                )
+            ):
+                raise ValueError("Invalid Lean declaration")
+            needs = item.get("needs", [])
+            if (
+                not isinstance(needs, list)
+                or any(type(n) is not int or not 1 <= n < index for n in needs)
+                or len(needs) != len(set(needs))
+            ):
+                raise ValueError("Invalid Lean lemma dependencies")
     if any(not isinstance(result[k], str) or not result[k].strip() for k in fields):
         raise ValueError("Empty report field for " + role)
     if (
