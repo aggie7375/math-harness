@@ -98,3 +98,14 @@ Publication preparation requires an unpublished, non-demo `human_review` candida
 [Modular Lean](modular-lean.md) exports the complete generated module graph and a build manifest for eligible drafts. Extraction checks the frozen specification, repair sequence, dependency pins and both statement reviews.
 
 For Lean, extraction compares the recorded source with the submitted proposition and body, checks the saved logs against their hashes, reads the axiom audit and checks replay and independent kernel outcomes. A candidate also needs the matching internal statement comparison. This reads prior checks without running Lean again. Hashes help detect changes within local history. They cannot establish authorship, correctness, novelty or an independent verdict.
+
+## Stop diagnosis
+
+Read the last section of `performance.md` or `sections.state.failure` in a completed snapshot. Exports include the same diagnosis in `analysis.json`. New stopped jobs also record it in `usage.json`. Offline reads rebuild it from the current evidence, so a previous pause cannot override a later valid completion. Older jobs may show an inferred stage. The original files remain unchanged.
+
+- Check the stage and recorded reason first. The category distinguishes a mathematical obstacle, operational interruption, structural validation failure or budget-related stop. A partial run that reached its configured solver limit can still have money left.
+- Spend covers the job through the stop, including earlier sessions. Known search counts can be incomplete. An unknown total stays unknown, even when some charges are available.
+- `offline_evidence` lists non-quarantined steps in the reconstructed proof history for inspection. Resume still checks the original receipts, freshness, permissions and guards. If validation itself fails, the live fallback reports the error and known spend and withholds reuse advice.
+- `local_recovery` and `paid_launch_required` refer to moving past the stop. A null means the evidence cannot establish the answer. Reading a report or replaying archived decisions is always local. A recommendation never grants spending authorization.
+
+For example, a reviewer can return `clear` while the literature gate returns `uncertain` with a `format` blocker. Inspect the comparison IDs and saved response. A local replay can explain a historical mismatch and show what a newer policy would decide. Only a fresh authorized review can supply new clearance. The recorded stop remains in force.

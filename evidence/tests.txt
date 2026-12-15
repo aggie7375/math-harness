@@ -292,6 +292,11 @@ test_structure_based_recipes (tests.test_reliability.Reliability.test_structure_
 test_ticket_sets_and_unavailable_ledger (tests.test_reliability.Reliability.test_ticket_sets_and_unavailable_ledger) ... ok
 test_unavailable_ledger_keeps_archive_separate (tests.test_reliability.Reliability.test_unavailable_ledger_keeps_archive_separate) ... ok
 test_withdrawal_cannot_be_outvoted_by_stale_index (tests.test_reliability.Reliability.test_withdrawal_cannot_be_outvoted_by_stale_index) ... ok
+test_consistent_stop_and_redaction (tests.test_reporting.Reporting.test_consistent_stop_and_redaction) ... ok
+test_damaged_receipts_keep_pause_and_cost (tests.test_reporting.Reporting.test_damaged_receipts_keep_pause_and_cost) ... ok
+test_handoff_has_no_failure_and_rejects_bad_pins (tests.test_reporting.Reporting.test_handoff_has_no_failure_and_rejects_bad_pins) ... ok
+test_live_imports (tests.test_reporting.Reporting.test_live_imports) ... ok
+test_no_stale_or_unreconciled_diagnosis (tests.test_reporting.Reporting.test_no_stale_or_unreconciled_diagnosis) ... ok
 test_accounting_and_active_time (tests.test_research.Research.test_accounting_and_active_time) ... ok
 test_formal_series_and_recipe_selection (tests.test_research.Research.test_formal_series_and_recipe_selection) ... ok
 test_graph_deposit_scope (tests.test_research.Research.test_graph_deposit_scope) ... ok
@@ -353,6 +358,6 @@ test_reviewer_uncertainty_is_not_a_format_error (tests.test_verification.Verific
 test_source_must_address_same_question_before_review (tests.test_verification.Verification.test_source_must_address_same_question_before_review) ... ok
 
 ----------------------------------------------------------------------
-Ran 352 tests in 34.376s
+Ran 357 tests in 34.804s
 
 OK

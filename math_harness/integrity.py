@@ -5,7 +5,8 @@ import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
 
-from math_harness import efficiency, evidence, performance, persistence
+from math_harness import efficiency, evidence, persistence, stops
+from math_harness.analysis import analyze
 from math_harness.common import digest, encode
 from math_harness.prooftrace import inputs, read
 
@@ -171,7 +172,7 @@ class Archive:
     def check_handoff(cls, run, summary):
         """Validate the proposed terminal state before recording a live candidate."""
         report = run.store.report(run.budget.name)
-        analysis = performance.analyze(run.dir, report, pending=summary)
+        analysis = analyze(run.dir, report, pending=summary)
         archive = cls(run.dir, analysis, pending=summary)
         if not archive.selected or archive.target != run.selected:
             raise ValueError("Missing or changed live handoff")
@@ -184,7 +185,7 @@ class Archive:
 
     def __init__(self, folder, analysis=None, *, pending=None):
         self.folder = folder
-        self.analysis = analysis or performance.analyze(folder)
+        self.analysis = analysis or analyze(folder)
         config, usage, parts, trace, packets = self.analysis
         self.synthetic = simulated(config, usage, folder.name)
         pause = read(folder, "pause") if pending is None else {}
@@ -221,7 +222,21 @@ class Archive:
             and self.assessment["identity"] != self.target["identity"]
         ):
             raise ValueError("Changed target")
-        self.details = efficiency.diagnostics(rows, self.tree, trace, packets)
+        self.details = efficiency.diagnostics(
+            rows, self.tree, trace, packets, observed=usage["observed"]
+        )
+        self.state = status.get("status", "paused" if self.paused else "unfinished")
+        self.reason = str(status.get("reason") or status.get("note") or "")
+        self.price = dict(usage["job_api_cost"])
+        self.phases = {
+            k: {key: v["cost"][key] for key in ("launches", "known_usd", "total_usd")}
+            for k, v in usage["phases"].items()
+        }
+        if not usage["reconciled"]:
+            self.price["total_usd"] = None
+        self.failure = stops.diagnose(self)
+        if self.failure:
+            usage["failure"] = self.failure
         self.strategies = set(self.details["strategies"]) - {"unassigned"}
         self.issue = None
         self.binding = None
@@ -260,6 +275,21 @@ class Archive:
                         ]
                     )
                 )
+
+    @property
+    def strategy_metrics(self):
+        """Project per-strategy measurements only for offline evaluation."""
+        usage = self.analysis[1]
+        return {
+            name: dict(
+                launches=v["cost"]["launches"],
+                usd=v["cost"]["total_usd"] if usage["reconciled"] else None,
+                candidates=v["decisions"].get("candidate", 0),
+                direct=len(v["direct_sources"]),
+                synthesis=len(v["supplied_to_synthesis"]),
+            )
+            for name, v in self.details["strategies"].items()
+        }
 
     def review(self, record):
         if not record or not self.binding:

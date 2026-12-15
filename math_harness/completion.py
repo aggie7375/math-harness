@@ -13,6 +13,7 @@ from math_harness import (
     profiles,
     progress,
     revisions,
+    stops,
 )
 from math_harness.runtime import (
     BudgetExhausted,
@@ -39,6 +40,8 @@ def finish(run, status, note):
         external_review="not established",
         evidence={k: p["output_hash"] for k, p in run.records.items()},
     )
+    if status not in stops.SUCCESS:
+        summary["stage"] = run.stage
     if run.open_search:
         for node in run.tree.nodes.values():
             if node["status"] in ("ready", "waiting"):
@@ -281,7 +284,17 @@ def session(run):
         run.discovery.update(status=state, stop_reason=str(exc))
         write(
             run.dir / "pause.json",
-            dict(utc=stamp(), status=state, reason=str(exc)),
+            dict(
+                utc=stamp(),
+                status=state,
+                reason=str(exc),
+                stage=run.stage,
+                category="budget-related"
+                if isinstance(exc, BudgetExhausted)
+                else "structural"
+                if isinstance(exc, ValueError)
+                else "operational",
+            ),
         )
         raise
     finally:
@@ -315,15 +328,14 @@ def report_usage(run, session):
     report["accounting"] = "raw" if run.cfg.raw_tokens else "standard rates where known"
     if run.budget.window:
         report["five_hour"] = run.budget.window.data
-    rows = [r for r in report["records"] if r["job"] == run.name]
-    performance.account(report, run.name, run.cfg.automatic)
+    parts = performance.account(report, run.name, run.cfg.automatic)
+    rows = parts["job"]
     provenance = revisions.provenance(
         run.clock.provenance, report["job_calls"], run.calls, session
     )
     if provenance:
         report["provenance"] = provenance
     run.clock.save(report)
-    report["observed"] = costs.observed(rows)
     if run.open_search:
         report["until_solved"] = run.open_search.summary()
         if (run.dir / "pause.json").exists():
@@ -392,11 +404,32 @@ def report_usage(run, session):
     )
     write(run.dir / "messages.json", run.events)
     try:
-        performance.generate(run.dir, report, save=True)
-    except (ValueError, KeyError, TypeError, OSError) as exc:
+        performance.generate(run.dir, report, save=True, parts=parts)
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        OSError,
+        IndexError,
+        AttributeError,
+    ) as exc:
         # Keep the original pause/error and accounting if offline evidence is damaged.
+        reason = str(exc)
+        try:
+            status = (
+                discovery.read(run.dir / "pause.json")
+                if (run.dir / "pause.json").exists()
+                else discovery.read(run.dir / "status.json")
+            )
+            reason = status.get("reason") or status.get("note") or reason
+        except (ValueError, OSError, AttributeError):
+            pass
+        price = report["job_api_cost"]
         write(
             run.dir / "performance.md",
-            f"# Performance unavailable\n\nCheck saved receipts before relying on this report. {exc}\n",
+            f"# Performance unavailable\n\nCheck saved receipts before relying on this report. {exc}\n"
+            f"\nStage {run.stage} · structural validation failure\n\n{reason}\n\n"
+            f"{price['launches']} launches · {price['known_usd']:.4f} USD known API equivalent.\n"
+            "Reusable evidence, local recovery and paid launch requirements are unknown until the receipts validate.\n",
         )
         print(run.name, "Performance report incomplete", exc)

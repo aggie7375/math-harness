@@ -19,7 +19,6 @@ from math_harness import (
 )
 from math_harness.config import Config, new_budget, valid_name
 from math_harness.director import Run
-from math_harness.learning import analytics
 from math_harness.runtime import Pause, Store, encode, lock, write
 from replay import rescreen
 
@@ -635,6 +634,8 @@ def main():
         print(costs.markdown(rows, title))
         return
     if args.stats:
+        from math_harness.learning import analytics
+
         print(json.dumps(analytics(Store(args.root / "live")), indent=2))
         return
     if (args.demo == args.live and not args.plan) or args.cycles < 1 or args.wait < 0:

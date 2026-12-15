@@ -107,9 +107,10 @@ def parent_costs(path, job, harness):
     )
 
 
-def diagnostics(rows, tree, trace, packets):
+def diagnostics(rows, tree, trace, packets, *, observed=None):
     """Repeated work is a review lead. Deliberately independent checks can agree."""
-    observed = costs.observed(rows)
+    if observed is None:
+        observed = costs.observed(rows)
     planning = trace.get("planning", {})
     repeats = []
     seen = {}

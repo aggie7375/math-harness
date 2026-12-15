@@ -219,4 +219,12 @@ class Dispatch(unittest.TestCase):
         self.assertEqual([r["statement"] for r in records], [REFERENCE])
         self.assertEqual(c.calls, ["screen", "before"])
         self.assertIn("missing IDs", performance.generate(c.folder))
+        f = load(c.folder / "usage.json")["failure"]
+        self.assertEqual((f["category"], f["blocker"]), ("structural", "format"))
+        self.assertEqual(
+            (f["reviewer_decision"], f["decision"]), ("clear", "uncertain")
+        )
+        self.assertEqual((f["expenditure"]["launches"], f["worker_launches"]), (2, 0))
+        self.assertEqual(f["offline_evidence"], ["before", "screen"])
+        self.assertFalse(f["local_recovery"])
         self.assertNotIn(INSTRUCTION, encode(records))

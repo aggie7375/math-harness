@@ -4,6 +4,14 @@
 
 Use the offline evaluator to check what changed on saved investigations and compare fresh results from different revisions. It reads the existing `live/` history and opens the feedback database read-only when present. It never launches workers, queries registries, compiles Lean, records feedback or changes scheduling.
 
+## Shared investigation analysis
+
+The report, summary and evaluator reconstruct receipts and reconcile the job ledger in [analysis.py](../math_harness/analysis.py). The [archive validator](../math_harness/integrity.py) checks the selection, proof evidence and handoff before exposing the job state, spend, strategy measurements and [stop diagnosis](supervision.md#stop-diagnosis). A missing or disputed ledger leaves the reconciled total and phase totals unknown. Statistics reuse each job's ledger price and require agreement with the reconstructed price for complete-cost metrics.
+
+Each stopped job in `data.history` includes a compact `failure` with a reason hash and evidence count. Exact reasons and step names stay in the local diagnosis. `data.totals.failure_categories` counts stops, including budget pauses and selection decisions. A stop is separate from an independent verdict of `unsuccessful`. A handoff can still await review.
+
+Live routing reads existing ratings and uses the same selector as offline holdouts. Benchmarking, historical comparisons and optimization recommendations run only on request. No diagnosis updates ratings, changes spending guards or starts a worker.
+
 ## Historical literature decisions
 
 Each job in `data.history` has a `clearance` entry per saved priority review. The same decisions appear in regenerated usage data under `retrieval.clearance`. Policy 0 denotes a review without structured prior evidence. Policy 1 uses the original exact comparison list. Policy 2 separates supplementary findings from required comparisons. The saved screen controls the applicable fallback checks.

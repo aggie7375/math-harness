@@ -161,7 +161,12 @@ class Research(unittest.TestCase):
         with self.assertRaises(BudgetExhausted):
             c.run_case(cap=2)
         self.assertIn("budget_exhausted", (c.folder / "performance.md").read_text())
-        t = cases.load(c.folder / "usage.json")["timing"]
+        report = cases.load(c.folder / "usage.json")
+        self.assertEqual(report["failure"]["category"], "budget-related")
+        self.assertEqual(
+            report["failure"]["reason"], cases.load(c.folder / "pause.json")["reason"]
+        )
+        t = report["timing"]
         self.assertAlmostEqual(t["discovery"] + t["post_clearance"], t["job"])
 
     def test_formal_series_and_recipe_selection(self):

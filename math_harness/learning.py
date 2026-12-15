@@ -8,44 +8,9 @@ from contextlib import closing
 from math_harness import candidate_pool, discovery, outcomes
 from math_harness import costs as pricing
 from math_harness.roles import STRATEGIES, VARIANTS
+from math_harness.routing import order as order
+from math_harness.routing import policy as policy
 from math_harness.runtime import digest, encode, write
-
-
-def policy(store, area, count):
-    with store.db() as db:
-        rows = db.execute(
-            "SELECT task,policy,score,expense FROM ratings WHERE area=?", (area,)
-        ).fetchall()
-    return order(rows, count)
-
-
-def order(rows, count):
-    baseline = [(k, "forward") for k in STRATEGIES]
-    groups = {}
-    for task, route, score, expense in rows:
-        groups.setdefault(route, {})[task] = (score, expense)
-    if len(groups) < 2:
-        return baseline[:count]
-    shared = set.intersection(*(set(items) for items in groups.values()))
-    if len(shared) < 3:
-        return baseline[:count]
-
-    def rank(entry):
-        name, items = entry
-        return (
-            -sum(items[k][0] for k in shared),
-            sum(items[k][1] for k in shared),
-            name,
-        )
-
-    result = []
-    for route, _ in sorted(groups.items(), key=rank):
-        strat, variant = route.split("/")
-        if strat not in [s for s, v in result]:
-            result.append((strat, variant))
-    return (result + [x for x in baseline if x[0] not in [s for s, v in result]])[
-        :count
-    ]
 
 
 def holdouts(live):
@@ -59,10 +24,10 @@ def holdouts(live):
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ratings'"
         ).fetchone():
             return {}
-        for area, task, policy, score, expense in db.execute(
+        for area, task, route, score, expense in db.execute(
             "SELECT area,task,policy,score,expense FROM ratings ORDER BY area,task,policy"
         ):
-            by_area[area].append((task, policy, score, expense))
+            by_area[area].append((task, route, score, expense))
     result = {}
     valid = {s + "/" + v for s in STRATEGIES for v in VARIANTS}
     for area, rows in by_area.items():
@@ -194,7 +159,7 @@ def analytics(store):
         discovery=discovery.analytics(store),
         discovery_strategies=candidate_pool.performance(store),
         observed=pricing.observed(rows),
-        research=outcomes.statistics(store, rows),
+        research=outcomes.statistics(store, rows, prices=api_costs["investigations"]),
         status_by_area=counts,
         usage=costs,
         api_costs=api_costs,

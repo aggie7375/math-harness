@@ -112,14 +112,11 @@ def describe(folder, parent, export, prior):
     provisional = findings(register, packets)
     obligations = graph.get("obligations", {})
     signals = Counter(item["signal"] for item in details["repeat_signals"])
-    phases = {
-        k: {key: v["cost"][key] for key in ("launches", "known_usd", "total_usd")}
-        for k, v in report["phases"].items()
-    }
     sections = dict(
         state=dict(
-            status=status.get("status", "paused" if archive.paused else "unfinished"),
-            reason=clip(status.get("reason") or status.get("note", "")),
+            status=archive.state,
+            failure=archive.failure,
+            reason=clip(archive.reason),
             identity=(target or {}).get("identity")
             or (status.get("selection") or {}).get("identity"),
             profile=config.get("profile"),
@@ -134,7 +131,7 @@ def describe(folder, parent, export, prior):
             reconciled=report["reconciled"],
             phase_reconciled=report["phase_reconciled"],
             ledger_state=report["ledger_check"]["state"],
-            cost_complete=report["cost_complete"],
+            cost_complete=archive.price["total_usd"] is not None,
             legacy_review_prompts=len(selected["legacy_unhashed_prompts"])
             if selected
             else None,
@@ -149,8 +146,8 @@ def describe(folder, parent, export, prior):
             )
             for step, item in report["retrieval"]["clearance"].items()
         },
-        job_api_cost=report["job_api_cost"],
-        phases=phases,
+        job_api_cost=archive.price,
+        phases=archive.phases,
         search=dict(
             obligations=len(obligations),
             first_obligations=[
@@ -185,12 +182,11 @@ def describe(folder, parent, export, prior):
         ),
     )
     if parent:
-        sections["parent"] = efficiency.parent_costs(
-            parent, folder.name, report["job_api_cost"]
-        )
+        sections["parent"] = efficiency.parent_costs(parent, folder.name, archive.price)
     result = snapshot(folder, sections, prior)
     if export is not None:
         details.update(
+            failure=archive.failure,
             ledger_check=report["ledger_check"],
             phases=report["phases"],
             warnings=trace["warnings"],
@@ -203,7 +199,7 @@ def describe(folder, parent, export, prior):
             "analysis.json": details,
             "mathematics.json": math,
             "verification.json": verification,
-            "performance.md": performance.render(folder, report, parts, trace, config),
+            "performance.md": performance.render_archive(archive),
         }
         if disposition in ("synthetic", "unsuccessful", "unbound"):
             files["performance.md"] = (

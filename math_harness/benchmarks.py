@@ -285,7 +285,7 @@ def reviewed(rows):
             wins = sum(r["verdict"] == "verified" for r in attempted)
             credited = sum(r["credit"] == name for r in attempted)
             measurable = sum(
-                r["verdict"] == "unsuccessful" or bool(r["credit"]) for r in attempted
+                outcomes.attributable(r["verdict"], r["credit"]) for r in attempted
             )
             strategies.append(
                 dict(

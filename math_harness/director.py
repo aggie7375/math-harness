@@ -25,7 +25,7 @@ from math_harness.common import compact
 from math_harness.config import Config as Config
 from math_harness.config import compatible_settings, new_budget, valid_name
 from math_harness.formal import Lean, formalize
-from math_harness.learning import benchmark, policy
+from math_harness.routing import policy
 from math_harness.runtime import (
     BudgetExhausted,
     Pause,
@@ -130,6 +130,8 @@ class Run:
             persistence.freeze(self, conf)
             with completion.session(self):
                 if suite:
+                    from math_harness.learning import benchmark
+
                     return benchmark(self, suite)
                 if self.cfg.lean:
                     self.lean = Lean(self.cfg.lean_bin, self.cfg.project)
@@ -172,6 +174,7 @@ class Run:
                 self.discovery["scope"] = "exact"
                 early = self.screen_sources("topic", spec)
                 if early["decision"] != "review":
+                    self.stage = "novelty_screening"
                     return self.finish("uncertain", novelty.reason(early))
         scout_input = {"request": self.topic}
         if "topic" in self.novelty:
@@ -358,6 +361,7 @@ class Run:
                 )
                 return self.solve(frozen, first)
             except endurance.PriorClaim as conflict:
+                self.stage = "literature_refresh"
                 return self.finish(
                     conflict.review["decision"], conflict.review["closest"]
                 )
@@ -491,6 +495,7 @@ class Run:
         refresh = "refresh"
         if self.open_search:
             refresh = self.open_search.final_review_step()
+        self.stage = "literature_refresh"
         last = self.literature_review(
             refresh,
             frozen,
@@ -503,6 +508,7 @@ class Run:
             return self.finish(last["decision"], last["closest"])
         if self.open_search:
             self.open_search.clearance = literature.clearance_epoch(self, refresh)
+        self.stage = "candidate_review"
         root = self.ask(
             "root" + refresh[len("refresh") :],
             "integrate",

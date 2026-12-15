@@ -5,6 +5,7 @@ import json
 from collections import Counter
 from contextlib import nullcontext
 
+from math_harness import analysis as telemetry
 from math_harness import (
     benchmarks,
     domain_benchmark,
@@ -12,12 +13,12 @@ from math_harness import (
     integrity,
     learning,
     ledger,
-    performance,
     persistence,
     profiles,
     retrieval,
     revisions,
     scouting,
+    stops,
 )
 from math_harness.prooftrace import inputs, read
 from math_harness.runtime import Pause, digest, encode
@@ -190,7 +191,7 @@ def replay_selection(selection):
 
 
 def replay_job(folder, record):
-    analysis = performance.analyze(folder)
+    analysis = telemetry.analyze(folder)
     config, usage, parts, trace, packets = analysis
     rows = parts["job"]
     if integrity.simulated(config, usage, folder.name):
@@ -201,29 +202,16 @@ def replay_job(folder, record):
         return None
     archive_data = integrity.Archive(folder, analysis)
     status, pause, tree = archive_data.status, archive_data.paused, archive_data.tree
-    state = status.get("status", "paused" if pause else "unfinished")
+    state = archive_data.state
     selected, verification, target = (
         archive_data.selected,
         archive_data.verification,
         archive_data.target,
     )
-    selection, a, details = (
-        archive_data.selection,
-        archive_data.assessment,
-        archive_data.details,
-    )
-    strategies = {
-        name: dict(
-            launches=v["cost"]["launches"],
-            usd=v["cost"]["total_usd"] if usage["reconciled"] else None,
-            candidates=v["decisions"].get("candidate", 0),
-            direct=len(v["direct_sources"]),
-            synthesis=len(v["supplied_to_synthesis"]),
-        )
-        for name, v in details["strategies"].items()
-    }
+    selection, a = archive_data.selection, archive_data.assessment
+    strategies = archive_data.strategy_metrics
     review = archive_data.admission(record).review
-    price = usage["job_api_cost"]
+    price = archive_data.price
     timing = usage.get("timing", {})
     provenance = usage.get("provenance", {})
     identity = a.get("identity") or (target or {}).get("identity")
@@ -350,15 +338,13 @@ def replay_job(folder, record):
         launches=len(rows),
         ledger_state=usage["ledger_check"]["state"],
         known_usd=price["known_usd"],
-        total_usd=price["total_usd"] if usage["reconciled"] else None,
+        total_usd=price["total_usd"],
         seconds=timing.get("job") if timing.get("complete") else None,
         attempts=tree.get("attempts"),
+        failure=stops.redacted(archive_data.failure),
         phases={
-            k: dict(
-                launches=v["cost"]["launches"],
-                usd=v["cost"]["total_usd"] if usage["reconciled"] else None,
-            )
-            for k, v in usage["phases"].items()
+            k: dict(launches=v["launches"], usd=v["total_usd"])
+            for k, v in archive_data.phases.items()
         },
         strategies=strategies,
         raw=a.get("raw"),
@@ -403,6 +389,9 @@ def summarize(rows):
         request_eligible=sum(bool(r["request_match"]) for r in rows),
         match_eligible=sum(r["match"] is not None for r in rows),
         ignored_feedback=sum(r["ignored_feedback"] for r in rows),
+        failure_categories=dict(
+            Counter(r["failure"]["category"] for r in rows if r.get("failure"))
+        ),
         statuses=dict(Counter(r["status"] for r in rows)),
         launches=sum(r["launches"] for r in rows),
         **prices,

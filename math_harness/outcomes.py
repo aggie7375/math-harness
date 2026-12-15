@@ -157,16 +157,14 @@ def samples(store, *, reviewed_only=False):
         review, selected = {}, None
         folder = store.path.parent / row["job"]
         try:
+            archive = integrity.Archive(folder)
+            if archive.synthetic:
+                continue
             if row["review"]:
-                archive = integrity.Archive(folder)
-                if archive.synthetic:
-                    continue
                 admission = archive.admission(
                     (row["status"], row["notes"], row["review"])
                 )
                 review, selected = admission.review, admission.verified
-            elif integrity.simulated_folder(folder):
-                continue
         except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError):
             continue
         yield dict(
@@ -176,9 +174,8 @@ def samples(store, *, reviewed_only=False):
             target=n["assessment"]["identity"],
             assessment=n["assessment"],
             profile=n["profile"],
-            strategies=sorted(
-                {v["strategy"] for v in n["branches"].values() if v["steps"]}
-            ),
+            strategies=sorted(archive.strategies),
+            price=archive.price,
             feedback=review,
             selected=selected,
         )
@@ -219,16 +216,21 @@ def calibration(store, area):
     )
 
 
-def statistics(store, ledger):
-    by_job = defaultdict(list)
-    for item in ledger:
-        by_job[item["job"]].append(item)
+def attributable(verdict, credit):
+    return verdict == "unsuccessful" or bool(credit)
+
+
+def statistics(store, ledger, *, prices=None):
+    if prices is None:
+        prices = costs.group(ledger, lambda r: r["job"])
     rows = list(samples(store))
 
     def group(items):
         complete = []
         for item in items:
-            price = costs.summary(by_job[item["job"]])
+            price = prices.get(item["job"])
+            if not price or price != item["price"]:
+                continue
             if price["launches"] and price["total_usd"] is not None:
                 complete.append(price["total_usd"])
         labels = [r["feedback"]["verdict"] for r in items if r["feedback"]]
@@ -265,7 +267,7 @@ def statistics(store, ledger):
             )
             v["attempted"] += 1
             f = r["feedback"]
-            if f and (f["verdict"] == "unsuccessful" or f.get("credit")):
+            if f and attributable(f["verdict"], f.get("credit")):
                 v["reviewed"] += 1
                 v["credited"] += int(f.get("credit") == name)
     for family in strategies.values():

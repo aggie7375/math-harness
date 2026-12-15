@@ -356,6 +356,7 @@ def pursue(run, inputs, prior):
         stop_reason="stagnation" if stagnant >= 3 else "round_limit",
     )
     checkpoint(run.dir / "selection.json", run.selection)
+    run.stage = "discovery"
     return run.finish(
         "discovery_exhausted",
         "No target cleared initial review. Stop reason "
