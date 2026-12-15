@@ -26,6 +26,7 @@ from math_harness import (
     prooftrace,
     pursuit,
     reviews,
+    revisions,
     scouting,
 )
 from math_harness.formal import Lean, formalize
@@ -1020,6 +1021,9 @@ class Run:
             if self.intelligent:
                 write(self.dir / "search-v2.json", dict(version=2))
             write(f, conf)
+            session = dict(
+                revision=revisions.revision(), settings=revisions.signature(self.cfg)
+            )
             self.clock = performance.Clock(self.dir)
             try:
                 if suite:
@@ -1086,6 +1090,11 @@ class Run:
                     report["five_hour"] = self.budget.window.data
                 rows = [r for r in report["records"] if r["job"] == self.name]
                 performance.account(report, self.name, self.cfg.automatic)
+                provenance = revisions.provenance(
+                    self.clock.provenance, report["job_calls"], self.calls, session
+                )
+                if provenance:
+                    report["provenance"] = provenance
                 self.clock.save(report)
                 report["observed"] = costs.observed(rows)
                 if self.open_search:

@@ -146,13 +146,10 @@ def validate_scout(data, limit=3):
         score(c["ratings"])
 
 
-def choose(data, profile, history, exact=False):
-    validate_scout(data, DISCOVERY[profile][1])
-    fixed = exact or data["scope"] == "exact"
-    if fixed and len(data["candidates"]) > 1:
-        raise ValueError("A specific request must have only one candidate")
+def rank(candidates, profile, history, fixed):
+    """Use the same selection rule for live candidates and offline replay."""
     ranked = []
-    for c in data["candidates"]:
+    for c in candidates:
         raw = score(c["ratings"])
         adjusted = min(100, max(0, raw + history["offset"]))
         family = history["families"].get(c["family"], {})
@@ -173,13 +170,22 @@ def choose(data, profile, history, exact=False):
         )
     ranked.sort(key=lambda x: (not x["eligible"], x["rank_cost"], x["identity"]))
     winner = ranked[0] if ranked and ranked[0]["eligible"] else None
-    selection = dict(
+    return dict(
         profile=profile,
         exact=fixed,
         ranking=ranked,
         selected=winner,
         calibration=history,
     )
+
+
+def choose(data, profile, history, exact=False):
+    validate_scout(data, DISCOVERY[profile][1])
+    fixed = exact or data["scope"] == "exact"
+    if fixed and len(data["candidates"]) > 1:
+        raise ValueError("A specific request must have only one candidate")
+    selection = rank(data["candidates"], profile, history, fixed)
+    winner = selection["selected"]
     if not winner:
         return selection, None
     c = next(c for c in data["candidates"] if c["identity"] == winner["identity"])

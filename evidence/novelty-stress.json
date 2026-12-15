@@ -1,0 +1,169 @@
+{
+    "by_group": {
+        "citation": {
+            "accuracy": 1.0,
+            "cases": 1,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": null,
+            "tn": 0,
+            "tp": 1
+        },
+        "negation": {
+            "accuracy": 1.0,
+            "cases": 3,
+            "fn": 0,
+            "fp": 0,
+            "precision": null,
+            "recall": null,
+            "specificity": 1.0,
+            "tn": 3,
+            "tp": 0
+        },
+        "paraphrase": {
+            "accuracy": 1.0,
+            "cases": 7,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": 1.0,
+            "tn": 4,
+            "tp": 3
+        },
+        "scope": {
+            "accuracy": 1.0,
+            "cases": 3,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": 1.0,
+            "tn": 2,
+            "tp": 1
+        },
+        "subpart": {
+            "accuracy": 1.0,
+            "cases": 2,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": 1.0,
+            "tn": 1,
+            "tp": 1
+        }
+    },
+    "cases": [
+        {
+            "group": "negation",
+            "hint": "compare",
+            "id": "negative-evidence",
+            "result": "tn"
+        },
+        {
+            "group": "negation",
+            "hint": "compare",
+            "id": "failed-proof",
+            "result": "tn"
+        },
+        {
+            "group": "negation",
+            "hint": "compare",
+            "id": "different-result",
+            "result": "tn"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "possible_prior",
+            "id": "qualitative-claim",
+            "result": "tp"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "possible_prior",
+            "id": "disproof",
+            "result": "tp"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "possible_prior",
+            "id": "we-resolve",
+            "result": "tp"
+        },
+        {
+            "group": "scope",
+            "hint": "limited",
+            "id": "finite-prefix",
+            "result": "tn"
+        },
+        {
+            "group": "scope",
+            "hint": "limited",
+            "id": "weaker-endpoint",
+            "result": "tn"
+        },
+        {
+            "group": "scope",
+            "hint": "possible_prior",
+            "id": "disproof-single-case",
+            "result": "tp"
+        },
+        {
+            "group": "subpart",
+            "hint": "possible_prior",
+            "id": "ascii-match",
+            "result": "tp"
+        },
+        {
+            "group": "subpart",
+            "hint": "compare",
+            "id": "opposite-part",
+            "result": "tn"
+        },
+        {
+            "group": "citation",
+            "hint": "possible_prior",
+            "id": "versioned-claim",
+            "result": "tp"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "compare",
+            "id": "question",
+            "result": "tn"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "compare",
+            "id": "hypothetical",
+            "result": "tn"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "other_part",
+            "id": "answer-sibling",
+            "result": "tn"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "compare",
+            "id": "answer-conditional",
+            "result": "tn"
+        }
+    ],
+    "overall": {
+        "accuracy": 1.0,
+        "cases": 16,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "tn": 10,
+        "tp": 6
+    },
+    "suite_sha256": "0818ad10475c6e07d36565bb5518a35b1b169c9ae029144995607e955a5f6544"
+}

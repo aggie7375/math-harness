@@ -2,6 +2,8 @@
 
 [Overview](../README.md) · [Run guide](running.md) · [Budgets](credits.md)
 
+Run [the labeled novelty benchmark](evaluation.md#check-novelty-classification) offline to inspect false positives and missed prior claims.
+
 ## Check a public question before using a model
 
 ```sh
@@ -19,7 +21,7 @@ The planner separates the author list, statement number, mathematical topic and 
 
 Automatic scouts provide title, surnames and mathematical keywords separately. Public queries use a source ID, mathematical phrases and author names with a numbered locator where available. For example, `q-Narayana` and `unimodality` describe the subject better than the notation phrase `brackets denote`. The planner filters common notation terms from the fallback phrases. The candidate's statement and source still control the question under review.
 
-OpenAlex gets a direct DOI filter for the original arXiv identifier and up to three additional arXiv papers named in the topic. The ranking considers title overlap, authors and references to the target. A bibliography entry alone cannot trigger a prior-proof warning.
+OpenAlex gets a direct DOI filter for the original arXiv identifier and up to three additional arXiv papers named in the topic. The ranking considers title overlap, authors and references to the target. A bibliography entry alone cannot trigger a prior-proof warning. A declarative title giving an affirmative or negative answer directly to the requested locator can trigger a warning. Questions and conditional wording do not qualify through this rule. The normal citation, subpart, negation and scope checks still apply.
 
 ### Numbered subparts
 

@@ -54,7 +54,9 @@ def account(report, name, automatic):
 
 class Clock:
     def __init__(self, folder):
-        self.previous = read(folder, "usage").get("timing", {})
+        usage = read(folder, "usage")
+        self.previous = usage.get("timing", {})
+        self.provenance = usage.get("provenance")
         self.start = time.monotonic()
         self.split = None
 

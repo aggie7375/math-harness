@@ -1,0 +1,22 @@
+[
+  {"id":"same","group":"citation","topic":"Brown and Cameron Conjecture 4.4","title":"Proof of Brown and Cameron Conjecture 4.4","flag":true},
+  {"id":"neighbor","group":"citation","topic":"Brown and Cameron Conjecture 4.4","title":"Proof of Brown and Cameron Conjecture 4.40","flag":false},
+  {"id":"no-proof","group":"negation","topic":"Brown and Cameron Conjecture 4.4","title":"We have no proof of Brown and Cameron’s Conjecture 4.4.","flag":false},
+  {"id":"nearby","group":"negation","topic":"Brown and Cameron Conjecture 4.4","title":"Brown and Cameron prove Conjecture 4.2. Conjecture 4.4 remains open.","flag":false},
+  {"id":"source-id","group":"citation","topic":"arXiv:1812.09775#4.4","title":"Proof of Conjecture 4.4 in arXiv:1812.09775v1","flag":true},
+  {"id":"different-paper","group":"citation","topic":"arXiv:1812.09775#4.4","title":"Proof of Conjecture 4.4 in arXiv:1812.09776v1","flag":false},
+  {"id":"named","group":"citation","topic":"Riemann hypothesis","title":"Claimed proof of the Riemann hypothesis","flag":true},
+  {"id":"counterexample","group":"citation","topic":"https://www.erdosproblems.com/123","title":"Counterexample to Erdős #123","flag":true},
+  {"id":"same-part","group":"subpart","topic":"Erdős Problem #1082(i)","title":"Erdős #1082(i) solved","flag":true},
+  {"id":"sibling","group":"subpart","topic":"Erdős Problem #1082(i)","title":"Counterexample to Erdős #1082(ii)","flag":false},
+  {"id":"both","group":"subpart","topic":"Erdős Problem #1082(i)","title":"Proof of both parts of Erdős #1082","flag":true},
+  {"id":"ambiguous","group":"subpart","topic":"Erdős Problem #1082(i)","title":"Proof of Erdős #1082","flag":false},
+  {"id":"mixed","group":"subpart","topic":"Erdős Problem #1082(i)","title":"Erdős problem 1082: (i) is open, (ii) proved","flag":false},
+  {"id":"formal-sibling","group":"formal","topic":"Erdős Problem #1082(i)","title":"Formalized erdos_1082.parts.ii","flag":false},
+  {"id":"formal-match","group":"formal","topic":"Erdős Problem #1082(ii)","title":"Formalized erdos_1082.parts.ii","flag":true},
+  {"id":"formal-restriction","group":"formal","topic":"Erdős Problem #1082(i)","title":"Formalized erdos_1082.parts.i.R1.H2","flag":false},
+  {"id":"finite","group":"scope","topic":"Merta Conjecture 2.16 arXiv:1810.03533v3","statement":"For every n ≥ 1","title":"Merta 1810.03533","text":"We prove Conjecture 2.16 for some n","flag":false},
+  {"id":"conditional","group":"scope","topic":"Merta Conjecture 2.16 arXiv:1810.03533v3","statement":"For every n ≥ 1","title":"Merta 1810.03533","text":"We prove Conjecture 2.16 provided that B","flag":false},
+  {"id":"stronger","group":"scope","topic":"Merta Conjecture 2.16 arXiv:1810.03533v3","statement":"For every n ≥ 1","title":"Merta 1810.03533","text":"Our stronger theorem proves Conjecture 2.16 for all n ≥ 0","flag":true},
+  {"id":"witness","group":"scope","topic":"Merta Conjecture 2.16 arXiv:1810.03533v3","statement":"For every n ≥ 1","title":"Merta 1810.03533","text":"A counterexample to Conjecture 2.16 for n=3","flag":true}
+]

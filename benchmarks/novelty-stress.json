@@ -1,0 +1,18 @@
+[
+  {"id":"negative-evidence","group":"negation","topic":"Merta Conjecture 2.16 arXiv:1810.03533","title":"Merta, arXiv:1810.03533","text":"The computation does not prove Conjecture 2.16.","flag":false},
+  {"id":"failed-proof","group":"negation","topic":"Erdős Problem #1082(i)","title":"A failed proof of Erdős #1082(i)","text":"The key lemma is false. The original problem remains open.","flag":false},
+  {"id":"different-result","group":"negation","topic":"Merta Conjecture 2.16 arXiv:1810.03533","title":"On Merta's conjectures","text":"We discuss Conjecture 2.16. Our proof settles only Conjecture 2.15 in arXiv:1810.03533.","flag":false},
+  {"id":"qualitative-claim","group":"paraphrase","topic":"Erdős Problem #1082(i)","title":"An affirmative answer to Erdős #1082(i)","flag":true},
+  {"id":"disproof","group":"paraphrase","topic":"Merta Conjecture 2.16 arXiv:1810.03533","title":"A negative answer to Conjecture 2.16 of Merta (arXiv:1810.03533)","flag":true},
+  {"id":"we-resolve","group":"paraphrase","topic":"Brown and Cameron Conjecture 4.4","title":"Extremal graphs","text":"We resolve in full Conjecture 4.4 of Brown and Cameron.","flag":true},
+  {"id":"finite-prefix","group":"scope","topic":"Merta Conjecture 2.16 arXiv:1810.03533","statement":"For every n ≥ 1","title":"Merta 1810.03533","text":"We verify Conjecture 2.16 up to n = 1000000.","flag":false},
+  {"id":"weaker-endpoint","group":"scope","topic":"Merta Conjecture 2.16 arXiv:1810.03533","statement":"For every n ≥ 1","title":"Merta 1810.03533","text":"We prove Conjecture 2.16 for n ≥ 2.","flag":false},
+  {"id":"disproof-single-case","group":"scope","topic":"Merta Conjecture 2.16 arXiv:1810.03533","statement":"For every n ≥ 1","title":"Merta 1810.03533","text":"We disprove Conjecture 2.16 by exhibiting a single witness at n = 25.","flag":true},
+  {"id":"ascii-match","group":"subpart","topic":"Erdős Problem #1082(ii)","title":"Complete proof of Erdos problem 1082, part II","flag":true},
+  {"id":"opposite-part","group":"subpart","topic":"Erdős Problem #1082(ii)","title":"The first half of Erdos problem 1082","text":"We solve part (i) and leave part (ii) unresolved.","flag":false},
+  {"id":"versioned-claim","group":"citation","topic":"arXiv:1812.09775v1 Conjecture 4.4","title":"A sharp estimate","text":"This settles Conjecture 4.4 from arXiv:1812.09775v1.","flag":true},
+  {"id":"question","group":"paraphrase","topic":"Erdős Problem #1082(i)","title":"An affirmative answer to Erdős #1082(i)?","flag":false},
+  {"id":"hypothetical","group":"paraphrase","topic":"Merta Conjecture 2.16 arXiv:1810.03533","title":"Towards a negative answer to Conjecture 2.16 of Merta (arXiv:1810.03533)","flag":false},
+  {"id":"answer-sibling","group":"paraphrase","topic":"Erdős Problem #1082(i)","title":"A negative answer to Erdős #1082(ii)","flag":false},
+  {"id":"answer-conditional","group":"paraphrase","topic":"Merta Conjecture 2.16 arXiv:1810.03533","title":"An affirmative answer to Conjecture 2.16 of Merta","text":"We obtain this only under an additional hypothesis.","flag":false}
+]

@@ -527,6 +527,24 @@ def classify(row, spec):
             r"\b(?:has an affirmative answer|answered affirmatively)\b", clause, re.I
         )
     )
+    # Require the answer to introduce this exact locator in a declarative title.
+    if (
+        ref
+        and ref.end() <= len(row["title"])
+        and re.fullmatch(
+            r"(?:an? )?(?:affirmative|negative) answer to (?:the )?",
+            row["title"][: ref.start()],
+            re.I,
+        )
+        and "?" not in row["title"]
+        and not re.search(
+            r"\b(?:if|under|provided|unless|hypothetical|withdrawn|retracted|fails?|only|would)\b",
+            text,
+            re.I,
+        )
+        and not LIMITED.search(text)
+    ):
+        claim = True
     # An explicit cross-reference can give two numbers for the same statement.
     if ref and cited and comparison.get("status") == "compatible":
         alias = re.search(

@@ -150,6 +150,20 @@ def main():
     choice.add_argument(
         "--knowledge", action="store_true", help="Read the local result library"
     )
+    choice.add_argument(
+        "--evaluate",
+        action="store_true",
+        help="Replay saved investigations and report independently reviewed outcomes offline",
+    )
+    choice.add_argument(
+        "--novelty-benchmark",
+        action="store_true",
+        help="Score labeled novelty cases offline",
+    )
+    p.add_argument("--novelty-cases", type=Path, help="Custom labeled case list")
+    p.add_argument(
+        "--baseline", type=Path, help="Previous --evaluate JSON for matched comparisons"
+    )
     choice.add_argument("--summary", metavar="NAME", help="Compact offline job summary")
     p.add_argument("--since", type=Path, help="Prior summary or delta JSON")
     p.add_argument("--parent-usage", type=Path, help="Disjoint parent usage JSON")
@@ -330,6 +344,37 @@ def main():
         args.lean = True
         if not (args.live or args.plan or args.demo):
             p.error("--lean-modules requires a plan, investigation or demo")
+    if args.baseline and not args.evaluate:
+        p.error("--baseline requires --evaluate")
+    if args.novelty_cases and not (args.evaluate or args.novelty_benchmark):
+        p.error("--novelty-cases requires --evaluate or --novelty-benchmark")
+    if args.evaluate or args.novelty_benchmark:
+        import sqlite3
+
+        from math_harness import benchmarks, evaluation
+
+        if (
+            args.live
+            or args.plan
+            or args.preflight
+            or args.until_solved
+            or args.until_selected
+            or args.new_usage_window
+            or args.export
+            or args.parent_usage
+            or args.since
+        ):
+            p.error("Evaluation is a separate offline command")
+        try:
+            result = (
+                evaluation.evaluate(args.root, args.novelty_cases, args.baseline)
+                if args.evaluate
+                else benchmarks.challenge(args.novelty_cases)
+            )
+            print(encode(result))
+        except (ValueError, KeyError, TypeError, OSError, sqlite3.Error) as exc:
+            p.error(str(exc))
+        return
     if args.summary is not None:
         from math_harness import supervision
 

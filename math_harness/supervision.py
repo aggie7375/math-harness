@@ -100,13 +100,7 @@ def findings(register, packets):
     return result
 
 
-def describe(folder, parent, export, prior):
-    config, report, parts, trace, packets = performance.analyze(folder)
-    pause = read(folder, "pause")
-    status = dict({"status": "paused"}, **pause) if pause else read(folder, "status")
-    tree = read(folder, "tree")
-    register = read(folder, "register")
-    draft = read(folder, "draft")
+def validate_job(folder, config, report, trace, packets, pause, status, draft, graph):
     selected = None
     synthetic = config.get("demo") or report.get("synthetic", False)
     if (
@@ -132,7 +126,6 @@ def describe(folder, parent, export, prior):
             if review and review["decision"] != "clear":
                 raise ValueError("Literature clearance mismatch")
     verification, source = evidence.verification(folder, status, packets, selected)
-    graph = read(folder, "obligations").get("data", {})
     target = selected["target"] if selected else graph.get("target")
     if not target:
         for entry in reversed(trace["lineage"]):
@@ -143,6 +136,21 @@ def describe(folder, parent, export, prior):
                 )
                 if target:
                     break
+    return selected, verification, source, target
+
+
+def describe(folder, parent, export, prior):
+    config, report, parts, trace, packets = performance.analyze(folder)
+    pause = read(folder, "pause")
+    status = dict({"status": "paused"}, **pause) if pause else read(folder, "status")
+    tree = read(folder, "tree")
+    register = read(folder, "register")
+    draft = read(folder, "draft")
+    graph = read(folder, "obligations").get("data", {})
+    synthetic = config.get("demo") or report.get("synthetic", False)
+    selected, verification, source, target = validate_job(
+        folder, config, report, trace, packets, pause, status, draft, graph
+    )
     details = efficiency.diagnostics(parts["job"], tree, trace, packets)
     provisional = findings(register, packets)
     obligations = graph.get("obligations", {})

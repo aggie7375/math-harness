@@ -167,6 +167,16 @@ python3 harness.py --stats
 
 The candidate pool retains unused leads for other profiles. Reuse always requires fresh screening and independent literature review. The discovery statistics include misses and report the cost per question that cleared literature review. An undefined ratio appears as `null`. [Record independent reviews](docs/running.md#record-independent-reviews) to track success rates, costs per outcome, strategy performance and prediction accuracy. The reports apply standard API prices to observed usage. They flag missing data and keep dollar estimates separate from the five-hour subscription meter.
 
+## Evaluate improvements offline
+
+```sh
+python3 -B harness.py --novelty-benchmark
+python3 -B harness.py --root "$ROOT" --evaluate > "$PRIVATE/before.json"
+python3 -B harness.py --root "$ROOT" --evaluate --baseline "$PRIVATE/before.json" > "$PRIVATE/after.json"
+```
+
+[Evaluation and matched comparisons](docs/evaluation.md) replay saved decisions, measure difficulty calibration and strategy credit, and suggest experiments from independent reviews. Keep reports private. Historical jobs without revision information remain available for replay.
+
 ## Repository layout
 
 Run the CLI and offline checks from the repository root. No package installation is required for the standard workflow.
@@ -175,6 +185,7 @@ Run the CLI and offline checks from the repository root. No package installation
 |---|---|
 | [harness.py](harness.py) | Command-line entry point |
 | [math_harness/](math_harness/) | Research director, discovery, proof search, verification and reporting |
+| [benchmarks/](benchmarks/) | Labeled novelty challenges for offline evaluation |
 | [tests/](tests/) | Offline regression suite and scripted test cases |
 | [docs/](docs/) | Run guide, research playbook, budgets, novelty checks and verification |
 | [resources/](resources/) | Bundled screening data and mathematical checkers |

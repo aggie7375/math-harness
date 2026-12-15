@@ -8,6 +8,10 @@ Use this guide from the repository root, alongside `harness.py`. Start with the 
 - **Development** — Change the requested code or documentation. Keep implementation modules in `math_harness/` and regression cases in `tests/`. Test offline with `python3 -B -m unittest -v`, `python3 -B audit_costs.py` and `python3 -B replay.py`. Use `python3 -B harness.py --demo` for a scripted example. Keep tests separate from live research. See [verification](docs/verification.md) for optional dependencies and Lean checks.
 - If both are requested, complete and verify the changes before using them for research. Respect the requested order for any push. Keep private run data, credentials, databases and local routes out of commits.
 
+## Evaluate development changes
+
+Use [offline evaluation](docs/evaluation.md) with the established root for performance analysis. Run `python3 -B harness.py --novelty-benchmark` for the labeled classifier checks. Keep evaluation snapshots outside the repository and research history. Separate changed replay decisions from matched fresh investigations. Report exclusions, missing telemetry, pair counts and independent review coverage. Treat recommendations as proposals. Never launch investigations to populate a benchmark without authorization.
+
 ## Locate the research history
 
 1. Use the user's chosen `--root`. Otherwise check the working project for an established root containing `live/research.sqlite` and `live/<name>.campaign.json`. For a continuation, match the exact job and its `run.json`. A new chat or checkout does not transfer local history.

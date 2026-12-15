@@ -66,6 +66,15 @@ test_repair_only_once_and_charged (tests.test_discovery.Discovery.test_repair_on
 test_repair_respects_cap (tests.test_discovery.Discovery.test_repair_respects_cap) ... ok
 test_skip_included_in_clearance_cost_and_meter (tests.test_discovery.Discovery.test_skip_included_in_clearance_cost_and_meter) ... ok
 test_url_fails_closed (tests.test_discovery.Discovery.test_url_fails_closed) ... ok
+test_bundled_labels_and_custom_errors (tests.test_evaluation.Evaluation.test_bundled_labels_and_custom_errors) ... ok
+test_matched_revisions (tests.test_evaluation.Evaluation.test_matched_revisions) ... ok
+test_missing_pairs_and_ambiguity (tests.test_evaluation.Evaluation.test_missing_pairs_and_ambiguity) ... ok
+test_missing_telemetry_and_pause (tests.test_evaluation.Evaluation.test_missing_telemetry_and_pause) ... ok
+test_no_attribution_for_uncredited_success (tests.test_evaluation.Evaluation.test_no_attribution_for_uncredited_success) ... ok
+test_provenance_and_cli (tests.test_evaluation.Evaluation.test_provenance_and_cli) ... ok
+test_read_only_replay_and_no_self_credit (tests.test_evaluation.Evaluation.test_read_only_replay_and_no_self_credit) ... ok
+test_recommendations_only_from_distinct_reviews (tests.test_evaluation.Evaluation.test_recommendations_only_from_distinct_reviews) ... ok
+test_stale_and_damaged_evidence (tests.test_evaluation.Evaluation.test_stale_and_damaged_evidence) ... ok
 test_bound_context (tests.test_harness.Tests.test_bound_context) ... ok
 test_budget_includes_failed_attempts (tests.test_harness.Tests.test_budget_includes_failed_attempts) ... ok
 test_budget_resume_cache_tamper (tests.test_harness.Tests.test_budget_resume_cache_tamper) ... ok
@@ -241,6 +250,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 240 tests in 19.975s
+Ran 249 tests in 21.082s
 
 OK

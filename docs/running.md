@@ -313,6 +313,8 @@ python3 harness.py --stats
 
 For each area, [calibration](../math_harness/learning.py) compares at least two strategy and prompt combinations on at least three shared questions. The answer key stays outside worker prompts. Higher exact-match accuracy wins, with lower token use breaking ties. A new investigation in the same area uses the resulting order. Existing plans remain fixed. Calibration selects from predefined approaches and leaves model weights unchanged.
 
+See [offline evaluation](evaluation.md) for historical replay, matched comparisons and recommendations based on independent outcomes.
+
 ## Record independent reviews
 
 Automated review ends at `human_review`. A separate local command records an independent assessment without launching a worker. Use `verified` only when an independent reviewer has checked the full argument, its correspondence to the source and the novelty of the result. Supply a real review reference. A reviewed search with no verified result can be marked `unsuccessful`. Example commands for two different jobs follow.

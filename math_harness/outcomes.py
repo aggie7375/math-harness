@@ -89,6 +89,10 @@ def samples(store):
         )
 
 
+def offset(errors):
+    return max(-10, min(10, round(mean(errors)))) if len(errors) >= 3 else 0
+
+
 def calibration(store, area):
     """Freeze an area-specific estimate before scouting. Count distinct reviewed targets."""
     seen = set()
@@ -104,9 +108,8 @@ def calibration(store, area):
         if f["difficulty"] is not None:
             errors.append(f["difficulty"] - a["raw"])
         families[a["family"]].append(f["verdict"] == "verified")
-    offset = max(-10, min(10, round(mean(errors)))) if len(errors) >= 3 else 0
     return dict(
-        offset=offset,
+        offset=offset(errors),
         ratings=len(errors),
         families={
             family: dict(

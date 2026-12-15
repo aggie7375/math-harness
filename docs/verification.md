@@ -8,6 +8,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Empirical evaluation | Read-only replay, review integrity, held-out difficulty, explicit strategy credit, missing measurements and matched revisions | [Evaluation tests](../tests/test_evaluation.py) and [novelty results](../evidence/novelty.json) |
 | Modular Lean | Graph validation, guarded dispatch, independent specification rejection, real definition and lemma repairs, source reuse and tamper detection | [Project tests](../tests/test_modular.py) |
 | Offline supervision | Active and saved summaries, chained deltas, incomplete parent telemetry, repetition, draft integrity, reproducible bundles and altered Lean logs | [Supervision tests](../tests/test_supervision.py), `test_real_lean` |
 | Proof allocation | Scripted briefs, focused follow-ups, counterexample checks, graph integrity, lemma return capacity and ranking | [Planning tests](../tests/test_planning.py) |

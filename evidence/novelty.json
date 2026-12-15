@@ -1,0 +1,300 @@
+{
+    "by_group": {
+        "citation": {
+            "accuracy": 1.0,
+            "cases": 7,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": 1.0,
+            "tn": 2,
+            "tp": 5
+        },
+        "formal": {
+            "accuracy": 1.0,
+            "cases": 3,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": 1.0,
+            "tn": 2,
+            "tp": 1
+        },
+        "negation": {
+            "accuracy": 1.0,
+            "cases": 5,
+            "fn": 0,
+            "fp": 0,
+            "precision": null,
+            "recall": null,
+            "specificity": 1.0,
+            "tn": 5,
+            "tp": 0
+        },
+        "paraphrase": {
+            "accuracy": 1.0,
+            "cases": 7,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": 1.0,
+            "tn": 4,
+            "tp": 3
+        },
+        "scope": {
+            "accuracy": 1.0,
+            "cases": 7,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": 1.0,
+            "tn": 4,
+            "tp": 3
+        },
+        "subpart": {
+            "accuracy": 1.0,
+            "cases": 7,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": 1.0,
+            "tn": 4,
+            "tp": 3
+        }
+    },
+    "cases": [
+        {
+            "group": "citation",
+            "hint": "possible_prior",
+            "id": "same",
+            "result": "tp"
+        },
+        {
+            "group": "citation",
+            "hint": "compare",
+            "id": "neighbor",
+            "result": "tn"
+        },
+        {
+            "group": "negation",
+            "hint": "compare",
+            "id": "no-proof",
+            "result": "tn"
+        },
+        {
+            "group": "negation",
+            "hint": "compare",
+            "id": "nearby",
+            "result": "tn"
+        },
+        {
+            "group": "citation",
+            "hint": "possible_prior",
+            "id": "source-id",
+            "result": "tp"
+        },
+        {
+            "group": "citation",
+            "hint": "compare",
+            "id": "different-paper",
+            "result": "tn"
+        },
+        {
+            "group": "citation",
+            "hint": "possible_prior",
+            "id": "named",
+            "result": "tp"
+        },
+        {
+            "group": "citation",
+            "hint": "possible_prior",
+            "id": "counterexample",
+            "result": "tp"
+        },
+        {
+            "group": "subpart",
+            "hint": "possible_prior",
+            "id": "same-part",
+            "result": "tp"
+        },
+        {
+            "group": "subpart",
+            "hint": "other_part",
+            "id": "sibling",
+            "result": "tn"
+        },
+        {
+            "group": "subpart",
+            "hint": "possible_prior",
+            "id": "both",
+            "result": "tp"
+        },
+        {
+            "group": "subpart",
+            "hint": "compare",
+            "id": "ambiguous",
+            "result": "tn"
+        },
+        {
+            "group": "subpart",
+            "hint": "compare",
+            "id": "mixed",
+            "result": "tn"
+        },
+        {
+            "group": "formal",
+            "hint": "other_part",
+            "id": "formal-sibling",
+            "result": "tn"
+        },
+        {
+            "group": "formal",
+            "hint": "possible_prior",
+            "id": "formal-match",
+            "result": "tp"
+        },
+        {
+            "group": "formal",
+            "hint": "compare",
+            "id": "formal-restriction",
+            "result": "tn"
+        },
+        {
+            "group": "scope",
+            "hint": "limited",
+            "id": "finite",
+            "result": "tn"
+        },
+        {
+            "group": "scope",
+            "hint": "compare",
+            "id": "conditional",
+            "result": "tn"
+        },
+        {
+            "group": "scope",
+            "hint": "possible_prior",
+            "id": "stronger",
+            "result": "tp"
+        },
+        {
+            "group": "scope",
+            "hint": "possible_prior",
+            "id": "witness",
+            "result": "tp"
+        },
+        {
+            "group": "negation",
+            "hint": "compare",
+            "id": "negative-evidence",
+            "result": "tn"
+        },
+        {
+            "group": "negation",
+            "hint": "compare",
+            "id": "failed-proof",
+            "result": "tn"
+        },
+        {
+            "group": "negation",
+            "hint": "compare",
+            "id": "different-result",
+            "result": "tn"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "possible_prior",
+            "id": "qualitative-claim",
+            "result": "tp"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "possible_prior",
+            "id": "disproof",
+            "result": "tp"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "possible_prior",
+            "id": "we-resolve",
+            "result": "tp"
+        },
+        {
+            "group": "scope",
+            "hint": "limited",
+            "id": "finite-prefix",
+            "result": "tn"
+        },
+        {
+            "group": "scope",
+            "hint": "limited",
+            "id": "weaker-endpoint",
+            "result": "tn"
+        },
+        {
+            "group": "scope",
+            "hint": "possible_prior",
+            "id": "disproof-single-case",
+            "result": "tp"
+        },
+        {
+            "group": "subpart",
+            "hint": "possible_prior",
+            "id": "ascii-match",
+            "result": "tp"
+        },
+        {
+            "group": "subpart",
+            "hint": "compare",
+            "id": "opposite-part",
+            "result": "tn"
+        },
+        {
+            "group": "citation",
+            "hint": "possible_prior",
+            "id": "versioned-claim",
+            "result": "tp"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "compare",
+            "id": "question",
+            "result": "tn"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "compare",
+            "id": "hypothetical",
+            "result": "tn"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "other_part",
+            "id": "answer-sibling",
+            "result": "tn"
+        },
+        {
+            "group": "paraphrase",
+            "hint": "compare",
+            "id": "answer-conditional",
+            "result": "tn"
+        }
+    ],
+    "overall": {
+        "accuracy": 1.0,
+        "cases": 36,
+        "fn": 0,
+        "fp": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "specificity": 1.0,
+        "tn": 21,
+        "tp": 15
+    },
+    "suite_sha256": "b2b7207ac0b5dd0484631ec54bfa8d1e8acdfc1466949d6e8f8f5547d8586f5e"
+}
