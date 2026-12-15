@@ -3,9 +3,9 @@
 import json
 import time
 
-from math_harness import literature, scouting, targets
+from math_harness import literature, targets
 from math_harness.roles import STRATEGIES
-from math_harness.runtime import Pause, digest, encode, lock, stamp, write
+from math_harness.runtime import Pause, digest, encode, lock, write
 
 PIVOTS = (
     "Find a minimal obstruction. Derive a necessary condition and test its sharpness.",
@@ -90,19 +90,12 @@ def resume(run):
             if packet["output_hash"] != sha or digest(encode(packet["output"])) != sha:
                 raise Pause("Changed proof evidence: " + step)
     run.initial_review = data["review"]
-    first = run.records[run.initial_review]["output"]
-    if run.knowledge:
-        first = literature.gate(
-            first, literature.read(run.dir, run.initial_review)["evidence"]
-        )
     run.target = data["target"]
     run.selection = data["selection"]
     run.discovery = data["discovery"]
+    run.select_candidate(run.target)
     frozen = data["frozen"]
-    if first["decision"] != "clear" or frozen != {
-        k: run.target[k] for k in scouting.BASE
-    }:
-        raise Pause("Fixed target does not match the original clearance")
+    first = run.screen_candidate(run.initial_review, frozen, restored=True)
     if data["spec"]:
         run.lead_specs[frozen["identity"]] = data["spec"]
     identity = frozen["identity"]
@@ -116,13 +109,7 @@ def resume(run):
                 "duplicate",
             ):
                 raise Pause("Target reserved by another investigation")
-        run.event("director", "*", "reserved", frozen)
-        try:
-            status = run.investigate(frozen, first)
-            write(ledger, dict(job=run.name, status=status, target=frozen, utc=stamp()))
-            return status
-        finally:
-            run.event("director", "*", "released", key)
+        return run.reserved(frozen, ledger, key, first)
 
 
 class PriorClaim(Pause):

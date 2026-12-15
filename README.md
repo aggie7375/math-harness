@@ -104,6 +104,8 @@ Replace `--plan` with `--live` to run it. After five attempts, a search limit of
 
 ## Research workflow
 
+The [investigation lifecycle](docs/verification.md#investigation-lifecycle) links each decision to the evidence required for the next stage. Fixed requests, automatic discovery and pinned resumes share the same proof search and handoff checks.
+
 | Stage | What happens |
 |---|---|
 | Selection | The director filters prior attempts and checks sources before ranking. A separate reviewer examines competing claims and the scope of the selected question. |
@@ -199,7 +201,7 @@ Run the CLI and offline checks from the repository root. No package installation
 | [evidence/](evidence/) | Recorded examples, checksums and verification results |
 | `runs/` | Default local research history, excluded from Git |
 
-The offline tools [audit_costs.py](audit_costs.py), [replay.py](replay.py) and [inventory.py](inventory.py) run from the root. For Python integrations, import internal modules through the package, for example `from math_harness.director import Run`.
+The offline tools [audit_costs.py](audit_costs.py), [replay.py](replay.py) and [inventory.py](inventory.py) run from the root. For Python integrations, import internal modules through the package, using `from math_harness.config import Config` and `from math_harness.director import Run`. Existing imports of `Config`, `new_budget` and `valid_name` from `director` still work.
 
 ## Further reading
 

@@ -5,8 +5,8 @@ import sqlite3
 from contextlib import closing
 
 from math_harness import efficiency, evidence, performance
+from math_harness.common import digest, encode
 from math_harness.prooftrace import inputs, read
-from math_harness.runtime import digest, encode
 
 
 def simulated(config, usage, job):

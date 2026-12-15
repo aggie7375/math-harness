@@ -1,8 +1,6 @@
 """Durable budget, reusable evidence, and isolated agent processes."""
 
 import contextlib
-import fcntl
-import hashlib
 import json
 import os
 import signal
@@ -10,53 +8,22 @@ import sqlite3
 import subprocess
 import tempfile
 import time
-import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 
 from math_harness import costs, deductions
-
-
-class Pause(RuntimeError):
-    """Stop dispatch without losing work or resetting a campaign budget."""
-
-
-class BudgetExhausted(Pause):
-    """A resource guard stopped the run. Preserve checkpoints for resume."""
-
+from math_harness.common import (
+    POLL_SECONDS,
+    BudgetExhausted,
+    Pause,
+    encode,
+    stamp,
+)
+from math_harness.common import digest as digest
+from math_harness.common import lock as lock
+from math_harness.common import write as write
 
 # Keep the accounting rule identical for admission, reports and resume.
 DISCOVERY_SQL = "(role IN ('scout','assessor','discovery_repair') OR (role='priority' AND step LIKE 'before%'))"
-
-
-def encode(obj):
-    return json.dumps(
-        obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-    )
-
-
-def digest(value):
-    return hashlib.sha256(value.encode()).hexdigest()
-
-
-def write(path, value):
-    tmp = path.with_name("." + uuid.uuid4().hex)
-    tmp.write_text(value if isinstance(value, str) else encode(value), encoding="utf8")
-    os.replace(tmp, path)
-
-
-def stamp():
-    return datetime.now(timezone.utc).isoformat()
-
-
-@contextlib.contextmanager
-def lock(path):
-    with path.open("a+") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise Pause("Active reservation: " + path.name) from None
-        yield
 
 
 # Published standard Codex rates in credits per million tokens.
@@ -449,7 +416,7 @@ class Budget:
         return measured
 
 
-POLL_SECONDS = 5
+
 
 
 def process(cmd, root, timeout, stdin="", env=None, monitor=None):

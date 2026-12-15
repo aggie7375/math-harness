@@ -197,6 +197,12 @@ test_selection_snapshot (tests.test_optimization.Optimization.test_selection_sna
 test_selector_uses_only_training_tasks (tests.test_optimization.Optimization.test_selector_uses_only_training_tasks) ... ok
 test_skip_and_solve_request_comparison (tests.test_optimization.Optimization.test_skip_and_solve_request_comparison) ... ok
 test_strategy_abstention (tests.test_optimization.Optimization.test_strategy_abstention) ... ok
+test_changed_approval_blocks_handoff (tests.test_orchestration.Orchestration.test_changed_approval_blocks_handoff) ... ok
+test_changed_target_stops_before_search (tests.test_orchestration.Orchestration.test_changed_target_stops_before_search) ... ok
+test_legacy_prompt_and_replay (tests.test_orchestration.Orchestration.test_legacy_prompt_and_replay) ... ok
+test_lifecycle (tests.test_orchestration.Orchestration.test_lifecycle) ... ok
+test_no_mutual_package_imports (tests.test_orchestration.Orchestration.test_no_mutual_package_imports) ... ok
+test_reject_invalid_fresh_and_cached_response (tests.test_orchestration.Orchestration.test_reject_invalid_fresh_and_cached_response) ... ok
 test_deferred_route_after_failure (tests.test_planning.Allocation.test_deferred_route_after_failure) ... ok
 test_different_scope_keeps_both_advances (tests.test_planning.Allocation.test_different_scope_keeps_both_advances) ... ok
 test_digit_run_receipt (tests.test_planning.Allocation.test_digit_run_receipt) ... ok
@@ -311,6 +317,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 310 tests in 32.729s
+Ran 316 tests in 33.550s
 
 OK

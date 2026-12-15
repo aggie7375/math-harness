@@ -4,6 +4,11 @@ import json
 import re
 
 
+def freeze(target):
+    """Keep the exact mathematical statement separate from ranking metadata."""
+    return {k: target[k] for k in ("identity", "statement", "primary")}
+
+
 def identity(value):
     key = "".join(value.casefold().split())
     # Strip only a publication version. Preserve every mathematical subpart.

@@ -10,7 +10,7 @@ import threading
 import time
 from functools import lru_cache
 
-from math_harness.runtime import (
+from math_harness.common import (
     POLL_SECONDS,
     BudgetExhausted,
     Pause,

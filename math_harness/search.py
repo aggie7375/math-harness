@@ -4,9 +4,11 @@ import json
 import re
 import subprocess
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 from math_harness import deductions, lab, planning, progress, structures
+from math_harness.common import compact as compact
+from math_harness.common import parallel as parallel
+from math_harness.common import proof as proof
 from math_harness.lab import experiment
 from math_harness.roles import STRATEGIES, VARIANTS
 from math_harness.runtime import BudgetExhausted, Pause, digest, encode, write
@@ -15,30 +17,6 @@ from math_harness.runtime import BudgetExhausted, Pause, digest, encode, write
 def identity(task):
     # Preserve case, internal whitespace and mathematical punctuation.
     return digest(task.strip())
-
-
-def proof(answer):
-    return {
-        k: answer[k]
-        for k in ("decision", "claim", "proof", "checks", "boundary", "next_step")
-    }
-
-
-def compact(items, limit):
-    """Pack only whole optional items. Mandatory facts never use this path."""
-    packed = []
-    for item in items:
-        cost = len(encode(item))
-        if cost <= limit:
-            packed.append(item)
-            limit -= cost
-    return packed
-
-
-def parallel(actions, width):
-    with ThreadPoolExecutor(max_workers=width) as pool:
-        jobs = [pool.submit(f) for f in actions]
-        return [f.result() for f in jobs]
 
 
 def relevant_tools(text, tools):

@@ -16,7 +16,8 @@ from math_harness import (
     outcomes,
     profiles,
 )
-from math_harness.director import Config, Run, new_budget, valid_name
+from math_harness.config import Config, new_budget, valid_name
+from math_harness.director import Run
 from math_harness.learning import analytics
 from math_harness.runtime import Pause, Store, encode, lock, write
 from replay import rescreen

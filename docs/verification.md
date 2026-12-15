@@ -8,6 +8,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Orchestration | Phase 10 prompt identity, zero-launch replay, invalid fresh and cached outputs, changed targets and approvals, pause accounting and direct import cycles | [Lifecycle tests](../tests/test_orchestration.py) |
 | Mathematical routing | Renamed targets, mixed domains, finite answers, invalid inputs, experiment limits and cached receipts | [Domain tests](../tests/test_structures.py) and [benchmark](../evidence/domains.json) |
 | Screening and spending | Query replay with outages, qualifiers, subpart filtering, review holds, cost discrepancies, reranking and experiment routing | [Reliability tests](../tests/test_reliability.py) and [retrieval results](../evidence/retrieval.json) |
 | Mathematical integrity | Corrected inequalities reach referees, aliases share reservations, tampering removes verification credit, dissent blocks formal imports and synthetic handoffs stay isolated | [Integration tests](../tests/test_integrity.py) |
@@ -97,6 +98,24 @@ Choose [modular Lean](modular-lean.md) for a multi-file development with specifi
 4. **Compare statements.** A fresh worker compares the compiled type with the intended answer, including domains, quantifiers, encodings and the direction of implication. A mismatch stops the handoff.
 
 Inspect [the example declaration](../evidence/Candidate.lean) and [its verification record](../evidence/lean.json). The kernel checks concern the formal proposition. A human should still check whether it expresses the intended mathematics and whether the source and attribution are accurate.
+
+## Investigation lifecycle
+
+[Configuration](../math_harness/config.py) validates settings, creates the campaign budget and checks the saved configuration before execution. The [director](../math_harness/director.py) sequences the investigation. Its in-memory `Run.stage` describes the current work. Use the saved outcome and pause records for supervision. Existing jobs require no migration.
+
+| Stage | Required evidence and decision |
+|---|---|
+| `selected` | Freeze the identity, exact statement and primary source. Keep the identity lock through review and investigation. |
+| `literature_screening` | Apply the source and comparison rules for the job version. A pinned resume verifies the original checkpoint and reapplies the applicable comparison rules. Automatic discovery may try another candidate after a veto. |
+| `cleared` | Require a clear priority receipt with a valid output hash. Bind the review step and accepted assessment to the frozen question. Recheck that binding before opening the proof tree. |
+| `proof_search` | Allocate work within the remaining search and campaign limits. Withhold inconsistent drafts. A continuing campaign can return here after a failed review. |
+| `candidate_review` | Bind the draft and two passing opinions to the same review. Repairs require fresh approvals and room for downstream checks. Recheck the evidence, refresh the literature and require the integrator to return `ready`. |
+| `formal_verification` | When requested, enforce the Lean budget and verification checks above. A failed proof or statement comparison stops the handoff. |
+| `human_review` | Record the approved handoff for inspection. The demo retains the outcome `demo_complete`. |
+
+[Prompt construction](../math_harness/prompts.py) produces the message, schema, route and cache key without launching a worker. [Dispatch](../math_harness/dispatch.py) validates cached evidence before reuse. Fresh work passes the stop, renewal and telemetry checks and reserves a ticket through [Budget](../math_harness/runtime.py). Accounting closes the ticket even if the worker fails validation. Discovery retains its repair path, and the literature gate still examines saved assessments before search.
+
+[Completion](../math_harness/completion.py) writes the dossier, results and status for a terminal decision. An interrupted session records its reason in `pause.json` and preserves the original error. Both paths save usage and performance reports. A successful retry archives the previous pause. Incompatible settings fail before a session starts, preserving the saved job.
 
 ## Read the outcome
 

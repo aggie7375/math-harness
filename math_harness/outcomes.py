@@ -10,7 +10,7 @@ from math_harness.runtime import encode, lock, stamp
 
 
 def record(store, job, verdict, evidence, difficulty=None, credit=None, issue=None):
-    from math_harness.director import valid_name
+    from math_harness.config import valid_name
 
     folder = store.path.parent / valid_name(job)
     with lock(folder / ".lock"), store.db() as db:
@@ -94,7 +94,7 @@ def ingest(store, items):
     """Commit a batch of externally reviewed outcomes only if every binding matches."""
     from contextlib import ExitStack
 
-    from math_harness.director import valid_name
+    from math_harness.config import valid_name
 
     if not isinstance(items, list) or not 1 <= len(items) <= 100:
         raise ValueError("Supply 1..100 independent reviews")

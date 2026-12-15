@@ -1,0 +1,174 @@
+"""Build exact worker messages and response contracts without launching a worker."""
+
+from dataclasses import dataclass
+
+from math_harness import (
+    deductions,
+    discovery,
+    literature,
+    novelty,
+    planning,
+    profiles,
+    prooftrace,
+    scouting,
+)
+from math_harness.common import (
+    Pause,
+    compact,
+    digest,
+    encode,
+)
+from math_harness.config import valid_name
+from math_harness.roles import BASE, ROLES, VENUES, schema
+
+
+@dataclass(frozen=True)
+class Request:
+    step: str
+    role: str
+    route: str | None
+    inputs: dict
+    message: str
+    contract: dict
+    model: dict
+    web: bool
+    key: str
+    special: bool
+    extras: tuple
+    coordinated_worker: bool
+    focused: bool
+    structured: bool
+    revised: bool
+
+
+def prepare(run, step, role, route, inputs):
+    valid_name(step)
+    inputs = inputs.copy()
+    cfg = run.cfg
+    special = run.staged and role in discovery.ROLES
+    if special:
+        contract, instructions = scouting.contract(role, inputs)
+    else:
+        contract = schema(role)
+        instructions = ROLES[role][2]
+        if cfg.profile:
+            contract, instructions = profiles.contract(role, contract)
+
+    coordinated_worker = role == "worker" and "method" in inputs
+    if coordinated_worker:
+        contract = profiles.obj(
+            dict(
+                **contract["properties"],
+                method_check=dict(type="string"),
+                suggested_lemma=dict(type="string"),
+            )
+        )
+        instructions = deductions.GUIDE
+    if run.coordinated and role == "scout" and not run.provider:
+        instructions += "\nUse supplied evidence first. Avoid duplicate searches, opens and finds within this assignment. Verify the primary statement."
+
+    extras = prooftrace.FIELDS.get(role, ()) if run.enhanced else ()
+    if run.enhanced and role in prooftrace.GUIDANCE:
+        instructions += "\n" + prooftrace.GUIDANCE[role]
+        if extras:
+            contract = profiles.obj(
+                {
+                    **contract["properties"],
+                    **{k: dict(type="string") for k in extras},
+                }
+            )
+
+    if run.intelligent and coordinated_worker:
+        instructions = planning.GUIDE + "\n" + prooftrace.GUIDANCE["worker"]
+        contract = profiles.obj(
+            dict(contract["properties"], reduction=dict(type="string"))
+        )
+    if run.intelligent and role == "priority":
+        instructions += " In remaining, put distinct obligations on separate numbered lines with hypotheses."
+    focused = run.intelligent and coordinated_worker and "focus" in inputs
+    if focused:
+        instructions += " Mark focus_status addressed only for a supported derivation of the focus. Otherwise report open."
+        contract = profiles.obj(
+            dict(
+                contract["properties"],
+                focus_status=dict(type="string", enum=["open", "addressed"]),
+            )
+        )
+    if run.intelligent and role == "synthesis":
+        instructions += " Check the ranked arguments for missing dependencies and favor formalizable routes only among complete, correct arguments."
+    structured = role == "priority" and "prior_evidence" in inputs
+    revised = structured and inputs["prior_evidence"].get("comparison_policy") == 2
+    if structured:
+        instructions += "\n" + (literature.GUIDE_V2 if revised else literature.GUIDE)
+        contract = profiles.obj(
+            dict(
+                contract["properties"],
+                assessment=literature.SCHEMA_V2 if revised else literature.SCHEMA,
+            )
+        )
+    if role in (
+        "synthesis",
+        "referee",
+        "check",
+        "solve",
+        "integrate",
+    ) and run.plan.get("prior_results"):
+        inputs["prior_results"] = run.plan["prior_results"]
+
+    web = role in ("scout", "priority", "referee")
+    access = "enabled and authorized" if web else "disabled"
+    instr = (
+        f"Your assigned role is {role}. Public web search is {access}.\n" + instructions
+    )
+    if role == "priority":
+        from replay import RESOURCES
+
+        if "public_search" in inputs:
+            instr += "\n" + novelty.REVIEW
+            if run.coordinated:
+                instr += "\n" + novelty.EFFICIENCY
+        instr += "\n" + (
+            (RESOURCES / "prior-art-venues.md").read_text()
+            if cfg.full_venues
+            else VENUES
+        )
+    model = run.route(role, route)
+    if inputs.get("notes"):
+        keep = (
+            cfg.context
+            - len(BASE)
+            - len(instr)
+            - len(encode({k: v for k, v in inputs.items() if k != "notes"}))
+            - 240
+        )
+        inputs["notes"] = compact(inputs["notes"], min(2600, keep))
+    message = (
+        BASE
+        + "\n"
+        + instr
+        + "\nUse 'none' for inapplicable text fields. Keep responses concise. Input data\n"
+        + encode(inputs)
+    )
+    # No lossy clipping of necessary mathematical input.
+    if len(message) > cfg.context:
+        raise Pause(
+            f"{step} exceeds context ceiling. Exact inputs preserved in preceding receipts."
+        )
+    key = digest(encode([run.mode, step, message, contract, model]))
+    return Request(
+        step,
+        role,
+        route,
+        inputs,
+        message,
+        contract,
+        model,
+        web,
+        key,
+        special=special,
+        extras=extras,
+        coordinated_worker=coordinated_worker,
+        focused=focused,
+        structured=structured,
+        revised=revised,
+    )

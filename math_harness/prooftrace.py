@@ -3,8 +3,7 @@
 import json
 import re
 
-from math_harness.runtime import digest, encode
-from math_harness.search import proof
+from math_harness.common import digest, encode, proof
 
 FIELDS = {
     "worker": ("source_inputs", "new_steps"),

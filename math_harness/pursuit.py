@@ -10,7 +10,6 @@ from math_harness.runtime import (
     digest,
     encode,
     lock,
-    stamp,
     write,
 )
 
@@ -82,7 +81,7 @@ def snapshot(run, prior):
 
 def review(run, chosen, target, step, complete):
     """Hold the identity lock continuously from review through the investigation."""
-    frozen = {k: target[k] for k in scouting.BASE}
+    frozen = run.select_candidate(target)
     key = scouting.identity(target["identity"])
     ledger = targets.ledger_path(run, key)
     path = run.dir / (step + ".json")
@@ -128,8 +127,10 @@ def review(run, chosen, target, step, complete):
             candidate=key,
             round=run.discovery["rounds"][-1]["round"],
         )
-        first = run.literature_review(step, frozen, phase="before investigation")
-        run.search_phase = None
+        try:
+            first = run.screen_candidate(step, frozen)
+        finally:
+            run.search_phase = None
         decision = first["decision"]
         checkpoint(decision_path, dict(identity=key, decision=decision, local=False))
         if decision != "clear":
@@ -149,13 +150,7 @@ def review(run, chosen, target, step, complete):
         run.discovery.update(cleared=True, selected=True, outcome="cleared")
         complete()
         discovery.remember(run, target, "attempted", chosen["score"])
-        run.event("director", "*", "reserved", frozen)
-        try:
-            status = run.investigate(frozen, first)
-            write(ledger, dict(job=run.name, status=status, target=frozen, utc=stamp()))
-            return decision, status
-        finally:
-            run.event("director", "*", "released", key)
+        return decision, run.reserved(frozen, ledger, key, first)
 
 
 def pursue(run, inputs, prior):

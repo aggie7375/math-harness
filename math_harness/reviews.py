@@ -2,8 +2,7 @@
 
 import json
 
-from math_harness.runtime import Pause, write
-from math_harness.search import parallel
+from math_harness.common import Pause, parallel, write
 
 
 def plan(run, n):
