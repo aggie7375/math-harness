@@ -1,6 +1,7 @@
 """Conservative local stopping rules. Similarity is a spending signal, never proof evidence."""
 
 import re
+from collections import Counter
 
 from math_harness.profiles import BANDS
 
@@ -29,11 +30,109 @@ def record(n, a, *, scoped=False):
         for p in h[:-1]
     ):
         item["progress"] = "reformulation"
-    if len(h) >= 2 and all(
-        p["progress"] in ("blocked", "reformulation") for p in h[-2:]
+
+
+def stop_reason(n):
+    history = n["history"]
+    if (
+        history[-1]["decision"] == "partial"
+        and len(history) >= 2
+        and all(
+            item["progress"] in ("blocked", "reformulation") for item in history[-2:]
+        )
     ):
         return "two attempts without a new deduction"
-    return None
+
+
+def withhold(n, item, flags, *, rejected=False):
+    item.update(
+        score=0,
+        progress="blocked",
+        deduction="none",
+        obstacle="Review failed"
+        if rejected
+        else "Recheck the argument from the target.",
+        claim="Withheld",
+        boundary="Withheld",
+        flags=flags,
+    )
+    if not rejected:
+        item["decision"] = "partial"
+    if "signals" in item:
+        item["signals"] = ["quarantined"]
+    if item is n["history"][-1]:
+        n.pop("answer", None)
+
+
+def credit(item, answer, tested, duplicate):
+    if duplicate:
+        item.update(progress="reformulation", duplicate_of=duplicate)
+        return 0
+    item["score"] = 1 + int(bool(answer.get("method_check"))) + int(tested)
+    return item["score"]
+
+
+def usable(receipt):
+    return "error" not in receipt and receipt.get("output") not in (None, "unknown")
+
+
+def exclusion(receipt):
+    """Only explicit, exhaustive negative results count, within their saved inputs."""
+    if not usable(receipt):
+        return False
+    name, out = receipt["name"], receipt["output"]
+    return (
+        (name in ("sat", "smt") and out == "unsat")
+        or (name == "modular_roots" and out == [])
+        or (name == "composite" and out == "No composite in tested interval")
+        or (
+            name == "q_narayana"
+            and isinstance(out, dict)
+            and out.get("checked", 0) > 0
+            and out.get("scope") == "finite box only"
+            and "witness" in out
+            and out["witness"] is None
+        )
+    )
+
+
+def summarize(tree, n):
+    """Audit each receipt once per branch, separately from provisional reasoning."""
+    history = n["history"]
+    item = history[-1]
+    signals = []
+    item["signals"] = signals
+    previous = history[-2].get("experiment_count", 0) if len(history) > 1 else 0
+    item["experiment_count"] = len(n["experiments"])
+    if item.get("flags"):
+        signals.append("quarantined")
+        return
+    if item.get("score"):
+        signals.append("new_deduction")
+    if item["progress"] == "reformulation":
+        signals.append("reformulation")
+    if item["progress"] == "blocked" or item["obstacle"].strip().lower() not in (
+        "",
+        "none",
+        "n/a",
+    ):
+        signals.append("unresolved_obstruction")
+    if (
+        item.get("overlap")
+        or item.get("duplicate_of")
+        or n.get("reason")
+        in ("no further progress", "repeated experiment", "shared obstacle")
+        or any(
+            similar(item["obstacle"], p["obstacle"])
+            for p in history[:-1]
+            if not p.get("flags")
+        )
+    ):
+        signals.append("repeated_approach")
+    finite = [k for k in n["experiments"][previous:] if exclusion(tree.experiments[k])]
+    if finite:
+        signals.append("finite_exclusion")
+        item["finite_exclusions"] = finite
 
 
 def shared(nodes, roots, prior):
@@ -57,6 +156,38 @@ def shared(nodes, roots, prior):
     ]
 
 
+def signals(tree):
+    counts = Counter()
+    for node in tree.nodes.values():
+        for attempt in node["history"]:
+            counts.update(attempt.get("signals", ()))
+    return dict(counts)
+
+
+def shared_roots(tree):
+    roots = [
+        key for key in tree.roots if not tree.planner or not key.startswith("blind")
+    ]
+    if tree.current_policy:
+        roots = [
+            key
+            for key in roots
+            if not tree.nodes[key]["history"]
+            or not tree.nodes[key]["history"][-1].get("flags")
+        ]
+    return shared(tree.nodes, roots, tree.prior_steps)
+
+
+def wave_advances(tree, start):
+    """Count surviving partial deductions and lemma candidates once per wave."""
+    return sum(
+        1
+        for entry in tree.register.entries[start:]
+        if entry["kind"] == "lemma"
+        or tree.r.records[entry["step"]]["output"]["decision"] == "partial"
+    )
+
+
 def report(tree, selection, status):
     reasons = {k: n["reason"] for k, n in tree.nodes.items() if "reason" in n}
     progress = dict(attempts=tree.total, stops=reasons)
@@ -71,7 +202,12 @@ def report(tree, selection, status):
             reason in ("two attempts without a new deduction", "shared obstacle")
             for reason in reasons.values()
         )
-        if len(shared(tree.nodes, tree.roots, tree.prior_steps)) >= 2:
+        blocked = (
+            shared_roots(tree)
+            if tree.current_policy
+            else shared(tree.nodes, tree.roots, tree.prior_steps)
+        )
+        if len(blocked) >= 2:
             stuck = True
         if status in ("partial", "stalled", "blocked") and (stuck or hard >= 2):
             j = max(j, min(i + 1, len(levels) - 1))

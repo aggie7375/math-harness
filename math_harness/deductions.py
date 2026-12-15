@@ -9,6 +9,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from math_harness import progress
 from math_harness.progress import similar
 
 MISSING = {"", "none", "unknown", "n/a", "not applicable"}
@@ -270,22 +271,12 @@ class Register:
         self.quarantine = {}
         self.links = []
 
-    def record(self, n, a, step, sha, flags, *, tested=False, index=-1):
+    def record(self, n, a, step, sha, flags, *, tested=False, index=-1, duplicate=None):
         item = n["history"][index]
         item["score"] = 0
         if flags:
             self.quarantine[step] = flags
-            item.update(
-                progress="blocked",
-                deduction="none",
-                obstacle="Recheck the argument from the target.",
-                claim="Withheld",
-                boundary="Withheld",
-                decision="partial",
-                flags=flags,
-            )
-            if item is n["history"][-1]:
-                n.pop("answer", None)
+            progress.withhold(n, item, flags)
             return
         if item["progress"] != "advance" or a["decision"] not in (
             "partial",
@@ -308,11 +299,9 @@ class Register:
             ),
             None,
         )
-        if same:
-            item.update(progress="reformulation", duplicate_of=same["step"])
+        score = progress.credit(item, a, tested, same["step"] if same else duplicate)
+        if not score:
             return
-        score = 1 + int(bool(a.get("method_check"))) + int(tested)
-        item["score"] = score
         self.entries.append(
             dict(
                 step=step,

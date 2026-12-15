@@ -3,8 +3,7 @@
 import json
 import time
 
-from math_harness import literature, sources, targets
-from math_harness.roles import STRATEGIES
+from math_harness import literature, progress, scheduling, sources, targets
 from math_harness.runtime import Pause, digest, encode, lock, write
 
 PIVOTS = (
@@ -222,36 +221,7 @@ class Campaign:
             )
             t.prior_steps = {k: len(n["history"]) for k, n in t.nodes.items()}
             t.limit = t.total + max(cfg.search, 2 * count)
-            carry = []
-            for key in t.current:
-                n = t.nodes[key]
-                if n["status"] in ("ready", "waiting") and (
-                    n["status"] == "waiting"
-                    or not n["history"]
-                    or n["history"][-1].get("score")
-                    or n["history"][-1]["decision"] in ("experiment", "delegate")
-                ):
-                    carry.append(key)
-                elif n["status"] == "ready":
-                    t.settle(n, "partial", "strategy rotation")
-            methods = list(STRATEGIES)
-            assigned = {t.nodes[key]["strategy"] for key in carry}
-            order = methods[(2 * i) % 4 :] + methods[: (2 * i) % 4]
-            order.sort(key=lambda m: sum(t.nodes[k]["strategy"] == m for k in t.roots))
-            for method in order:
-                if len(carry) >= count:
-                    break
-                if method in assigned:
-                    continue
-                key = "branch" + str(len(t.roots))
-                t.add(
-                    key,
-                    t.target["statement"],
-                    method,
-                    "reverse" if i % 2 else "forward",
-                )
-                carry.append(key)
-            t.current = carry
+            scheduling.rotate(t, i, count)
             self.pivot = PIVOTS[(i - 1) % len(PIVOTS)]
         self.waves.append(
             dict(
@@ -270,13 +240,7 @@ class Campaign:
     def complete(self, reason, *, rejected=False):
         t = self.tree
         wave = self.waves[-1]
-        new_entries = t.register.entries[wave["entries"] :]
-        useful = sum(
-            1
-            for e in new_entries
-            if self.run.records[e["step"]]["output"]["decision"] == "partial"
-            or e["kind"] == "lemma"
-        )
+        useful = progress.wave_advances(t, wave["entries"])
         self.stale = 0 if useful else self.stale + 1
         if rejected:
             self.failures += 1
@@ -288,15 +252,8 @@ class Campaign:
                     t.register.entries[:] = [
                         e for e in t.register.entries if e["step"] != step
                     ]
-                    n.pop("answer", None)
-                    n["history"][-1].update(
-                        score=0,
-                        progress="blocked",
-                        claim="Withheld",
-                        deduction="none",
-                        obstacle="Review failed",
-                        boundary="Withheld",
-                        flags=["unaccepted_candidate"],
+                    progress.withhold(
+                        n, n["history"][-1], ["unaccepted_candidate"], rejected=True
                     )
                     t.settle(n, "partial", "candidate did not clear review")
         elif useful:

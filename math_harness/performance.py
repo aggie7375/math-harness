@@ -380,6 +380,12 @@ def render(folder, report, parts, trace, config):
         lines.append(
             f"{p.get('provisional', 0)} provisional deductions · {p.get('quarantined', 0)} quarantined reports. Saved draft source tickets — {trace['draft_sources'] or 'unknown'}."
         )
+    if p.get("signals"):
+        lines.append(
+            "Attempt signals can overlap. Finite exclusions apply only to the tested inputs."
+        )
+        for signal, count in sorted(p["signals"].items()):
+            lines.append(f"- {signal.replace('_', ' ')} · {count}")
     for b in trace["briefs"].values():
         if b["recipients"]:
             lines.append(

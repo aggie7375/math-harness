@@ -115,6 +115,8 @@ The [investigation lifecycle](docs/verification.md#investigation-lifecycle) link
 | Formal verification | With `--lean`, the harness compiles a theorem, audits its axioms, replays it and checks the exported proof with Lean4Lean. A worker compares the formal statement with the intended claim. Modular mode adds a separate specification check and a build manifest. |
 | Handoff | The director saves the argument, review history, limitations and remaining obligations. The strongest live outcome is `human_review`. Nothing is published automatically. |
 
+The [scheduler](docs/proof-search.md#read-a-scheduling-decision) records which branches were eligible and how each scored. New profiled runs distinguish provisional deductions, finite exclusions, repeated approaches, obstacles, reformulations and quarantines in their performance reports.
+
 [Proof allocation](docs/proof-search.md) adapts the first batch to the supplied argument. A promising proof can start with two attempts while other approaches wait. Secondary roots first work without the proposed route. Follow-ups target unresolved clauses and smaller lemmas. The scheduler flags overlapping reductions and estimates formalization effort when ranking complete drafts.
 
 After each batch, the director screens deductions for withdrawals, conflicting scope and evidence of the assigned method. It can ask a worker to combine compatible results or assign a narrower lemma to a child. Blind workers stay isolated. The [proof search guide](docs/running.md#coordinate-proof-search) describes scoring, evidence sharing and offline inspection.

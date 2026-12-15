@@ -374,10 +374,16 @@ class Run:
             routes = policy(self.store, cfg.area, cfg.strategies)
             memory = self.store.recall(frozen["statement"], self.name)
             tools = lab.available()
-            plan = dict(routes=routes, memory=memory, tools=tools, recipe_policy=3)
+            plan = dict(
+                routes=routes,
+                memory=memory,
+                tools=tools,
+                recipe_policy=4 if self.coordinated else 3,
+            )
             if cfg.lean_modules:
                 plan["helper_redesign"] = True
             if self.coordinated:
+                plan["search_policy"] = 1
                 plan["structure"] = structures.recognize(frozen["statement"], tools)
             write(f, plan)
         self.plan = json.loads(f.read_text())

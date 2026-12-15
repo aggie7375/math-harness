@@ -2,16 +2,24 @@
 
 import json
 import re
-import subprocess
 import time
 
-from math_harness import deductions, lab, planning, progress, structures
+from math_harness import (
+    deductions,
+    experiments,
+    lab,
+    planning,
+    progress,
+    scheduling,
+    structures,
+)
 from math_harness.common import compact as compact
 from math_harness.common import parallel as parallel
 from math_harness.common import proof as proof
 from math_harness.lab import experiment
+from math_harness.legacy_experiments import relevant_tools as relevant_tools
 from math_harness.roles import STRATEGIES, VARIANTS
-from math_harness.runtime import BudgetExhausted, Pause, digest, encode, write
+from math_harness.runtime import BudgetExhausted, Pause, digest, write
 
 
 def identity(task):
@@ -19,53 +27,13 @@ def identity(task):
     return digest(task.strip())
 
 
-def relevant_tools(text, tools):
-    """Select only available recipes with a matching mathematical input."""
-    text = text.casefold()
-    keys = set()
-
-    def has(pattern):
-        return re.search(pattern, text) is not None
-
-    digit = has(r"digit[ -]?sum|sum of (?:the )?digits|thue.morse")
-    if has(
-        r"compositional inverse|formal (?:power )?series|series reversion|inverse series"
-    ) or (digit and "inverse" in text):
-        keys.add("series_inverse")
-        if digit:
-            keys.add("digit_inverse")
-            if has(r"frequency|density|runs?|consecutive"):
-                keys.add("digit_runs")
-    if has(
-        r"\b(?:graphs?|trees?|cliques?|ramsey|vertices|chromatic|adjacency|triangles? in a graph)\b"
-    ):
-        keys.add("graph")
-    if has(r"\b(?:sat|cnf|boolean|clauses?|satisfiability|k.colou?r(?:able|ing))\b"):
-        keys.add("sat")
-    polynomial = has(r"polynomial|diophantine|integer roots?")
-    if polynomial:
-        keys.update(("poly_factor", "smt"))
-    if has(r"gaussian (?:binomial|coefficient)|q[ -]?binomial|narayana"):
-        keys.add("gaussian_ratio")
-    if has(r"narayana|g\(2m,\s*m\).*g\(n,\s*k\)"):
-        keys.add("q_narayana")
-    if has(r"unimodal|log[ -]?concav|coefficient|narayana"):
-        keys.add("unimodality")
-    if has(
-        r"\b(?:primes?|primality|composite|divisib\w*|integer factori[sz]\w*|prime factors?)\b"
-    ):
-        keys.add("composite")
-        # These adapters all provide integer factorization. Advertise one.
-        for name in ("pari", "sage", "wolfram"):
-            if name in tools:
-                keys.add(name)
-                break
-    return {key: tools[key] for key in sorted(keys & tools.keys())}
-
-
 class Search:
     def __init__(self, run, target, plan):
         self.r, self.target, self.plan = run, target, plan
+        if plan.get("recipe_policy", 1) not in (1, 2, 3, 4) or plan.get(
+            "search_policy", 0
+        ) not in (0, 1):
+            raise Pause("Unknown saved search or experiment policy")
         self.nodes = {}
         self.experiments = {}
         self.tools = dict(plan["tools"])
@@ -86,6 +54,8 @@ class Search:
         self.total = 0
         self.roots = []
         self.schedule = []
+        self.allocations = []
+        self.current_policy = plan.get("search_policy") == 1
         self.stages = {s["start"]: s["search"] for s in run.stages}
         self.replay_until = max(self.stages, default=0)
         self.extension = False
@@ -135,45 +105,10 @@ class Search:
         self.r.event(n["id"], recipient, "result", body)
 
     def refresh(self):
-        # Propagate failed prerequisites and schedule parents after all child tasks terminate.
-        while True:
-            changed = False
-            for n in reversed(list(self.nodes.values())):
-                if n["status"] not in ("ready", "waiting"):
-                    continue
-                deps = [self.nodes[k]["status"] for k in n["needs"]]
-                if any(s in ("stalled", "partial", "pruned") for s in deps):
-                    self.settle(n, "pruned", "failed prerequisite")
-                    changed = True
-                elif n["status"] == "waiting" and all(
-                    self.nodes[k]["status"] not in ("ready", "waiting")
-                    for k in n["children"]
-                ):
-                    n["status"] = "ready"
-                    changed = True
-            if not changed:
-                return
+        scheduling.refresh(self)
 
     def priority(self, n):
-        if self.r.cfg.blind and n["id"] == "blind" and not n["history"]:
-            return 20
-        if n["parent"] is None and not n["history"]:
-            return 10
-        solved = sum(self.nodes[k]["status"] == "candidate" for k in n["children"])
-        diff = {"easy": 1, "medium": 0, "hard": -1}[n.get("difficulty", "medium")]
-        return (
-            (2 * n["history"][-1].get("score", 0) if n["history"] else 0)
-            + (self.planner.priority(n) if self.planner else 0)
-            + (5 if n.get("automatic_lemma") and not n["history"] else 0)
-            + 4 * solved
-            + 2 * len(n["experiments"])
-            + diff
-            + int(n["parent"] is not None)
-            - 2 * len(n["obstacles"])
-            - len(n["history"])
-            - 0.25 * len(n["needs"])
-            - min(3, sum(h["expense"] for h in n["history"]) / self.r.cfg.reserve)
-        )
+        return sum(scheduling.factors(self, n).values())
 
     @staticmethod
     def worker_route(n):
@@ -267,11 +202,20 @@ class Search:
                 optional = [
                     self.experiments[k]
                     for k in sorted(other_tests)
-                    if k not in n["experiments"] and "output" in self.experiments[k]
+                    if k not in n["experiments"]
+                    and (
+                        progress.usable(self.experiments[k])
+                        if self.current_policy
+                        else "output" in self.experiments[k]
+                    )
                 ]
                 if receipts := compact(optional, 550):
                     context["other_finite_tests"] = receipts
             context["recipes"] = self.recipes(n)
+            if self.plan.get("recipe_policy") == 4:
+                n["offered"] = list(context["recipes"])
+                if len(n["offered"]) > 1:
+                    context["preferred_recipe"] = n["offered"][0]
             if "notes" in context:
                 context["notes"] = compact(
                     context["notes"], 900 if not n["history"] else 400
@@ -312,150 +256,13 @@ class Search:
         return step, response
 
     def test_recipe(self, n, name, args):
-        key = digest(encode([name, args]))
-        if key in n["experiments"]:
-            self.settle(n, "stalled", "repeated experiment")
-            return
-        if key not in self.experiments:
-            if len(self.experiments) >= self.r.cfg.experiments:
-                self.settle(n, "partial", "experiment limit")
-                return
-            receipt = dict(name=name, arguments=args)
-            cached = self.r.dir / ("experiment-" + key + ".json")
-            if cached.exists():
-                saved = json.loads(cached.read_text())
-                if saved["hash"] != digest(encode(saved["data"])) or any(
-                    saved["data"].get(k) != v for k, v in receipt.items()
-                ):
-                    raise Pause("Experiment receipt changed")
-                receipt = saved["data"]
-            try:
-                if not cached.exists():
-                    receipt["output"] = experiment(
-                        name,
-                        args,
-                        min(12, self.r.budget.remaining()),
-                    )
-            except (ValueError, subprocess.TimeoutExpired, OSError) as exc:
-                receipt["error"] = str(exc)[:400]
-            if not cached.exists():
-                write(cached, dict(data=receipt, hash=digest(encode(receipt))))
-            self.experiments[key] = receipt
-        n["experiments"].append(key)
-        self.r.event("lab", n["id"], "experiment", self.experiments[key])
+        return experiments.execute(self, n, name, args, experiment)
 
     def recipes(self, n):
-        if not self.r.cfg.experiments:
-            return {}
-        if self.limit - self.total <= 1 and not n["experiments"]:
-            return {}
-        text = (self.target["statement"] + " " + n["task"]).casefold()
-        if self.plan.get("recipe_policy") == 3:
-            if len(self.experiments) >= self.r.cfg.experiments:
-                return {}
-            names = set(self.plan.get("structure", {}).get("recipes", []))
-            follow = n.get("answer", {}).get("next_step", "")
-            if n["parent"] or follow:
-                names.update(
-                    structures.recognize(
-                        (n["task"] if n["parent"] else "") + " " + follow, self.tools
-                    )["recipes"]
-                )
-            return {k: self.tools[k] for k in sorted(names & self.tools.keys())}
-        if self.plan.get("recipe_policy") == 2:
-            if len(self.experiments) >= self.r.cfg.experiments:
-                return {}
-            return relevant_tools(
-                text + " " + n.get("answer", {}).get("next_step", ""), self.tools
-            )
-        # Older saved plans must reconstruct the original worker prompt.
-        if self.r.enhanced:
-            text += " " + n.get("answer", {}).get("next_step", "").casefold()
-            digit = bool(
-                re.search(r"digit[ -]?sum|sum of (?:the )?digits|thue.morse", text)
-            )
-            if re.search(
-                r"compositional inverse|formal (?:power )?series|series reversion|inverse series",
-                text,
-            ) or (digit and "inverse" in text):
-                keys = ["series_inverse"]
-                if digit:
-                    keys.insert(0, "digit_inverse")
-                    if self.planner and re.search(
-                        r"frequency|density|runs?|consecutive", text
-                    ):
-                        keys.insert(0, "digit_runs")
-                return {k: self.tools[k] for k in keys if k in self.tools}
-        keys = {"smt", "sat"}
-        if re.search("graph|tree|clique|ramsey|cycle", text):
-            keys.add("graph")
-        if re.search("polynom|gaussian|narayana|unimodal|coefficient|q-binomial", text):
-            keys.update(("poly_factor", "unimodality", "gaussian_ratio"))
-        if (
-            "narayana" in text
-            or "2505.09821" in text
-            or "2505.09821" in self.target["identity"]
-        ):
-            keys.add("q_narayana")
-        if re.search("prime|divisib|composite|factor|integer", text) or len(keys) == 2:
-            keys.update(("composite", "pari", "sage", "wolfram", "poly_factor"))
-        return {k: self.tools[k] for k in sorted(keys & self.tools.keys())}
+        return experiments.recipes(self, n)
 
     def prime_experiment(self):
-        if self.plan.get("recipe_policy") == 3:
-            probe = self.plan.get("structure", {}).get("probe")
-            if probe and len(self.experiments) < self.r.cfg.experiments:
-                for key in self.roots:
-                    node = self.nodes[key]
-                    if not key.startswith("blind") and node["strategy"] in (
-                        "counter",
-                        "experiment",
-                    ):
-                        self.test_recipe(node, *probe)
-                        break
-            return
-        # Legacy plans must replay their historical source-specific probes.
-        text = re.sub(r"\s+", "", self.target["statement"]).casefold()
-        digit = (
-            self.r.enhanced
-            and self.target["identity"].casefold().removeprefix("arxiv:")
-            == "1810.03533#conjecture-2.15"
-            and "inverse" in text
-            and ("digit" in text or "thue" in text)
-        )
-        runs = False
-        if self.planner:
-            from math_harness.scouting import identity as source_key
-
-            source = source_key(self.target["identity"])
-            if "inverse" in text and ("digit" in text or "thue" in text):
-                digit = source == "1810.03533#conjecture-2.15"
-                runs = source == "1810.03533#conjecture-2.16"
-        if not self.r.cfg.experiments or not (
-            runs
-            or digit
-            or (
-                "2505.09821" in deductions.source_ids(self.target["identity"])
-                and "g(2m,m)g(n,k)g(n,k+m)/g(n,m)" in text
-                and "unimodal" in text
-            )
-        ):
-            return
-        for key in self.roots:
-            n = self.nodes[key]
-            if len(self.experiments) >= self.r.cfg.experiments:
-                return
-            if n["strategy"] in ("experiment", "counter") and not key.startswith(
-                "blind"
-            ):
-                if runs:
-                    self.test_recipe(n, "digit_runs", [7, 128])
-                    break
-                if digit:
-                    self.test_recipe(n, "digit_inverse", [7, 96])
-                    break
-                self.test_recipe(n, "q_narayana", [[0, 8], [0, 8], [0, 8]])
-                break
+        experiments.prime(self)
 
     def prepare(self, batch):
         self.join = {}
@@ -475,9 +282,21 @@ class Search:
                     self.join[key] = task
 
     def screen(self, n, a, step, index=-1):
-        tested = any("output" in self.experiments[k] for k in n["experiments"])
+        tested = any(
+            (
+                progress.usable(self.experiments[k])
+                if self.current_policy
+                else "output" in self.experiments[k]
+            )
+            for k in n["experiments"]
+        )
         flags = deductions.inspect_packet(
             a, n["strategy"], tested, strict=bool(self.planner)
+        )
+        detail = (
+            self.planner.compare(n, a, step)
+            if self.planner and not flags and index == -1
+            else None
         )
         self.register.record(
             n,
@@ -487,35 +306,18 @@ class Search:
             flags,
             tested=tested,
             index=index,
+            duplicate=detail.pop("duplicate_of", None) if detail else None,
         )
+        if detail:
+            self.planner.observe(n, a, step, detail)
+            if self.current_policy and detail.get("overlap"):
+                n["history"][index]["overlap"] = detail["overlap"]
         return flags
 
     def decompose(self, n, a):
-        if (
-            not n["history"][-1]["score"]
-            or n["children"]
-            or n["depth"] >= self.depth
-            or self.limit - self.total - self.pending - self.reserved < 2
-            or n["id"].startswith("blind")
-        ):
+        task = scheduling.lemma(self, n, a)
+        if not task:
             return False
-        task = (planning.lemma if self.planner else deductions.lemma)(a, n["task"])
-        if not task or any(
-            progress.similar(task, m["task"]) for m in self.nodes.values()
-        ):
-            return False
-        gate = self.r.dir / ("lemma-plan-" + n["history"][-1]["step"] + ".json")
-        if not gate.exists():
-            if self.total < self.replay_until:
-                raise Pause("Missing lemma allocation")
-            room = (
-                self.r.budget.capacity(self.r.cfg.reserve)
-                >= 6 + self.r.cfg.formal_calls + self.reserved
-            )
-            write(gate, dict(granted=room))
-        if not json.loads(gate.read_text())["granted"]:
-            return False
-        self.reserved += 2
         n["status"] = "waiting"
         method = planning.specialist(task) if self.planner else "direct"
         child = self.add(n["id"] + "L0", task, method, n["variant"], n["id"])
@@ -535,28 +337,14 @@ class Search:
         )
         n.update(answer=proof(a), difficulty=a["difficulty"])
         state = a["decision"]
-        reason = (
+        if self.r.cfg.profile:
             progress.record(n, a, scoped=bool(self.planner))
-            if self.r.cfg.profile
-            else None
-        )
         if self.active:
             flags = self.screen(n, a, step)
             if flags:
                 self.settle(n, "partial", "withheld: " + ", ".join(flags))
                 return
-            if self.planner:
-                self.planner.observe(n, a, step)
-            if (
-                state == "partial"
-                and len(n["history"]) >= 2
-                and all(
-                    h["progress"] in ("blocked", "reformulation")
-                    for h in n["history"][-2:]
-                )
-            ):
-                reason = "two attempts without a new deduction"
-        if reason:
+        if self.r.cfg.profile and (reason := progress.stop_reason(n)):
             self.settle(n, "partial", reason)
             return
         if state in ("candidate", "stalled"):
@@ -661,34 +449,6 @@ class Search:
             "director", "*", "continuation", dict(start=self.total, limit=self.limit)
         )
 
-    def maybe_extra(self):
-        if not self.active or self.extension or self.bonus >= self.r.cfg.adaptive_extra:
-            return False
-        eligible = [
-            key
-            for key in self.schedule[-1]
-            if self.nodes[key]["status"] == "ready"
-            and self.nodes[key]["history"][-1].get("score", 0) >= 2
-        ]
-        if not eligible:
-            return False
-        path = self.r.dir / f"allocation-{self.total}.json"
-        if not path.exists():
-            if self.total < self.replay_until:
-                raise Pause("Missing historical allocation")
-            room = (
-                self.r.budget.capacity(self.r.cfg.reserve) > 4 + self.r.cfg.formal_calls
-            )
-            write(path, dict(granted=room, eligible=eligible))
-        saved = json.loads(path.read_text())
-        if saved["eligible"] != eligible or not saved["granted"]:
-            return False
-        self.eligible = eligible
-        self.limit += 1
-        self.bonus += 1
-        self.per_node += 1
-        return True
-
     def checkpoint(self):
         if self.total < self.replay_until:
             return
@@ -704,13 +464,12 @@ class Search:
                 attempts=self.total,
                 elapsed=round(time.monotonic() - self.started, 3),
                 batches=self.schedule,
+                **({"allocations": self.allocations} if self.current_policy else {}),
             ),
         )
 
     def run(self):
-        routes = self.plan["routes"] if not self.roots else []
-        if self.planner:
-            routes = self.planner.routes(routes)
+        routes = scheduling.routes(self, self.plan["routes"]) if not self.roots else []
         for i, (strategy, variant) in enumerate(routes):
             self.add(
                 "blind" if self.r.cfg.blind and i == 1 else "branch" + str(i),
@@ -726,84 +485,15 @@ class Search:
             self.campaign.start()
         self.checkpoint()
         while (
-            self.total < self.limit or self.total in self.stages or self.maybe_extra()
+            self.total < self.limit
+            or self.total in self.stages
+            or scheduling.maybe_extra(self)
         ):
             if self.total in self.stages:
                 self.extend()
-            self.refresh()
-            ready = [
-                n
-                for n in self.nodes.values()
-                if n["status"] == "ready"
-                and (self.eligible is None or n["id"] in self.eligible)
-                and all(self.nodes[k]["status"] == "candidate" for k in n["needs"])
-            ]
-            if not ready:
-                if self.total < self.replay_until:
-                    raise Pause("Incomplete search replay")
+            batch = scheduling.batch(self)
+            if not batch:
                 break
-            ready.sort(key=lambda n: -self.priority(n))
-            # Explore remaining independent approaches while no complete proof is available.
-            batch = ready[: min(self.width, self.limit - self.total)]
-            if self.planner and self.planner.strong and not self.total:
-                batch = batch[:2]
-            # Persist batch membership so a restart never changes context or dispatches siblings twice.
-            checkpoint = self.r.dir / ("batch-" + str(self.total) + ".json")
-            if checkpoint.exists():
-                saved = json.loads(checkpoint.read_text())
-                if (
-                    not saved
-                    or len(saved) > len(batch)
-                    or len(set(saved)) != len(saved)
-                    or not set(saved) <= {n["id"] for n in ready}
-                ):
-                    raise Pause("Invalid batch membership")
-                batch = [self.nodes[k] for k in saved]
-            else:
-                if self.total < self.replay_until:
-                    raise Pause("Missing historical batch")
-                spare = self.r.budget.capacity(self.r.cfg.reserve) - (
-                    4 + self.r.cfg.formal_calls
-                )
-                if spare < 1:
-                    raise BudgetExhausted(
-                        "Reserve capacity for a draft and its mandatory review steps"
-                    )
-                if self.planner:
-                    # A lemma is useful only if its parent can use the answer.
-                    merges = {n["parent"] for n in batch if n.get("automatic_lemma")}
-                    spare = max(1, min(spare, self.limit - self.total) - len(merges))
-                batch = batch[: min(len(batch), spare)]
-                width = self.r.affordable([self.worker_route(n) for n in batch])
-                if not width:
-                    raise BudgetExhausted(
-                        "Cost cap reached while preserving mandatory review capacity"
-                    )
-                batch = batch[:width]
-                write(checkpoint, [n["id"] for n in batch])
-            if self.campaign:
-                # Renew before dispatch and recheck review headroom, even on a
-                # partially completed batch whose original reservation has expired.
-                missing = [
-                    n
-                    for n in batch
-                    if not (
-                        self.r.dir
-                        / (n["id"] + "-" + str(len(n["history"]) + 1) + ".json")
-                    ).exists()
-                ]
-                if missing:
-                    self.campaign.fresh()
-                    if (
-                        self.r.budget.capacity(self.r.cfg.reserve)
-                        < len(missing) + 4 + self.r.cfg.formal_calls
-                    ):
-                        raise BudgetExhausted(
-                            "Preserve room for the remaining batch and review"
-                        )
-            self.schedule.append([n["id"] for n in batch])
-            for n in batch:
-                n["priority"] = self.priority(n)
             if self.planner:
                 self.planner.allocate(batch)
             if self.active:
@@ -814,16 +504,7 @@ class Search:
             for n, (step, ans) in zip(batch, responses):
                 self.pending -= 1
                 self.handle(n, step, ans)
-            if self.r.cfg.profile:
-                shared_roots = [
-                    k
-                    for k in self.roots
-                    if not self.planner or not k.startswith("blind")
-                ]
-                for n in progress.shared(self.nodes, shared_roots, self.prior_steps):
-                    if n["status"] == "ready":
-                        self.settle(n, "partial", "shared obstacle")
-            self.refresh()
+            scheduling.after_batch(self, batch)
             self.checkpoint()
             if self.campaign:
                 self.campaign.save("searching")

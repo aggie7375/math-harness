@@ -323,6 +323,8 @@ def report_usage(run, session):
     if run.tree and run.tree.active:
         total_usd = report["job_api_cost"]["total_usd"]
         metrics = run.tree.register.summary()
+        if run.tree.current_policy:
+            metrics["signals"] = progress.signals(run.tree)
         report["proof_search"] = dict(
             **metrics,
             adaptive_extra_used=run.tree.bonus,

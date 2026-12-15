@@ -288,6 +288,14 @@ test_proof_history (tests.test_research.Research.test_proof_history) ... ok
 test_rank_and_parallel (tests.test_research.Research.test_rank_and_parallel) ... ok
 test_reuse_and_failures (tests.test_research.Research.test_reuse_and_failures) ... ok
 test_veto_and_guards (tests.test_research.Research.test_veto_and_guards) ... ok
+test_finite_exclusion_is_scoped_and_not_a_deduction (tests.test_scheduling.Scheduling.test_finite_exclusion_is_scoped_and_not_a_deduction) ... ok
+test_no_credit_for_unknown_or_failed_test (tests.test_scheduling.Scheduling.test_no_credit_for_unknown_or_failed_test) ... ok
+test_parent_return_capacity (tests.test_scheduling.Scheduling.test_parent_return_capacity) ... ok
+test_priority_and_replay (tests.test_scheduling.Scheduling.test_priority_and_replay) ... ok
+test_quarantine_stays_out_of_credit (tests.test_scheduling.Scheduling.test_quarantine_stays_out_of_credit) ... ok
+test_unfinished_batch_rechecks_review_capacity (tests.test_scheduling.Scheduling.test_unfinished_batch_rechecks_review_capacity) ... ok
+test_unknown_policy_stops_before_search (tests.test_scheduling.Scheduling.test_unknown_policy_stops_before_search) ... ok
+test_unoffered_method_never_executes (tests.test_scheduling.Scheduling.test_unoffered_method_never_executes) ... ok
 test_automatic_exact_and_cap (tests.test_structures.Domains.test_automatic_exact_and_cap) ... ok
 test_benchmark_and_revision_guard (tests.test_structures.Domains.test_benchmark_and_revision_guard) ... ok
 test_blind_has_no_seed (tests.test_structures.Domains.test_blind_has_no_seed) ... ok
@@ -326,6 +334,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 325 tests in 33.394s
+Ran 333 tests in 33.914s
 
 OK

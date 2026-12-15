@@ -127,54 +127,6 @@ class Planner:
             if x.get("status") == "formal" and x.get("lean_theorem")
         ]
 
-    def routes(self, routes):
-        routes = list(routes)
-        if self.tree.r.cfg.blind or len(routes) < 2:
-            return routes
-        if self.falsifiable and not self.strong:
-            preferred = ["counter", "experiment"]
-        elif self.strong:
-            preferred = ["direct", "counter"]
-        elif len(self.gaps) == 1:
-            preferred = [specialist(next(iter(self.gaps.values())))]
-        else:
-            preferred = []
-        if preferred:
-            # Keep calibrated variants and do not add a strategy outside the plan.
-            for slot, method in enumerate(preferred):
-                for i, (name, _) in enumerate(routes):
-                    if name == method:
-                        routes[i], routes[slot] = routes[slot], routes[i]
-                        break
-        self.guided = next(
-            (
-                "branch" + str(i)
-                for i, (name, _) in enumerate(routes)
-                if name in ("direct", "algebra")
-            ),
-            "branch0",
-        )
-        return routes
-
-    def priority(self, n):
-        if n["id"].startswith("blind"):
-            return 0
-        if (
-            n["children"]
-            and n["status"] == "ready"
-            and any(self.tree.nodes[k]["status"] == "candidate" for k in n["children"])
-        ):
-            return 12
-        if n.get("automatic_lemma") and not n["history"]:
-            return 7
-        if not n["history"]:
-            return 0
-        step = n["history"][-1]["step"]
-        item = self.steps.get(step, {})
-        if item.get("overlap"):
-            return -4
-        return 2 if item.get("focus") and n["history"][-1].get("score") else 0
-
     def independent(self, n):
         return (
             not n["parent"]
@@ -286,7 +238,7 @@ class Planner:
                 " This reduction overlaps another attempt. Change representation, test its weakest implication or isolate a narrower lemma."
             )
 
-    def observe(self, n, a, step):
+    def compare(self, n, a, step):
         """Record screened contributions. Similar reductions alone never remove a proof."""
         if n["id"].startswith("blind"):
             return
@@ -315,17 +267,18 @@ class Planner:
                 previous = self.tree.r.records[earlier]["output"]
                 if (
                     a["decision"] == "partial"
-                    and h.get("score")
+                    and h["progress"] == "advance"
                     and previous["decision"] == "partial"
                     and a["boundary"] == previous["boundary"]
                     and same_deduction(a["deduction"], previous["deduction"])
                     and self.tree.nodes[other["node"]]["task"] == n["task"]
                 ):
-                    h.update(score=0, duplicate_of=earlier, progress="reformulation")
-                    self.tree.register.entries[:] = [
-                        e for e in self.tree.register.entries if e["step"] != step
-                    ]
+                    item["duplicate_of"] = earlier
                 break
+        return item
+
+    def observe(self, n, a, step, item):
+        h = n["history"][-1]
         item["progress"] = h["progress"]
         item["boundary"] = h["boundary"]
         item["score"] = h["score"]

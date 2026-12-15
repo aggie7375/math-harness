@@ -4,6 +4,27 @@
 
 New profiled investigations select their opening after literature clearance. The director plans locally and launches no extra planning worker. The selected profile and explicit limits still control the search. Existing jobs without `search-v2.json` retain the previous prompts, ranking and scheduling on resume.
 
+## Read a scheduling decision
+
+The [scheduler](../math_harness/scheduling.py) orders the calibrated strategies, checks dependencies, ranks eligible branches, admits each batch and rotates approaches in open-ended searches. The four families are direct proof, counterexample, algebraic reduction and computational experimentation. Domain recognition refines the worker's method within its assigned family. The planner supplies obligations and possible overlaps. The deduction register supplies screened provisional steps.
+
+New coordinated plans record `search_policy=1`. Inspect `tree.json` under `allocations` to see the remaining attempt count, concurrency limit, review reserve, eligible branches and selected batch. Sum a branch's signed contributions for its priority. Ties preserve creation order. First attempts protect exploration and the blind assignment. Follow-ups favor supported progress, open obligations, useful tests and parents with solved children. Higher difficulty, repeated reductions, obstacles and prior spending can reduce priority. A failed test or unknown solver result earns no experiment credit.
+
+A branch waits until its prerequisites have candidates. Failed prerequisites prune dependents. The scheduler checks capacity for mandatory reviews, optional formal verification and a return to the parent of an automatic lemma. A saved batch fixes membership on resume. Missing workers must still fit the remaining budget. The runtime reserves each fresh launch atomically.
+
+### Interpret progress
+
+Each new coordinated attempt records `signals` in its branch history. The performance report counts attempts with each signal. Signals can overlap.
+
+| Signal | Meaning |
+|---|---|
+| `new_deduction` | The local checks credited a distinct provisional deduction in its recorded scope. Independent verification remains necessary. |
+| `reformulation` | A restatement receives no new deduction credit. |
+| `finite_exclusion` | An exhaustive computation excluded a witness within the recorded inputs. Follow `finite_exclusions` to the experiment receipts. This alone earns no deduction credit. |
+| `unresolved_obstruction` | The worker is blocked or reports a remaining obstacle. |
+| `repeated_approach` | A reduction, obstacle, deduction or experiment recurred. A different consequence can still earn credit. |
+| `quarantined` | Screening or review withheld the claim. Its original worker packet remains available for inspection. |
+
 ## Choose an opening
 
 | Signal | First assignment |
@@ -56,7 +77,7 @@ Counterexample and experimentation workers must report concrete checks, a bounde
 
 The `digit_runs` recipe takes `[prime, degree]` for primes from 2 to 97 and degrees 1 to 256. It inverts the digit-sum series and measures zeros and constant nonzero runs from index zero through the supplied degree, inclusive. For primes above three it also reports the first run exceeding the bound (p+3)/2, if any. For a digit-sum compositional inverse with a run question, the initial sample uses `[7,128]`. A zero question uses `digit_inverse` with `[7,96]`. A unimodality question with the matching Gaussian quotient can trigger a 729-triple box, including when the three indices are consistently renamed. These are exploratory samples. Verify that the series, characteristic or quotient actually matches the question before using a receipt. A name alone never triggers these samples.
 
-New plans use `recipe_policy=3`. The initial probe uses at most one experiment slot on an eligible nonblind counterexample or experiment branch. Replays reuse the receipt. The statement, branch task and proposed next step can contribute to the menu. Exhausting the experiment allowance removes it. Equivalent integer factoring adapters are offered one at a time, preferring PARI/GP, Sage and then Wolfram. Older plans retain their selection rules and cached prompts.
+New coordinated plans use `recipe_policy=4`. The [experiment selector](../math_harness/experiments.py) intersects the recognized methods with available tools. When several apply, it suggests a preferred recipe using prior use, explicit inputs and relevance to the current subproblem. The worker may choose another offered recipe. Requests outside the menu stop the branch before execution. Each distinct recipe and argument list consumes at most one experiment slot across the tree. Errors stay in the receipt. Older plans preserve their menus, including [historical probes](../math_harness/legacy_experiments.py) for plans predating structural recognition. Custom unprofiled runs and demos retain their existing worker contract. The initial probe uses at most one experiment slot on an eligible nonblind counterexample or experiment branch. Replays reuse the receipt. The statement, branch task and proposed next step can contribute to the menu. Exhausting the experiment allowance removes it. Equivalent integer factoring adapters are offered one at a time, preferring PARI/GP, Sage and then Wolfram. Older plans retain their selection rules and cached prompts.
 
 ### Add a bounded experiment
 
