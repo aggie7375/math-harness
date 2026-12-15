@@ -98,10 +98,11 @@ if __name__ == "__main__":
 
 def audit_proof(folder):
     """Read only the supplied job. Re-evaluate saved outputs without dispatch."""
-    from math_harness import deductions
+    from math_harness import deductions, persistence
     from math_harness.director import valid_name
-    from math_harness.runtime import digest, encode
+    from math_harness.runtime import digest
 
+    flags, _ = persistence.load(folder, json.loads((folder / "run.json").read_text()))
     tree = json.loads((folder / "tree.json").read_text())
     status = json.loads((folder / "status.json").read_text())
     if status.get("obligations_sha256"):
@@ -115,16 +116,10 @@ def audit_proof(folder):
     for key, n in tree["nodes"].items():
         for item in n["history"]:
             step = valid_name(item["step"])
-            packet = json.loads((folder / (step + ".json")).read_text())
-            a = packet["output"]
-            sha = digest(encode(a))
-            if (
-                step != packet["step"]
-                or packet["role"] != "worker"
-                or sha != packet["output_hash"]
-                or sha != status["evidence"][step]
-            ):
-                raise ValueError("Evidence mismatch for " + step)
+            packet = persistence.receipt(
+                folder, step, role="worker", expected=status["evidence"][step]
+            )
+            a, sha = packet["output"], packet["output_hash"]
             if "progress" not in a:
                 raise ValueError("Use a completed profiled investigation")
             # Include automated receipts supplied on the first turn.
@@ -140,7 +135,7 @@ def audit_proof(folder):
                         a,
                         n["strategy"],
                         tested,
-                        strict=(folder / "search-v2.json").is_file(),
+                        strict=flags["intelligent"],
                     ),
                     legacy_method="method_check" not in a,
                     output_hash=sha,

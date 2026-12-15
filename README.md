@@ -104,7 +104,7 @@ Replace `--plan` with `--live` to run it. After five attempts, a search limit of
 
 ## Research workflow
 
-The [investigation lifecycle](docs/verification.md#investigation-lifecycle) links each decision to the evidence required for the next stage. Fixed requests, automatic discovery and pinned resumes share the same proof search and handoff checks.
+The [investigation lifecycle](docs/verification.md#investigation-lifecycle) links each decision to the evidence required for the next stage. Fixed requests, automatic discovery and pinned resumes share the same proof search and handoff checks. See [saved investigation state](docs/running.md#saved-investigation-state) for the capability manifest, original evidence and restart rules.
 
 | Stage | What happens |
 |---|---|

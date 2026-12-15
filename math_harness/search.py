@@ -8,6 +8,7 @@ from math_harness import (
     deductions,
     experiments,
     lab,
+    persistence,
     planning,
     progress,
     scheduling,
@@ -30,10 +31,8 @@ def identity(task):
 class Search:
     def __init__(self, run, target, plan):
         self.r, self.target, self.plan = run, target, plan
-        if plan.get("recipe_policy", 1) not in (1, 2, 3, 4) or plan.get(
-            "search_policy", 0
-        ) not in (0, 1):
-            raise Pause("Unknown saved search or experiment policy")
+        if persistence.policies(plan) != run.policies:
+            raise Pause("Changed saved search or experiment policy")
         self.nodes = {}
         self.experiments = {}
         self.tools = dict(plan["tools"])
@@ -55,7 +54,8 @@ class Search:
         self.roots = []
         self.schedule = []
         self.allocations = []
-        self.current_policy = plan.get("search_policy") == 1
+        self.recipe_policy = run.policies["recipe_policy"]
+        self.current_policy = run.policies["search_policy"] == 1
         self.stages = {s["start"]: s["search"] for s in run.stages}
         self.replay_until = max(self.stages, default=0)
         self.extension = False
@@ -212,7 +212,7 @@ class Search:
                 if receipts := compact(optional, 550):
                     context["other_finite_tests"] = receipts
             context["recipes"] = self.recipes(n)
-            if self.plan.get("recipe_policy") == 4:
+            if self.recipe_policy == 4:
                 n["offered"] = list(context["recipes"])
                 if len(n["offered"]) > 1:
                     context["preferred_recipe"] = n["offered"][0]
@@ -335,6 +335,8 @@ class Search:
                 boundary=a["boundary"],
             )
         )
+        if self.r.versioned:
+            n["history"][-1]["output_hash"] = self.r.records[step]["output_hash"]
         n.update(answer=proof(a), difficulty=a["difficulty"])
         state = a["decision"]
         if self.r.cfg.profile:

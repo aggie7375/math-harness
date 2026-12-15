@@ -51,7 +51,7 @@ def relevant_tools(text, tools):
 
 def recipes(tree, n):
     text = (tree.target["statement"] + " " + n["task"]).casefold()
-    if tree.plan.get("recipe_policy") == 2:
+    if tree.recipe_policy == 2:
         if len(tree.experiments) >= tree.r.cfg.experiments:
             return {}
         return relevant_tools(

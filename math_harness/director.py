@@ -13,6 +13,7 @@ from math_harness import (
     literature,
     novelty,
     outcomes,
+    persistence,
     profiles,
     progress,
     pursuit,
@@ -77,42 +78,7 @@ class Run:
         self.events = []
         self.novelty = {}
         self.selection = None
-        self.coordinated = bool(
-            cfg.profile
-            and not cfg.demo
-            and (
-                not (self.dir / "run.json").exists()
-                or (self.dir / "proof-v2.json").is_file()
-            )
-        )
-        self.compact_prompts = self.coordinated and (
-            not (self.dir / "run.json").exists()
-            or (self.dir / "prompts-v2.json").is_file()
-        )
-        self.enhanced = bool(
-            self.coordinated
-            and (
-                not (self.dir / "run.json").exists()
-                or (self.dir / "research-v3.json").exists()
-            )
-        )
-        self.knowledge = self.enhanced and (
-            not (self.dir / "run.json").exists()
-            or (self.dir / "knowledge-v1.json").is_file()
-        )
-        self.intelligent = self.knowledge and (
-            not (self.dir / "run.json").exists()
-            or (self.dir / "search-v2.json").is_file()
-        )
-        self.staged = bool(
-            cfg.profile
-            and not cfg.demo
-            and not provider
-            and (
-                not (self.dir / "run.json").exists()
-                or (self.dir / "discovery-v2.json").exists()
-            )
-        )
+        persistence.initialize(self)
         self.discovery = dict(
             scope="unknown", leads=[], profile=cfg.profile, status="paused"
         )
@@ -144,9 +110,6 @@ class Run:
         return completion.finish(self, status, note)
 
     def run(self, suite=None):
-        self.enhanced = self.enhanced and self.coordinated
-        self.knowledge = self.knowledge and self.enhanced
-        self.intelligent = self.intelligent and self.knowledge
         with lock(self.dir / ".lock"):
             conf = compatible_settings(self, suite)
             f = self.dir / "run.json"
@@ -158,30 +121,13 @@ class Run:
             ):
                 # Never renew expired literature or relaunch a finished job on a retry.
                 done = json.loads((self.dir / "status.json").read_text())
-                for step, sha in done["evidence"].items():
-                    packet = json.loads(
-                        (self.dir / (valid_name(step) + ".json")).read_text()
-                    )
-                    if (
-                        packet["output_hash"] != sha
-                        or digest(encode(packet["output"])) != sha
-                    ):
-                        raise Pause("Changed completed evidence: " + step)
+                try:
+                    persistence.verify(self.dir, done["evidence"])
+                except ValueError as exc:
+                    raise Pause(str(exc)) from exc
                 print(self.name, "Already completed", done["status"])
                 return done["status"]
-            if self.staged:
-                write(self.dir / "discovery-v2.json", dict(version=2))
-            if self.coordinated:
-                write(self.dir / "proof-v2.json", dict(version=2))
-            if self.coordinated and self.compact_prompts:
-                write(self.dir / "prompts-v2.json", dict(version=2))
-            if self.enhanced and self.coordinated:
-                write(self.dir / "research-v3.json", dict(version=3))
-            if self.knowledge:
-                write(self.dir / "knowledge-v1.json", dict(version=1))
-            if self.intelligent:
-                write(self.dir / "search-v2.json", dict(version=2))
-            write(f, conf)
+            persistence.freeze(self, conf)
             with completion.session(self):
                 if suite:
                     return benchmark(self, suite)
@@ -367,15 +313,20 @@ class Run:
                 routes=routes,
                 memory=memory,
                 tools=tools,
-                recipe_policy=4 if self.coordinated else 3,
+                recipe_policy=self.policies["recipe_policy"],
             )
             if cfg.lean_modules:
                 plan["helper_redesign"] = True
             if self.coordinated:
-                plan["search_policy"] = 1
+                plan["search_policy"] = self.policies["search_policy"]
                 plan["structure"] = structures.recognize(frozen["statement"], tools)
+            if self.versioned:
+                plan["target"] = frozen
+                plan["sha256"] = digest(encode(plan))
             write(f, plan)
         self.plan = json.loads(f.read_text())
+        if self.versioned:
+            persistence.check_plan(self.plan, frozen)
         if self.knowledge:
             evidence = literature.read(self.dir, self.initial_review)["evidence"]
             assessment = first.get("assessment")

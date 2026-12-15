@@ -5,7 +5,7 @@ import time
 from datetime import datetime
 from decimal import Decimal
 
-from math_harness import costs, ledger, literature, prooftrace
+from math_harness import costs, ledger, literature, persistence, prooftrace
 from math_harness.prooftrace import read
 from math_harness.runtime import digest, encode, write
 
@@ -472,6 +472,7 @@ def render(folder, report, parts, trace, config):
 
 def analyze(folder, report=None):
     config = read(folder, "run")
+    persistence.load(folder, config)
     report = report or read(folder, "usage")
     if "records" not in report:
         raise ValueError("Missing job usage")

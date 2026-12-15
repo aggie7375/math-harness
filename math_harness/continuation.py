@@ -3,7 +3,7 @@
 import json
 import time
 
-from math_harness import literature, prooftrace, sources
+from math_harness import literature, persistence, prooftrace, sources
 from math_harness.config import Config, new_budget, valid_name
 from math_harness.director import Run
 from math_harness.runtime import Pause, digest, encode, lock, stamp, write
@@ -26,13 +26,7 @@ def verify_history(folder, status, attempts):
         raise ValueError("Continuation applies to partial proof searches before review")
     workers = 0
     for step, expected in evidence.items():
-        packet = read(folder / (valid_name(step) + ".json"))
-        if (
-            packet["step"] != step
-            or packet["output_hash"] != expected
-            or digest(encode(packet["output"])) != expected
-        ):
-            raise ValueError("Changed evidence for " + step)
+        packet = persistence.receipt(folder, step, expected=expected)
         workers += packet["role"] == "worker"
         if step in required and not 0 <= time.time() - packet["epoch"] <= sources.TTL:
             raise Pause("Source audit expired. Start a new investigation.")
@@ -66,6 +60,9 @@ def extend(args):
         raise ValueError("Set --search to the new cumulative attempt limit")
     with lock(home / (name + ".campaign.lock")):
         original = read(folder / "run.json")
+        persistence.load(folder, original)
+        if original.pop("capabilities", None) is not None:
+            persistence.verify_checkpoint(folder)
         if original.get("until_solved"):
             raise ValueError("Resume with the original --until-solved command")
         manifest = read(home / (name + ".campaign.json"))
@@ -148,6 +145,7 @@ def extend(args):
             ):
                 raise ValueError("Resume with the same continuation limits")
             if status.get("continuation") == args.search:
+                persistence.verify(folder, status["evidence"])
                 print("Already completed", status["status"], folder / "dossier.md")
                 return
             verify_history(folder, status, last["start"])

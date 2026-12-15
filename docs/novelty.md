@@ -156,6 +156,6 @@ The screen highlights potentially complementary integer ranges and even/odd case
 
 ## Prompt compatibility
 
-New profiled research jobs record `prompts-v2.json` before dispatch. Older jobs keep the original message format and cache keys. The shorter instructions retain primary verification, exact scope, required domain queries, retry logging, independent review and the fresh final check. The reviewer still distinguishes supplied IDs from additional findings. No search is suppressed solely because another worker visited the same source.
+New profiled research jobs pin `compact_prompts` in the [run manifest](running.md#saved-investigation-state). Historical jobs retain their `prompts-v2.json` marker when present. Older jobs keep the original message format and cache keys. The shorter instructions retain primary verification, exact scope, required domain queries, retry logging, independent review and the fresh final check. The reviewer still distinguishes supplied IDs from additional findings. No search is suppressed solely because another worker visited the same source.
 
 Proof workers omit exact repetitions in optional notes, other branches’ finite tests, prior objections and closed routes. Different source IDs and versions remain distinct. Recipe selection stays tied to the available experiments and mathematical structure. Mandatory statements, definitions, experiment receipts and dependencies stay intact. Oversize mandatory inputs still pause dispatch. See the [literature replay](credits.md#literature-replay).

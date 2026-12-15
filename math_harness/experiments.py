@@ -18,7 +18,7 @@ def options(tree, n):
         local = set(structures.recognize(text, tree.tools)["recipes"])
     probe = profile.get("probe")
     names = (choices | local) & tree.tools.keys()
-    if tree.plan.get("recipe_policy") != 4:
+    if tree.recipe_policy != 4:
         return sorted(names)
     used = {tree.experiments[k]["name"] for k in n["experiments"]}
     return sorted(
@@ -32,7 +32,7 @@ def recipes(tree, n):
         tree.limit - tree.total <= 1 and not n["experiments"]
     ):
         return {}
-    if tree.plan.get("recipe_policy", 1) in (1, 2):
+    if tree.recipe_policy in (1, 2):
         return legacy_experiments.recipes(tree, n)
     if len(tree.experiments) >= tree.r.cfg.experiments:
         return {}
@@ -41,7 +41,7 @@ def recipes(tree, n):
 
 
 def prime(tree):
-    if tree.plan.get("recipe_policy", 1) in (1, 2):
+    if tree.recipe_policy in (1, 2):
         return legacy_experiments.prime(tree)
     probe = tree.plan.get("structure", {}).get("probe")
     if not probe or len(tree.experiments) >= tree.r.cfg.experiments:
@@ -52,7 +52,7 @@ def prime(tree):
             "counter",
             "experiment",
         ):
-            if tree.plan.get("recipe_policy") == 4:
+            if tree.recipe_policy == 4:
                 if probe[0] not in options(tree, node):
                     return
                 node["offered"] = [probe[0]]
@@ -62,7 +62,7 @@ def prime(tree):
 
 def execute(tree, n, name, args, experiment):
     key = digest(encode([name, args]))
-    if tree.plan.get("recipe_policy") == 4 and name not in n.get("offered", ()):
+    if tree.recipe_policy == 4 and name not in n.get("offered", ()):
         tree.settle(n, "partial", "experiment outside offered methods")
         return
     if key in n["experiments"]:

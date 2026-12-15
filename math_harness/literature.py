@@ -7,6 +7,7 @@ from collections import Counter
 from math_harness import (
     knowledge,
     novelty,
+    persistence,
     profiles,
     prooftrace,
     scouting,
@@ -471,12 +472,7 @@ def decide(result, evidence=None, public=None, *, audit=None):
 
 def replay(folder, step, packet, data, *, audit=None):
     """Verify the original inputs before applying the policy saved with the job."""
-    if (
-        packet["step"] != step
-        or packet["role"] != "priority"
-        or packet["output_hash"] != digest(encode(packet["output"]))
-    ):
-        raise ValueError("Changed review packet for " + step)
+    persistence.validate(packet, step, role="priority")
     public = data.get("public_search")
     evidence = data.get("prior_evidence")
     report = {}

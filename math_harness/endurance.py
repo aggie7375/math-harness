@@ -3,7 +3,7 @@
 import json
 import time
 
-from math_harness import literature, progress, scheduling, sources, targets
+from math_harness import literature, persistence, progress, scheduling, sources, targets
 from math_harness.runtime import Pause, digest, encode, lock, write
 
 PIVOTS = (
@@ -69,25 +69,20 @@ def resume(run):
         if file.startswith("lead-"):
             run.lead_reports[file[5:-5]] = read(path)["result"]
     for step in data["records"]:
-        packet = read(run.dir / (step + ".json"))
-        if packet["step"] != step or packet["output_hash"] != digest(
-            encode(packet["output"])
-        ):
-            raise Pause("Changed selection packet")
-        run.records[step] = packet
+        try:
+            run.records[step] = persistence.receipt(run.dir, step)
+        except ValueError as exc:
+            raise Pause(str(exc)) from exc
         run.cache_hits += 1
     state = run.dir / "until-solved.json"
     if state.is_file():
         checkpoint = read(state)
         if checkpoint["identity"] != data["frozen"]["identity"]:
             raise Pause("Proof checkpoint belongs to another target")
-        for step, sha in checkpoint["evidence"].items():
-            path = run.dir / (step + ".json")
-            if path.parent != run.dir or not path.is_file():
-                raise Pause("Missing proof evidence: " + step)
-            packet = read(path)
-            if packet["output_hash"] != sha or digest(encode(packet["output"])) != sha:
-                raise Pause("Changed proof evidence: " + step)
+        try:
+            persistence.verify(run.dir, checkpoint["evidence"])
+        except ValueError as exc:
+            raise Pause(str(exc)) from exc
     run.initial_review = data["review"]
     run.target = data["target"]
     run.selection = data["selection"]

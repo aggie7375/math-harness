@@ -105,6 +105,8 @@ Inspect [the example declaration](../evidence/Candidate.lean) and [its verificat
 
 ## Investigation lifecycle
 
+The [persistence tests](../tests/test_persistence.py) cover single-manifest replay, legacy markers and experiment versions, altered contracts and plans, missing solver receipts and rehashed replacements. They compare original files across replay and check that damaged checkpoints cause no worker launches. The [state guide](running.md#saved-investigation-state) identifies the owner of each saved fact.
+
 [Configuration](../math_harness/config.py) validates settings, creates the campaign budget and checks the saved configuration before execution. The [director](../math_harness/director.py) sequences the investigation. Its in-memory `Run.stage` describes the current work. Use the saved outcome and pause records for supervision. Existing jobs require no migration.
 
 | Stage | Required evidence and decision |

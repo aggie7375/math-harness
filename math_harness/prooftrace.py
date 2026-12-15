@@ -3,6 +3,7 @@
 import json
 import re
 
+from math_harness import persistence
 from math_harness.common import digest, encode, proof
 
 FIELDS = {
@@ -139,13 +140,17 @@ def build(folder, rows):
         if not packet or packet.get("ticket") != row["id"]:
             warnings.append(f"Ticket {row['id']} has no matching output")
             continue
-        output = packet["output"]
-        sha = digest(encode(output))
-        if sha != packet["output_hash"] or evidence.get(step, sha) != sha:
-            raise ValueError("Changed output for " + step)
+        try:
+            persistence.validate(
+                packet,
+                step,
+                role=row["role"],
+                expected=evidence.get(step, packet.get("output_hash")),
+            )
+        except ValueError as exc:
+            raise ValueError("Changed output for " + step) from exc
+        output, sha = packet["output"], packet["output_hash"]
         packets[step] = packet
-        if packet.get("step") != step or packet.get("role") != row["role"]:
-            raise ValueError("Mismatched receipt for " + step)
         if step in quarantine:
             continue
         context = inputs(folder, step, packet.get("prompt_hash"))

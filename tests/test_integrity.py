@@ -214,9 +214,15 @@ class Integrity(unittest.TestCase):
         self.assertTrue(read(c.folder, "usage")["synthetic"])
         self.assertEqual(read(c.folder, "status")["status"], "human_review")
         self.assertFalse((c.folder.parent / (digest("example") + ".json")).exists())
-        for key in ("usage", "run"):
+        # Reconstruct a pre-manifest archive, including its unsealed proof plan.
+        for key in ("usage", "run", "plan"):
             obj = read(c.folder, key)
             obj.pop("synthetic", None)
+            if key == "run":
+                obj.pop("capabilities")
+            if key == "plan":
+                obj.pop("sha256")
+                obj.pop("target")
             write(c.folder / (key + ".json"), obj)
         out = c.root / "export"
         state = supervision.inspect_job(c.folder, export=out)["sections"]["state"]

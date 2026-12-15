@@ -4,7 +4,7 @@ import json
 import sqlite3
 from contextlib import closing
 
-from math_harness import efficiency, evidence, performance
+from math_harness import efficiency, evidence, performance, persistence
 from math_harness.common import digest, encode
 from math_harness.prooftrace import inputs, read
 
@@ -121,6 +121,8 @@ def validate_job(folder, config, report, trace, packets, pause, status, draft, g
                 )
                 if target:
                     break
+    if "capabilities" in config and (folder / "plan.json").is_file():
+        target = persistence.check_plan(read(folder, "plan"), target)
     return selected, verification, source, target
 
 

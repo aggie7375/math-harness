@@ -311,6 +311,7 @@ def compatible_settings(run, suite):
             raise ValueError("Cannot mix simulated and live receipts in one job")
     if f.exists() and f.read_text() != encode(conf):
         previous = json.loads(f.read_text())
+        previous.pop("capabilities", None)
         previous.setdefault("raw_tokens", False)
         if previous.get("until_solved") and run.cfg.until_solved:
             for limit in ("cap", "seconds"):

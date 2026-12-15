@@ -5,7 +5,7 @@ import re
 import time
 from collections import defaultdict
 
-from math_harness import discovery, profiles, scouting, sources
+from math_harness import discovery, persistence, profiles, scouting, sources
 from math_harness.runtime import digest, encode
 
 
@@ -46,22 +46,19 @@ def import_staged(store):
         folder = store.path.parent / job
         try:
             config = discovery.read(folder / "run.json")
+            persistence.load(folder, config)
             if config.get("automatic"):
                 continue
             ranked = discovery.read(folder / "selection.json")["ranking"]
-            scout = discovery.read(folder / "screen.json")
+            scout = persistence.receipt(folder, "screen", role="scout")
             found = discovery.replay(folder / "screen.json")["accepted"]
             if not found or found["scope"] != "discovery":
                 continue
             leads = found["candidates"]
             if not all("ratings" in c for c in leads):
-                packet = discovery.read(folder / "assess.json")
+                packet = persistence.receipt(folder, "assess", role="assessor")
                 prompt = (folder / "assess.prompt.txt").read_text()
-                if (
-                    packet["role"] != "assessor"
-                    or packet["prompt_hash"] != digest(prompt)
-                    or packet["output_hash"] != digest(encode(packet["output"]))
-                ):
+                if not packet.get("prompt_hash"):
                     continue
                 inputs = json.loads(prompt.split("Input data\n", 1)[1])["leads"]
                 checked = scouting.inspect(packet["output"], count=len(inputs))[

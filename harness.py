@@ -14,6 +14,7 @@ from math_harness import (
     lab,
     novelty,
     outcomes,
+    persistence,
     profiles,
 )
 from math_harness.config import Config, new_budget, valid_name
@@ -65,7 +66,9 @@ def campaign(
                 existing = json.loads((run.dir / "run.json").read_text())
                 if existing["campaign"] != name:
                     raise ValueError("Job name already used")
-                result = json.loads(completed.read_text())["status"]
+                done = json.loads(completed.read_text())
+                persistence.verify(run.dir, done["evidence"])
+                result = done["status"]
             else:
                 result = run.run(suite)
             screen = run.dir / "screen.json"

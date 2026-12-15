@@ -1,6 +1,5 @@
 """Validate responses and manage worker admission, accounting and receipts."""
 
-import json
 import time
 
 from math_harness import (
@@ -9,6 +8,7 @@ from math_harness import (
     fixture,
     literature,
     meter,
+    persistence,
     profiles,
     scouting,
 )
@@ -103,11 +103,7 @@ def reuse(run, request, path):
     step, role, key = request.step, request.role, request.key
     special, inputs = request.special, request.inputs
     if path.exists():
-        packet = json.loads(path.read_text())
-        if packet["input_hash"] != key or packet["output_hash"] != digest(
-            encode(packet["output"])
-        ):
-            raise ValueError(f"Changed evidence for {step}. Use a fresh name.")
+        packet = persistence.receipt(run.dir, step, role=role, key=key)
         if (
             not run.cfg.demo
             and role in (*discovery.ROLES, "priority")

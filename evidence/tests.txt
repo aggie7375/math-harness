@@ -218,6 +218,12 @@ test_legacy_prompt_and_replay (tests.test_orchestration.Orchestration.test_legac
 test_lifecycle (tests.test_orchestration.Orchestration.test_lifecycle) ... ok
 test_no_mutual_package_imports (tests.test_orchestration.Orchestration.test_no_mutual_package_imports) ... ok
 test_reject_invalid_fresh_and_cached_response (tests.test_orchestration.Orchestration.test_reject_invalid_fresh_and_cached_response) ... ok
+test_changed_plan_and_receipt_identity (tests.test_persistence.Persistence.test_changed_plan_and_receipt_identity) ... ok
+test_invalid_manifest_never_falls_back_to_markers (tests.test_persistence.Persistence.test_invalid_manifest_never_falls_back_to_markers) ... ok
+test_legacy_markers_and_plan_are_read_only (tests.test_persistence.Persistence.test_legacy_markers_and_plan_are_read_only) ... ok
+test_missing_checkpointed_worker_stops_before_repurchase (tests.test_persistence.Persistence.test_missing_checkpointed_worker_stops_before_repurchase) ... ok
+test_one_manifest_replay_preserves_receipts (tests.test_persistence.Persistence.test_one_manifest_replay_preserves_receipts) ... ok
+test_rehashed_worker_cannot_replace_saved_attempt (tests.test_persistence.Persistence.test_rehashed_worker_cannot_replace_saved_attempt) ... ok
 test_deferred_route_after_failure (tests.test_planning.Allocation.test_deferred_route_after_failure) ... ok
 test_different_scope_keeps_both_advances (tests.test_planning.Allocation.test_different_scope_keeps_both_advances) ... ok
 test_digit_run_receipt (tests.test_planning.Allocation.test_digit_run_receipt) ... ok
@@ -340,6 +346,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 339 tests in 33.894s
+Ran 345 tests in 34.097s
 
 OK

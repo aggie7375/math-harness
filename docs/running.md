@@ -153,11 +153,32 @@ After four hours the director rechecks the same target before further model work
 
 Inspect `until-solved.json` for the wave history, active methods by branch ID, budget changes and stop phase. Use `tree.json` to inspect branches, `register.json` to check provisional deductions and `usage.json` for actual costs. A retry of a completed job reuses its outcome.
 
+## Saved investigation state
+
+Keep the whole job directory and its campaign ledger together. New investigations store a version 1 `capabilities` object in `run.json` before dispatch. Its checksum covers the configuration, feature flags and policy versions. The [compatibility reader](../math_harness/persistence.py) rejects unsupported versions, inconsistent policies and changed checksums. Checksums detect inconsistent local files. They cannot authenticate a writer who replaces both the files and their hashes.
+
+| Fact | Authoritative record |
+|---|---|
+| Configuration and worker contracts | `run.json` with the original topic, campaign, settings and capabilities. The existing rules for guard changes and adding Lean still apply. |
+| Cleared target | New `plan.json` records the exact identity, statement and primary source under `target`, with a checksum over the plan. Historical jobs reconstruct the question from selection and review inputs. Open-ended jobs also pin the selection in `until-target.json`. |
+| Worker response | The original step receipt and its output hash. Where recorded, the prompt hash binds the corresponding `.prompt.txt` file. Discovery retains original attempts and repair receipts separately. |
+| Search progress | `tree.json` records attempts and branches. Saved batch decisions determine replay order. New history entries bind each worker output by hash. `until-solved.json` records open-ended progress. |
+| Literature | Registry receipts, `literature-*.json` and the associated reviewer prompts and responses establish coverage and decisions. |
+| Spending | The reconciled SQLite launch ledger, including pending calls. Replaying a checkpoint cannot reset spending. |
+| Independent outcome | The evidence-bound feedback record in the research database. A handoff alone supplies no verdict. |
+| Presentation | `performance.md` and the dossier are derived views. Editing either cannot authorize work or change a verdict. |
+
+For historical jobs, keep any `proof-v2.json`, `research-v3.json`, `knowledge-v1.json`, `search-v2.json`, `discovery-v2.json` and `prompts-v2.json` markers. Missing features stay disabled. Saved experiment policies 1–4 and scheduler policies 0–1 remain readable. Loading a historical job neither installs a new manifest nor rewrites its receipts.
+
+**Interrupted runs** reuse validated responses under the original settings. A missing or changed checkpointed solver response stops a new-format restart before dispatch. Preserve the directory for inspection.
+
+**Bounded continuation** requires the original partial investigation, intact history, current source clearance and explicit cumulative limits. **Open-ended renewal** retains the pinned target and existing campaign limits while refreshing expired clearance. **Offline replay** checks historical evidence without renewing it or authorizing new launches.
+
 ## Coordinate proof search
 
-[Proof allocation](proof-search.md) describes the opening strategy, independence rules and obligation graph for jobs with `search-v2.json`. Model adapters should follow the supplied schema for `reduction` and, on focused attempts, `focus_status`. Older adapters can omit these fields. The director then compares deductions and leaves the focus open.
+[Proof allocation](proof-search.md) describes the opening strategy, independence rules and obligation graph for jobs with the intelligent planner enabled. Model adapters should follow the supplied schema for `reduction` and, on focused attempts, `focus_status`. Older adapters can omit these fields. The director then compares deductions and leaves the focus open.
 
-New profiled jobs use `proof-v2.json` to preserve the worker contract on replay. Each branch gets a method and a concrete check to perform. A direct proof should check its hypotheses or boundary cases. An algebraic reduction should check reversibility or divisibility. A counterexample search should identify tested witnesses, exclusions or a search obstruction. An experiment should specify inputs and a falsifier.
+New profiled jobs pin the coordinated worker contract in `run.json`. Each branch gets a method and a concrete check to perform. A direct proof should check its hypotheses or boundary cases. An algebraic reduction should check reversibility or divisibility. A counterexample search should identify tested witnesses, exclusions or a search obstruction. An experiment should specify inputs and a falsifier.
 
 The director screens the submitted fields for explicit withdrawals, corrections, conflicting parity, changes in quantified scope and missing support. It checks the method report for strategy-specific language. These are textual heuristics. They can miss errors or flag valid arguments. A flagged report closes its branch and leaves a reason in `register.json`. The original packet remains available for inspection. The director withholds the argument from follow-ups, synthesis and shared notes. It also screens synthesized drafts and repairs before review.
 

@@ -2,7 +2,7 @@
 
 [Run guide](running.md) · [Spending limits](credits.md) · [Prior results](knowledge.md)
 
-New profiled investigations select their opening after literature clearance. The director plans locally and launches no extra planning worker. The selected profile and explicit limits still control the search. Existing jobs without `search-v2.json` retain the previous prompts, ranking and scheduling on resume.
+New profiled investigations select their opening after literature clearance. The director plans locally and launches no extra planning worker. The selected profile and explicit limits still control the search. The [run manifest](running.md#saved-investigation-state) records the proof planner and policy versions. For historical jobs, the previous `search-v2.json` marker controls planner use and the saved plan controls scheduling and experiment selection.
 
 ## Read a scheduling decision
 

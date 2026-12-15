@@ -4,7 +4,7 @@ import json
 import time
 from collections import Counter
 
-from math_harness import costs, novelty, profiles, scouting
+from math_harness import costs, novelty, persistence, profiles, scouting
 from math_harness.runtime import Pause, digest, encode, stamp, write
 from math_harness.sources import TTL as TTL
 
@@ -87,15 +87,12 @@ def load_attempt(run, step, key, role):
     ref = read(pointer)
     record = read(folder / (str(int(ref["ticket"])) + ".json"))
     p = record["packet"]
-    if (
-        ref["sha256"] != digest(encode(record))
-        or p["role"] != role
-        or p["step"] != step
-        or p["input_hash"] != key
-        or p["ticket"] != ref["ticket"]
-        or digest(encode(p["output"])) != p["output_hash"]
-    ):
-        raise Pause("Changed discovery attempt. Inspect saved evidence.")
+    try:
+        if ref["sha256"] != digest(encode(record)):
+            raise ValueError("Unbound attempt")
+        persistence.validate(p, step, role=role, key=key, ticket=ref["ticket"])
+    except ValueError as exc:
+        raise Pause("Changed discovery attempt. Inspect saved evidence.") from exc
     if not 0 <= time.time() - p["epoch"] <= TTL:
         raise Pause("Discovery evidence expired. Start a new investigation.")
     if not record["measured"]:

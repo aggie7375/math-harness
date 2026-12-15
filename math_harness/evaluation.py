@@ -13,6 +13,7 @@ from math_harness import (
     learning,
     ledger,
     performance,
+    persistence,
     profiles,
     retrieval,
     revisions,
@@ -49,14 +50,9 @@ def replay_attempts(folder, rows):
         if ref.get("ticket") != ticket:
             item["missing"] = "attempt_pointer"
             continue
-        if (
-            ref["sha256"] != digest(encode(saved))
-            or packet["ticket"] != ticket
-            or packet["step"] != step
-            or packet["role"] != role
-            or packet["output_hash"] != digest(encode(packet["output"]))
-        ):
+        if ref["sha256"] != digest(encode(saved)):
             raise ValueError("Unbound discovery attempt")
+        persistence.validate(packet, step, role=role, ticket=ticket)
         if (
             not packet.get("prompt_hash")
             or not (folder / (step + ".prompt.txt")).is_file()
