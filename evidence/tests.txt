@@ -179,6 +179,15 @@ test_subpart_scope_does_not_transfer (tests.test_novelty.NoveltyTests.test_subpa
 test_title_and_author_terms_survive_formal_restatement (tests.test_novelty.NoveltyTests.test_title_and_author_terms_survive_formal_restatement) ... ok
 test_version_followup_is_bounded_and_ignores_unrelated_dois (tests.test_novelty.NoveltyTests.test_version_followup_is_bounded_and_ignores_unrelated_dois) ... ok
 test_zenodo_history_recovers_when_datacite_is_unavailable (tests.test_novelty.NoveltyTests.test_zenodo_history_recovers_when_datacite_is_unavailable) ... ok
+test_all_rounds_including_early_change (tests.test_optimization.Optimization.test_all_rounds_including_early_change) ... ok
+test_attempt_tamper_and_missing (tests.test_optimization.Optimization.test_attempt_tamper_and_missing) ... ok
+test_bound_import (tests.test_optimization.Optimization.test_bound_import) ... ok
+test_family_and_budget_controls (tests.test_optimization.Optimization.test_family_and_budget_controls) ... ok
+test_paired_costs (tests.test_optimization.Optimization.test_paired_costs) ... ok
+test_selection_snapshot (tests.test_optimization.Optimization.test_selection_snapshot) ... ok
+test_selector_uses_only_training_tasks (tests.test_optimization.Optimization.test_selector_uses_only_training_tasks) ... ok
+test_skip_and_solve_request_comparison (tests.test_optimization.Optimization.test_skip_and_solve_request_comparison) ... ok
+test_strategy_abstention (tests.test_optimization.Optimization.test_strategy_abstention) ... ok
 test_deferred_route_after_failure (tests.test_planning.Allocation.test_deferred_route_after_failure) ... ok
 test_different_scope_keeps_both_advances (tests.test_planning.Allocation.test_different_scope_keeps_both_advances) ... ok
 test_digit_run_receipt (tests.test_planning.Allocation.test_digit_run_receipt) ... ok
@@ -293,6 +302,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 292 tests in 31.797s
+Ran 301 tests in 30.988s
 
 OK

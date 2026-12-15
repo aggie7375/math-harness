@@ -333,6 +333,34 @@ The current verdict is bound to the job, status, target, draft, evidence outputs
 
 A paused job or a damaged handoff cannot earn verification credit. Old labels without this binding remain on disk as historical evidence. They no longer count toward learning or reuse. If all required prompts and hashes exist, an authorized reviewer can reassess and record a fresh verdict. Never fabricate hashes or reconstruct missing evidence to restore credit.
 
+### Import a batch of independent reviews
+
+Run `python3 -B harness.py --root "$ROOT" --evaluate` and locate the job under `data.history`. Use the `review_binding` from the exact archive independently assessed. A null binding means that job lacks reviewable evidence. Keep identifiers and references private.
+
+Prepare a JSON array with 1–100 distinct jobs. This example shows the format only. Replace the placeholder with the saved binding and use the actual review and verdict.
+
+```json
+[
+  {
+    "job": "graphs01",
+    "binding": "<review_binding from the assessed archive>",
+    "verdict": "unsuccessful",
+    "evidence": "reviews/graphs01.md",
+    "issue": "scope",
+    "difficulty": 52
+  }
+]
+```
+
+```sh
+python3 -B harness.py --root "$ROOT" --import-reviews "$PRIVATE/reviews.json"
+python3 -B harness.py --root "$ROOT" --evaluate > "$PRIVATE/reviewed.json"
+```
+
+The four required fields are `job`, `binding`, `verdict` and `evidence`. Optional `difficulty`, `credit` and `issue` follow the single-review rules. The command locks the jobs, checks each assessment through the same evidence validator as `--record` and commits the entire batch in one transaction. Reimporting identical assessments leaves them unchanged. A stale binding, duplicate job, invalid entry or conflicting verdict cancels the batch. Use `--record` for an intentional reassessment. Successful imports enter the existing review, calibration and reuse paths. No worker is launched.
+
+### Read discovery costs
+
 For automatic jobs `usage.json` separates `discovery_calls` and `investigation_calls`. `call_limit` is the investigation allowance and `campaign_call_limit` is the effective combined limit. `assessments_by_size` groups actual batch costs by the number of leads supplied. Separate fresh rounds from retries and pool clearances from new candidates.
 
 The `discovery` section in `--stats` groups staged investigations by scope and profile. Use `by_profile_and_scope` to compare like requests. Each job contributes one current record across retries. Costs count all discovery launches through the first literature decision, including skips, failed calls and repairs. `usd_per_clearance` divides total discovery spending by the number that cleared initial literature review. It is `null` when none cleared or any charge is incomplete. Candidate validity, duplicate and repair counts, retries per 100 scouts, observed query repetition and meter coverage help explain that ratio. Unknown telemetry and historical jobs without these records cannot establish savings.

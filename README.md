@@ -182,7 +182,7 @@ The classifier benchmark checks 64 supplied examples. The [retrieval benchmark](
 
 Run `python3 -B harness.py --domain-benchmark` to check cross-domain routing and exact finite answers offline. See the [recorded results](evidence/domains.json).
 
-[Evaluation and matched comparisons](docs/evaluation.md) replay saved decisions, measure difficulty calibration and strategy credit, and suggest experiments from independent reviews. Keep reports private. Historical jobs without revision information remain available for replay.
+[Evaluation and matched comparisons](docs/evaluation.md) cover every recorded discovery round, compare whole requests and fixed targets separately, and test strategy choices on held-out questions. [Import independent reviews](docs/running.md#import-a-batch-of-independent-reviews) to evaluate difficulty adjustments and worker budgets. Keep reports private. Historical jobs without revision information remain available for replay.
 
 ## Repository layout
 

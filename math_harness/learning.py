@@ -1,6 +1,9 @@
 """Conservative offline selection of strategies using labeled hold-outs, never self-grading."""
 
 import json
+import sqlite3
+from collections import Counter, defaultdict
+from contextlib import closing
 
 from math_harness import candidate_pool, discovery, outcomes
 from math_harness import costs as pricing
@@ -9,11 +12,15 @@ from math_harness.runtime import digest, encode, write
 
 
 def policy(store, area, count):
-    baseline = [(k, "forward") for k in STRATEGIES]
     with store.db() as db:
         rows = db.execute(
             "SELECT task,policy,score,expense FROM ratings WHERE area=?", (area,)
         ).fetchall()
+    return order(rows, count)
+
+
+def order(rows, count):
+    baseline = [(k, "forward") for k in STRATEGIES]
     groups = {}
     for task, route, score, expense in rows:
         groups.setdefault(route, {})[task] = (score, expense)
@@ -39,6 +46,65 @@ def policy(store, area, count):
     return (result + [x for x in baseline if x[0] not in [s for s, v in result]])[
         :count
     ]
+
+
+def holdouts(live):
+    """Test the production selector on existing paired exact-answer ratings only."""
+    path = live / "research.sqlite"
+    if not path.is_file():
+        return {}
+    by_area = defaultdict(list)
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='ratings'"
+        ).fetchone():
+            return {}
+        for area, task, policy, score, expense in db.execute(
+            "SELECT area,task,policy,score,expense FROM ratings ORDER BY area,task,policy"
+        ):
+            by_area[area].append((task, policy, score, expense))
+    result = {}
+    valid = {s + "/" + v for s in STRATEGIES for v in VARIANTS}
+    for area, rows in by_area.items():
+        tasks = defaultdict(dict)
+        policies = set()
+        for task, route, score, expense in rows:
+            if (
+                route not in valid
+                or score not in (0, 1)
+                or type(expense) is not int
+                or expense < 0
+            ):
+                raise ValueError("Invalid calibration rating")
+            policies.add(route)
+            tasks[task][route] = (score, expense)
+        shared = [t for t in tasks if tasks[t].keys() == policies]
+        choices = Counter()
+        correct = expense = baseline_correct = baseline_expense = 0
+        if len(policies) >= 2 and len(shared) >= 4:
+            for task in shared:
+                train = [r for r in rows if r[0] != task]
+                chosen = "/".join(order(train, 1)[0])
+                choices[chosen] += 1
+                win, cost = tasks[task][chosen]
+                correct += win
+                expense += cost
+                if "direct/forward" in policies:
+                    win, cost = tasks[task]["direct/forward"]
+                    baseline_correct += win
+                    baseline_expense += cost
+        tested = sum(choices.values())
+        result[area] = dict(
+            tasks=len(tasks),
+            paired=len(shared),
+            tested=tested,
+            choices=dict(choices),
+            selected=dict(correct=correct, charged=expense) if tested else None,
+            direct_forward=dict(correct=baseline_correct, charged=baseline_expense)
+            if tested and "direct/forward" in policies
+            else None,
+        )
+    return result
 
 
 def benchmark(run, suite):

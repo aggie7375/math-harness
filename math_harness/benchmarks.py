@@ -142,6 +142,64 @@ def activity(rows):
     return totals
 
 
+def strategy_test(rows, a, b):
+    """Leave one target out. Predict which of two attempted methods gets credit."""
+    comparable = [r for r in rows if r["verdict"] == "unsuccessful" or r["credit"]]
+    credits = Counter(r["credit"] for r in comparable)
+    scores = Counter()
+    for r in comparable:
+        # Select only on training credits. Abstain on ties and sparse folds.
+        left = credits[a] - int(r["credit"] == a)
+        right = credits[b] - int(r["credit"] == b)
+        if left == right or max(left, right) < 2:
+            continue
+        first, other = (a, b) if left > right else (b, a)
+        scores["tested"] += 1
+        scores["first"] += int(first == r["credit"])
+        scores["other"] += int(other == r["credit"])
+    return dict(
+        methods=[a, b],
+        paired=len(rows),
+        attributable=len(comparable),
+        tested=scores["tested"],
+        abstained=len(comparable) - scores["tested"],
+        first_credits=scores["first"],
+        other_credits=scores["other"],
+        first_rate=ratio(scores["first"], scores["tested"]),
+        other_rate=ratio(scores["other"], scores["tested"]),
+    )
+
+
+def budget_test(rows):
+    """Estimate exposure above an observed worker threshold, never assume savings."""
+    wins = [r["search_launches"] for r in rows if r["verdict"] == "verified"]
+    tested = at_risk = excess = overruns = 0
+    for r in rows:
+        n = r["search_launches"]
+        train = wins.copy()
+        if r["verdict"] == "verified":
+            train.remove(n)
+        if len(train) < 3:
+            continue
+        tested += 1
+        limit = max(train)
+        if n > limit:
+            if r["verdict"] == "verified":
+                at_risk += 1
+            else:
+                overruns += 1
+                excess += n - limit
+    return dict(
+        reviewed=len(rows),
+        verified=len(wins),
+        tested=tested,
+        worker_threshold=max(wins) if len(wins) >= 3 else None,
+        verified_above_threshold=at_risk,
+        unsuccessful_above_threshold=overruns,
+        excess_worker_launches=excess,
+    )
+
+
 def reviewed(rows):
     """One unambiguous reviewed observation per mathematical target."""
     labeled = [r for r in rows if r["verdict"]]
@@ -156,6 +214,7 @@ def reviewed(rows):
             cal["rated"] >= 4
             and cal["offset"]
             and cal["leave_one_out"]["mae"] < cal["raw"]["mae"]
+            and cal["leave_one_out"]["band_accuracy"] >= cal["raw"]["band_accuracy"]
         ):
             suggestions.append(
                 dict(
@@ -167,7 +226,52 @@ def reviewed(rows):
                     raw_mae=cal["raw"]["mae"],
                 )
             )
+        cal["families"] = {}
+        for family, subset in groups(items, lambda r: r["family"]).items():
+            rated = [r for r in subset if r["difficulty"] is not None]
+            if len(rated) < 4:
+                continue
+            local = calibration(rated)
+            # Use identical test targets and exclude each from both training sets.
+            area_errors = []
+            bands = 0
+            for r in rated:
+                offset = outcomes.offset(
+                    [
+                        x["difficulty"] - x["raw"]
+                        for x in items
+                        if x is not r and x["difficulty"] is not None
+                    ]
+                )
+                predicted = min(100, max(0, r["raw"] + offset))
+                area_errors.append(abs(predicted - r["difficulty"]))
+                bands += int(profiles.band(predicted) == profiles.band(r["difficulty"]))
+            area_mae = ratio(sum(area_errors), len(rated))
+            local.update(
+                area_held_out_mae=area_mae, area_band_accuracy=ratio(bands, len(rated))
+            )
+            cal["families"][family] = local
+            test = local["leave_one_out"]
+            if (
+                local["offset"] != cal["offset"]
+                and test["mae"] < min(area_mae, local["raw"]["mae"])
+                and test["band_accuracy"]
+                >= max(local["area_band_accuracy"], local["raw"]["band_accuracy"])
+            ):
+                suggestions.append(
+                    dict(
+                        action="validate_family_offset",
+                        area=area,
+                        family=family,
+                        offset=local["offset"],
+                        rated=len(rated),
+                        held_out_mae=test["mae"],
+                        area_mae=area_mae,
+                    )
+                )
     strategies = []
+    held_out = []
+    budgets = []
     for (area, family, profile), items in groups(
         unique, lambda r: (r["area"], r["family"], r["profile"])
     ).items():
@@ -198,8 +302,15 @@ def reviewed(rows):
             )
         for a, b in combinations(names, 2):
             paired = [r for r in items if a in r["strategies"] and b in r["strategies"]]
+            test = strategy_test(paired, a, b)
+            held_out.append(dict(**scope, **test))
             credits = Counter(r["credit"] for r in paired)
-            if max(credits[a], credits[b]) >= 3 and abs(credits[a] - credits[b]) >= 2:
+            if (
+                max(credits[a], credits[b]) >= 3
+                and abs(credits[a] - credits[b]) >= 2
+                and test["tested"] >= 3
+                and test["first_credits"] > test["other_credits"]
+            ):
                 suggestions.append(
                     dict(
                         **scope,
@@ -209,7 +320,31 @@ def reviewed(rows):
                         credits={a: credits[a], b: credits[b]},
                     )
                 )
+        # Compare only searches with common producer settings and observed band.
+        eligible = [
+            r
+            for r in items
+            if r.get("request_match")
+            and r.get("search_launches")
+            and r.get("score") is not None
+            and r.get("total_usd") is not None
+            and r.get("budget_scope")
+        ]
+        for (settings, band), group in groups(
+            eligible, lambda r: (r["budget_scope"], profiles.band(r["score"]))
+        ).items():
+            stats = budget_test(group)
+            detail = dict(**scope, settings=settings, band=band, **stats)
+            budgets.append(detail)
+            if (
+                stats["tested"] == len(group)
+                and not stats["verified_above_threshold"]
+                and stats["unsuccessful_above_threshold"] >= 2
+            ):
+                suggestions.append(dict(action="test_worker_checkpoint", **detail))
     return dict(
+        strategy_holdouts=held_out,
+        budget_holdouts=budgets,
         reviews=len(labeled),
         distinct_used=len(unique),
         excluded_repeated=len(labeled) - len(unique),
@@ -257,6 +392,8 @@ def compare(old, new):
         prior = replays[row["archive"]]
         changed = []
         for key, value in row["replay"].items():
+            if key not in prior:
+                continue
             old_value = prior.get(key)
             if key == "selection" and old_value and value:
                 # New diagnostic fields alone do not change an archived decision.
@@ -273,23 +410,30 @@ def compare(old, new):
         prior = {r["id"]: r for r in before["cases"]}
         return [r["id"] for r in after["cases"] if prior.get(r["id"]) != r]
 
-    def index(rows):
-        return groups([r for r in rows if r["match"]], lambda r: r["match"])
+    def pair(field):
+        left = groups([r for r in old_rows if r.get(field)], lambda r: r[field])
+        # A cumulative snapshot may contain both the original and the fresh run.
+        right = groups(
+            [r for r in new_rows if r.get(field) and r["archive"] not in replays],
+            lambda r: r[field],
+        )
+        pairs = []
+        excluded = Counter()
+        for key in sorted(left.keys() & right.keys()):
+            if len(left[key]) != 1 or len(right[key]) != 1:
+                excluded["ambiguous"] += 1
+                continue
+            a, b = left[key][0], right[key][0]
+            if not a["revision"] or not b["revision"] or a["revision"] == b["revision"]:
+                excluded["same_or_unknown_revision"] += 1
+                continue
+            pairs.append((a, b))
+        return pairs, dict(excluded)
 
-    left, right = index(old_rows), index(new_rows)
-    pairs = []
-    excluded = Counter()
-    for key in sorted(left.keys() & right.keys()):
-        if len(left[key]) != 1 or len(right[key]) != 1:
-            excluded["ambiguous"] += 1
-            continue
-        a, b = left[key][0], right[key][0]
-        if a["revision"] == b["revision"] or a["archive"] == b["archive"]:
-            excluded["same_revision_or_archive"] += 1
-            continue
-        pairs.append((a, b))
+    pairs, excluded = pair("match")
+    requests, request_excluded = pair("request_match")
 
-    def summary(items):
+    def summary(items, end_to_end=False):
         verdicts = [
             (
                 dict(success=int(a["verdict"] == "verified")),
@@ -298,7 +442,29 @@ def compare(old, new):
             for a, b in items
             if a["verdict"] and b["verdict"]
         ]
+        reviewed_pairs = [
+            (a, b)
+            for a, b in items
+            if a["verdict"]
+            and b["verdict"]
+            and a["total_usd"] is not None
+            and b["total_usd"] is not None
+        ]
+
+        def efficiency(side):
+            rows = [p[side] for p in reviewed_pairs]
+            cost = round(sum(r["total_usd"] for r in rows), 9)
+            wins = sum(r["verdict"] == "verified" for r in rows)
+            return dict(
+                verified=wins,
+                usd=cost if rows else None,
+                usd_per_verified=ratio(cost, wins),
+            )
+
         return dict(
+            matched_costs=dict(
+                pairs=len(reviewed_pairs), baseline=efficiency(0), current=efficiency(1)
+            ),
             before=items[0][0]["revision"],
             after=items[0][1]["revision"],
             jobs=[[a["job"], b["job"]] for a, b in items],
@@ -311,12 +477,25 @@ def compare(old, new):
                     "attempts",
                     "candidate",
                     "formal",
+                    *(
+                        (
+                            "searched",
+                            "discovery_launches",
+                            "search_launches",
+                            "discovery_usd",
+                            "post_clearance_usd",
+                        )
+                        if end_to_end
+                        else ()
+                    ),
                 )
             },
             reviewed_success=changes(verdicts, "success"),
         )
 
-    revisions = groups(pairs, lambda p: (p[0]["revision"], p[1]["revision"]))
+    def by_revision(values):
+        return groups(values, lambda p: (p[0]["revision"], p[1]["revision"])).values()
+
     return dict(
         baseline_evaluator=old["evaluator"],
         novelty_changes=novelty_delta,
@@ -328,5 +507,12 @@ def compare(old, new):
         unmatched_baseline=len(old_rows) - len(pairs),
         unmatched_current=len(new_rows) - len(pairs),
         excluded_shared_keys=dict(excluded),
-        by_revision=[summary(p) for p in revisions.values()],
+        by_revision=[summary(p) for p in by_revision(pairs)],
+        end_to_end=dict(
+            matched=len(requests),
+            excluded_shared_keys=request_excluded,
+            unmatched_baseline=len(old_rows) - len(requests),
+            unmatched_current=len(new_rows) - len(requests),
+            by_revision=[summary(p, True) for p in by_revision(requests)],
+        ),
     )

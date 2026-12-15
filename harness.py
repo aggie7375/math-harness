@@ -215,6 +215,11 @@ def main():
         metavar="NAME",
         help="Record an independent human assessment for a completed search",
     )
+    choice.add_argument(
+        "--import-reviews",
+        type=Path,
+        help="Import an evidence-bound JSON array of independent assessments",
+    )
     p.add_argument("--verdict", choices=["verified", "unsuccessful"])
     p.add_argument(
         "--review-issue",
@@ -535,6 +540,34 @@ def main():
             if not (args.root / "live/research.sqlite").is_file():
                 p.error("No live research history under this root")
             print(json.dumps(discovery.ledger(Store(args.root / "live")), indent=2))
+        return
+    if args.import_reviews:
+        live = args.root / "live"
+        if (
+            args.live
+            or args.plan
+            or args.preflight
+            or args.until_selected
+            or args.until_solved
+            or args.new_usage_window
+            or any(
+                x is not None
+                for x in (
+                    args.evidence,
+                    args.credit,
+                    args.verdict,
+                    args.review_issue,
+                    args.difficulty,
+                )
+            )
+            or not (live / "research.sqlite").is_file()
+        ):
+            p.error("Import reviews separately against an existing live history")
+        try:
+            items = json.loads(args.import_reviews.read_text())
+            print(encode(outcomes.ingest(Store(live), items)))
+        except (Pause, ValueError, TypeError, KeyError, OSError) as exc:
+            p.error(str(exc))
         return
     if args.record:
         if args.live or args.plan or args.preflight:

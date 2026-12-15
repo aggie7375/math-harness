@@ -10,75 +10,136 @@ from math_harness.runtime import encode, lock, stamp
 
 
 def record(store, job, verdict, evidence, difficulty=None, credit=None, issue=None):
+    from math_harness.director import valid_name
+
+    folder = store.path.parent / valid_name(job)
+    with lock(folder / ".lock"), store.db() as db:
+        entry = prepare(db, folder, verdict, evidence, difficulty, credit, issue)
+        save(db, job, entry)
+    return entry
+
+
+def prepare(db, folder, verdict, evidence, difficulty=None, credit=None, issue=None):
     """Tie a reviewed result to a specific completed investigation and its evidence."""
+    job = folder.name
     from math_harness import integrity
 
+    if credit is not None and (not isinstance(credit, str) or not credit.strip()):
+        raise ValueError("Invalid strategy credit")
     if issue is not None and (
         verdict != "unsuccessful"
         or issue not in ("correctness", "novelty", "scope", "other")
     ):
         raise ValueError("Supply an issue only for an unsuccessful review")
-    home = store.path.parent
-    folder = home / job
     if (
         verdict not in ("verified", "unsuccessful")
-        or not evidence
+        or not isinstance(evidence, str)
         or not evidence.strip()
     ):
         raise ValueError("Supply a verdict and a reference to the independent review")
-    if difficulty is not None and not 0 <= difficulty <= 100:
+    if difficulty is not None and (
+        type(difficulty) is not int or not 0 <= difficulty <= 100
+    ):
         raise ValueError("Use a difficulty rating from 0 to 100")
-    with lock(folder / ".lock"), store.db() as db:
-        row = db.execute(
-            "SELECT status,notes FROM results WHERE job=?", (job,)
-        ).fetchone()
-        if not row or (folder / "pause.json").exists():
-            raise ValueError("Choose a completed investigation")
-        notes = json.loads(row["notes"])
-        if not notes.get("assessment") or not notes["branches"]:
-            raise ValueError("Choose a completed profiled proof search")
-        try:
-            archive = integrity.Archive(folder)
-        except (
-            OSError,
-            ValueError,
-            KeyError,
-            TypeError,
-            IndexError,
-            AttributeError,
-        ) as exc:
-            raise ValueError("Review evidence changed") from exc
-        if archive.synthetic or not archive.binding:
-            raise ValueError(
-                "Require a complete non-simulated evidence record with hashed prompts"
-            )
-        if verdict == "verified" and row["status"] != "human_review":
-            raise ValueError(
-                "Only completed handoffs can receive independent verification credit"
-            )
-        if credit and (verdict != "verified" or credit not in archive.strategies):
-            raise ValueError("Credit an attempted strategy on a verified result")
-        entry = dict(
-            verdict=verdict,
-            evidence=evidence,
-            difficulty=difficulty,
-            credit=credit,
-            fingerprint=notes["fingerprint"],
-            binding=archive.binding,
-            issue=issue,
-            utc=stamp(),
+    row = db.execute("SELECT status,notes FROM results WHERE job=?", (job,)).fetchone()
+    if not row or (folder / "pause.json").exists():
+        raise ValueError("Choose a completed investigation")
+    notes = json.loads(row["notes"])
+    if not notes.get("assessment") or not notes["branches"]:
+        raise ValueError("Choose a completed profiled proof search")
+    try:
+        archive = integrity.Archive(folder)
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+        IndexError,
+        AttributeError,
+    ) as exc:
+        raise ValueError("Review evidence changed") from exc
+    if archive.synthetic or not archive.binding:
+        raise ValueError(
+            "Require a complete non-simulated evidence record with hashed prompts"
         )
-        if not archive.review((row["status"], row["notes"], encode(entry))):
-            raise ValueError("Review evidence changed")
-        previous = db.execute(
-            "SELECT review FROM feedback WHERE job=?", (job,)
-        ).fetchone()
-        if previous:
-            db.execute(
-                "INSERT INTO review_history VALUES(?,?)", (job, previous["review"])
-            )
-        db.execute("INSERT OR REPLACE INTO feedback VALUES(?,?)", (job, encode(entry)))
+    if verdict == "verified" and row["status"] != "human_review":
+        raise ValueError(
+            "Only completed handoffs can receive independent verification credit"
+        )
+    if credit and (verdict != "verified" or credit not in archive.strategies):
+        raise ValueError("Credit an attempted strategy on a verified result")
+    entry = dict(
+        verdict=verdict,
+        evidence=evidence,
+        difficulty=difficulty,
+        credit=credit,
+        fingerprint=notes["fingerprint"],
+        binding=archive.binding,
+        issue=issue,
+        utc=stamp(),
+    )
+    if not archive.review((row["status"], row["notes"], encode(entry))):
+        raise ValueError("Review evidence changed")
     return entry
+
+
+def save(db, job, entry):
+    previous = db.execute("SELECT review FROM feedback WHERE job=?", (job,)).fetchone()
+    if previous:
+        db.execute("INSERT INTO review_history VALUES(?,?)", (job, previous["review"]))
+    db.execute("INSERT OR REPLACE INTO feedback VALUES(?,?)", (job, encode(entry)))
+
+
+def ingest(store, items):
+    """Commit a batch of externally reviewed outcomes only if every binding matches."""
+    from contextlib import ExitStack
+
+    from math_harness.director import valid_name
+
+    if not isinstance(items, list) or not 1 <= len(items) <= 100:
+        raise ValueError("Supply 1..100 independent reviews")
+    indexed = {}
+    required = {"job", "binding", "verdict", "evidence"}
+    for item in items:
+        if (
+            not isinstance(item, dict)
+            or not isinstance(item.get("job"), str)
+            or not required <= item.keys()
+            or item.keys() - required - {"difficulty", "credit", "issue"}
+        ):
+            raise ValueError("Invalid review fields")
+        name = valid_name(item["job"])
+        folder = store.path.parent / name
+        if name in indexed or folder.is_symlink() or not folder.is_dir():
+            raise ValueError("Duplicate or unknown job")
+        indexed[name] = item
+    with ExitStack() as stack:
+        for name in sorted(indexed):
+            stack.enter_context(lock(store.path.parent / name / ".lock"))
+        db = stack.enter_context(store.db())
+        db.execute("BEGIN IMMEDIATE")
+        count = 0
+        for name, item in indexed.items():
+            entry = prepare(
+                db,
+                store.path.parent / name,
+                **{k: v for k, v in item.items() if k not in ("job", "binding")},
+            )
+            if entry["binding"] != item["binding"]:
+                raise ValueError("Stale or incorrect review binding")
+            row = db.execute(
+                "SELECT review FROM feedback WHERE job=?", (name,)
+            ).fetchone()
+            if row:
+                old = json.loads(row["review"])
+                if any(old.get(k) != v for k, v in entry.items() if k != "utc"):
+                    raise ValueError(
+                        "Conflicting feedback. Use --record for a deliberate revision"
+                    )
+                continue
+            save(db, name, entry)
+            count += 1
+    return dict(imported=count, unchanged=len(items) - count)
 
 
 def samples(store, *, reviewed_only=False):
