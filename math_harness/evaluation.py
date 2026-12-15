@@ -10,8 +10,10 @@ from math_harness import (
     discovery,
     efficiency,
     integrity,
+    ledger,
     performance,
     profiles,
+    retrieval,
     revisions,
     scouting,
 )
@@ -54,12 +56,19 @@ def replay_selection(selection):
         selection["exact"],
     )
 
-    def winner(record):
-        return (record["selected"] or {}).get("identity")
+    # Automatic pursuit updates selected after screening. The saved order
+    # still represents the original ranking before any literature vetoes.
+    def eligible(record):
+        return [r["identity"] for r in record["ranking"] if r["eligible"]]
 
+    before, after = eligible(selection), eligible(replay)
+    cleared = (selection["selected"] or {}).get("identity")
     return dict(
         candidates=len(replay["ranking"]),
-        changed=winner(replay) != winner(selection),
+        changed=before != after,
+        eligibility_changed=set(before) != set(after),
+        screened_past_first=bool(before and cleared and before[0] != cleared),
+        final_choice_known=before == after and (not after or bool(cleared)),
         scores={digest(r["identity"]): r["score"] for r in replay["ranking"]},
     )
 
@@ -90,7 +99,7 @@ def replay_job(folder, record):
     strategies = {
         name: dict(
             launches=v["cost"]["launches"],
-            usd=v["cost"]["total_usd"],
+            usd=v["cost"]["total_usd"] if usage["reconciled"] else None,
             candidates=v["decisions"].get("candidate", 0),
             direct=len(v["direct_sources"]),
             synthesis=len(v["supplied_to_synthesis"]),
@@ -115,6 +124,7 @@ def replay_job(folder, record):
         and models
         and "default" not in models
         and strategies
+        and usage["reconciled"] is True
         and not trace["warnings"]
     ):
         match = digest(
@@ -164,12 +174,16 @@ def replay_job(folder, record):
         candidate=bool(selected),
         formal=bool(selected and verification.get("receipt")),
         launches=len(rows),
+        ledger_state=usage["ledger_check"]["state"],
         known_usd=price["known_usd"],
-        total_usd=price["total_usd"],
+        total_usd=price["total_usd"] if usage["reconciled"] else None,
         seconds=timing.get("job") if timing.get("complete") else None,
         attempts=tree.get("attempts"),
         phases={
-            k: dict(launches=v["cost"]["launches"], usd=v["cost"]["total_usd"])
+            k: dict(
+                launches=v["cost"]["launches"],
+                usd=v["cost"]["total_usd"] if usage["reconciled"] else None,
+            )
             for k, v in usage["phases"].items()
         },
         strategies=strategies,
@@ -209,6 +223,7 @@ def summarize(rows):
         statuses=dict(Counter(r["status"] for r in rows)),
         launches=sum(r["launches"] for r in rows),
         **prices,
+        ledger_states=dict(Counter(r["ledger_state"] for r in rows)),
         incomplete_costs=sum(r["total_usd"] is None for r in rows),
         handoffs=candidates,
         formal_handoffs=formal,
@@ -273,13 +288,24 @@ def evaluate(root, cases=None, baseline=None):
             OSError,
         ) as exc:
             excluded[folder.name] = "invalid_or_incomplete:" + type(exc).__name__
+    damaged = {}
+    for name, reason in excluded.items():
+        if reason.startswith("invalid_or_incomplete"):
+            receipt = ledger.check(live / name, []).get("ledger_cost")
+            damaged[name] = receipt["known_usd"] if receipt else None
+    totals = summarize(jobs)
+    if damaged:
+        totals["total_usd"] = None
+        totals["usd_per_outcome"] = dict.fromkeys(totals["usd_per_outcome"])
     data = dict(
+        excluded_known_usd=damaged,
         version=1,
         evaluator=revisions.revision(),
         novelty=benchmarks.challenge(cases),
+        retrieval=retrieval.benchmark(),
         history=jobs,
         excluded=excluded,
-        totals=summarize(jobs),
+        totals=totals,
         reviewed=benchmarks.reviewed(jobs),
         strategy_activity=benchmarks.activity(jobs),
     )

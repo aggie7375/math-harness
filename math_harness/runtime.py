@@ -249,6 +249,7 @@ class Budget:
                     raise Pause("Keep --cost-cap on a guarded campaign")
         self.discovery_limit = None
         self.campaign_cap = None
+        self.downstream = None
         self.proof_reserve = 0
         self.token_reserve = 0
         self.deadline = time.monotonic() + seconds if seconds is not None else None
@@ -364,6 +365,7 @@ class Budget:
                         reserve,
                         self.raw or model not in RATES,
                         role in ("scout", "priority", "referee"),
+                        self.downstream(role, step) if self.downstream else 0,
                     )
                 except ValueError as e:
                     if str(e).startswith("Cost cap reached"):

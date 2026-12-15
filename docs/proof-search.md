@@ -48,6 +48,8 @@ Counterexample and experimentation workers must report concrete checks, a bounde
 
 The `digit_runs` recipe takes `[prime, degree]` for primes from 2 to 97 and degrees 1 to 256. It inverts the digit-sum series and measures zeros and constant nonzero runs from index zero through the supplied degree, inclusive. For primes above three it also reports the first run exceeding the bound (p+3)/2, if any. A matching Merta 2.16 target can prime a counterexample or experiment branch with `[7,128]`. The existing 2.15 and q-Narayana checks remain separate. Receipts count toward the experiment limit and replay locally.
 
+New coordinated plans record `recipe_policy=2`. Available recipes are selected from the statement, current task and proposed next step. Mixed problems can receive several relevant tools. For example, a graph polynomial with a Boolean encoding may need graph, algebra and SAT checks. Unmatched topics receive an empty menu. Equivalent integer factoring adapters are offered one at a time, preferring PARI/GP, Sage and then Wolfram. Exhausting the experiment allowance removes the menu. Existing plans retain the original selection rules so cached prompts remain reproducible. The allowed operations, finite bounds and validation rules are unchanged.
+
 ## Select a draft
 
 The scheduler ranks complete candidates by proof length and detected risks. Each risk category adds 400 points. New jobs add 200 per detected machinery category, 100 per lemma or claim heading and 150 per distinct citation without a matching registered Lean name. Machinery hints cover analytic limits, formal series, choice and computation. A registered name is a possible reuse opportunity. Check the actual theorem, imports and assumptions separately.

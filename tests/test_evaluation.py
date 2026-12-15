@@ -60,7 +60,7 @@ class Evaluation(unittest.TestCase):
 
     def test_bundled_labels_and_custom_errors(self):
         result = benchmarks.challenge()
-        self.assertEqual(result["overall"]["cases"], 36)
+        self.assertEqual(result["overall"]["cases"], 64)
         self.assertEqual(
             result, json.loads((benchmarks.ROOT / "evidence/novelty.json").read_text())
         )

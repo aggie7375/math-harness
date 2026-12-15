@@ -41,6 +41,50 @@ def parallel(actions, width):
         return [f.result() for f in jobs]
 
 
+def relevant_tools(text, tools):
+    """Select only available recipes with a matching mathematical input."""
+    text = text.casefold()
+    keys = set()
+
+    def has(pattern):
+        return re.search(pattern, text) is not None
+
+    digit = has(r"digit[ -]?sum|sum of (?:the )?digits|thue.morse")
+    if has(
+        r"compositional inverse|formal (?:power )?series|series reversion|inverse series"
+    ) or (digit and "inverse" in text):
+        keys.add("series_inverse")
+        if digit:
+            keys.add("digit_inverse")
+            if has(r"frequency|density|runs?|consecutive"):
+                keys.add("digit_runs")
+    if has(
+        r"\b(?:graphs?|trees?|cliques?|ramsey|vertices|chromatic|adjacency|triangles? in a graph)\b"
+    ):
+        keys.add("graph")
+    if has(r"\b(?:sat|cnf|boolean|clauses?|satisfiability|k.colou?r(?:able|ing))\b"):
+        keys.add("sat")
+    polynomial = has(r"polynomial|diophantine|integer roots?")
+    if polynomial:
+        keys.update(("poly_factor", "smt"))
+    if has(r"gaussian (?:binomial|coefficient)|q[ -]?binomial|narayana"):
+        keys.add("gaussian_ratio")
+    if has(r"narayana|g\(2m,\s*m\).*g\(n,\s*k\)"):
+        keys.add("q_narayana")
+    if has(r"unimodal|log[ -]?concav|coefficient|narayana"):
+        keys.add("unimodality")
+    if has(
+        r"\b(?:primes?|primality|composite|divisib\w*|integer factori[sz]\w*|prime factors?)\b"
+    ):
+        keys.add("composite")
+        # These adapters all provide integer factorization. Advertise one.
+        for name in ("pari", "sage", "wolfram"):
+            if name in tools:
+                keys.add(name)
+                break
+    return {key: tools[key] for key in sorted(keys & tools.keys())}
+
+
 class Search:
     def __init__(self, run, target, plan):
         self.r, self.target, self.plan = run, target, plan
@@ -151,6 +195,14 @@ class Search:
             - len(n["history"])
             - 0.25 * len(n["needs"])
             - min(3, sum(h["expense"] for h in n["history"]) / self.r.cfg.reserve)
+        )
+
+    @staticmethod
+    def worker_route(n):
+        return (
+            "blind"
+            if n["id"].startswith("blind")
+            else ("lemma" if n["parent"] else n["strategy"])
         )
 
     def work(self, n):
@@ -269,9 +321,7 @@ class Search:
         response = self.r.ask(
             step,
             "worker",
-            route="blind"
-            if key.startswith("blind")
-            else ("lemma" if n["parent"] else strategy),
+            route=self.worker_route(n),
             **context,
         )
         return step, response
@@ -315,6 +365,13 @@ class Search:
         if self.limit - self.total <= 1 and not n["experiments"]:
             return {}
         text = (self.target["statement"] + " " + n["task"]).casefold()
+        if self.plan.get("recipe_policy") == 2:
+            if len(self.experiments) >= self.r.cfg.experiments:
+                return {}
+            return relevant_tools(
+                text + " " + n.get("answer", {}).get("next_step", ""), self.tools
+            )
+        # Older saved plans must reconstruct the original worker prompt.
         if self.r.enhanced:
             text += " " + n.get("answer", {}).get("next_step", "").casefold()
             digit = bool(
@@ -707,6 +764,12 @@ class Search:
                     merges = {n["parent"] for n in batch if n.get("automatic_lemma")}
                     spare = max(1, min(spare, self.limit - self.total) - len(merges))
                 batch = batch[: min(len(batch), spare)]
+                width = self.r.affordable([self.worker_route(n) for n in batch])
+                if not width:
+                    raise BudgetExhausted(
+                        "Cost cap reached while preserving mandatory review capacity"
+                    )
+                batch = batch[:width]
                 write(checkpoint, [n["id"] for n in batch])
             if self.campaign:
                 # Renew before dispatch and recheck review headroom, even on a
@@ -814,6 +877,7 @@ class Search:
             room = (
                 self.r.budget.capacity(self.r.cfg.reserve) > 4 + self.r.cfg.formal_calls
             )
+            room = room and bool(self.r.affordable([None], role="synthesis"))
             if not room and not candidates:
                 raise BudgetExhausted("Need capacity for synthesis and review")
             write(gate, {"synthesize": room})

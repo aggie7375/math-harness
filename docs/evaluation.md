@@ -28,6 +28,7 @@ Each report contains `data` and a SHA-256 of its canonical JSON. This catches ac
 | `strategy_activity` | Recorded worker launches, candidate decisions, direct draft matches and synthesis inputs across included jobs |
 | `reviewed` | Distinct-target calibration, attributed strategy outcomes and proposed experiments |
 | `novelty` | Labeled classification results, independently of the size of the history |
+| `retrieval` | Offline registry lookup, ranking, inline lead coverage and screening decisions |
 | `comparison` | Changes on identical archives, novelty case changes and matched fresh jobs when a baseline is supplied |
 
 Replay validates saved evidence and uses the same handoff and Lean receipt checks as [offline summaries](supervision.md). It reruns scout validation on available original attempts, reranks the saved candidate pool using its frozen calibration, rechecks recorded literature assessments where available, and rebuilds the proof ranking. Missing historical stages stay unavailable. A replay cannot reconstruct unlogged retrievals, predict a different worker response or establish what another scheduler would have solved.
@@ -36,6 +37,10 @@ Check exclusions before comparing cost or yield. Each included job contributes i
 
 An internal handoff remains part of the historical handoff count after an unsuccessful assessment. Use `verdict` and `review_issue` for independent outcomes. A stale or legacy label without a matching review binding contributes to `ignored_feedback` when its archive is otherwise readable. Damaged archives can instead appear in `excluded`. Simulated jobs are excluded even when identified only by a per-launch receipt.
 
+Selection replay compares the original eligible order with the recomputed eligible order. `eligibility_changed` reports membership changes and `screened_past_first` distinguishes a later selection after literature checks. A change to the order leaves the final choice unknown because some reviews may never have run. Extra diagnostics alone do not count as changes against older baselines.
+
+Read `totals.ledger_states` alongside completeness. Disputed or unavailable receipts prevent matched cost comparisons and leave all-in evaluation cost unknown. A mismatched job uses the known ledger subtotal. For unreadable jobs, `excluded_known_usd` shows the recoverable amount separately from included totals. A damaged archive suppresses total cost and cost per outcome so excluding a failed run cannot silently improve yield.
+
 ## Check novelty classification
 
 ```sh
@@ -43,7 +48,7 @@ python3 -B harness.py --novelty-benchmark
 python3 -B harness.py --novelty-benchmark --novelty-cases "$PRIVATE/held-out.json"
 ```
 
-The default suite combines [20 regression cases](../benchmarks/novelty.json) and [16 stress cases](../benchmarks/novelty-stress.json). Both are synthetic. [Recorded results](../evidence/novelty.json) give the confusion matrix, precision, recall, specificity and accuracy overall and by group. Each case exercises the production query planner, scope analysis and hit classifier. A false positive can suppress a promising question. A false negative can send an existing solution claim to ordinary review. Undefined rates are null.
+The default suite combines [20 regression cases](../benchmarks/novelty.json), [16 stress cases](../benchmarks/novelty-stress.json) and [28 adversarial assertion cases](../benchmarks/novelty-assertions.json). All 64 are synthetic. [Recorded results](../evidence/novelty.json) give the confusion matrix, precision, recall, specificity and accuracy overall and by group. Each case exercises the production query planner, scope analysis and hit classifier. A false positive can suppress a promising question. A false negative can send an existing solution claim to ordinary review. Undefined rates are null.
 
 The stress cases initially caught two misses on declarative titles giving affirmative or negative answers. The classifier now recognizes both with citation, subpart and scope checks. It passed [all 16 after the fix](../evidence/novelty-stress.json). These cases informed development and cannot serve as an independent estimate of future accuracy.
 
@@ -62,6 +67,19 @@ Use separately adjudicated examples for an estimate of generalization. Supply th
 ```
 
 Use distinct IDs and inputs. Optional fields are `statement` for the target scope, `text` for the hit body and `url` for the hit link. A true label means an explicit possible prior resolution should be flagged. A false label leaves the item available for review. Neither label establishes proof validity or novelty. This benchmark measures classification given a hit. It cannot measure live retrieval coverage. When the suite hash differs, `novelty_changes` is null.
+
+## Replay retrieval
+
+```sh
+python3 -B harness.py --retrieval-benchmark
+python3 -B harness.py --retrieval-benchmark --retrieval-cases "$PRIVATE/retrieval.json"
+```
+
+The [ten synthetic cases](../benchmarks/retrieval.json) provide responses keyed by source and ordered query terms. The harness applies its current query planner, alternate queries, source coverage checks, classification, ranking, deduplication and prompt selection. The replay bypasses network requests, live caches and deposit downloads. Unrecorded queries return no results. It cannot measure live indexing, network availability or PDF extraction.
+
+Each case has a unique `id`, `topic`, `responses`, `expected` URL list and boolean `flag` for a possible prior resolution. Supply optional `statement`, `offline` source names and `insufficient` for missing coverage. Each response contains `source`, `terms` and `hits`. Each hit has a title and URL, with optional text and date. Label relevant URLs separately from whether the result should stop spending. Include failed proofs, missing abstracts, versioned claims, sibling results and outages. Use independently labeled held-out records for predictive estimates.
+
+[Recorded results](../evidence/retrieval.json) measure expected URLs returned by the planned queries, retained among 20 ranked hits and selected for up to five inline leads. Inline precision divides relevant inline URLs by all inline URLs across cases. The current fixtures retain all nine expected links among eleven inline links. All ten screening decisions match their labels. A benchmark computes the candidate summary even for a stop where no reviewer would launch. Identical suite hashes enable per-case `retrieval_changes` in baseline comparisons.
 
 ## Interpret calibration and strategy evidence
 

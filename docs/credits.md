@@ -69,6 +69,14 @@ The reservation uses the token reservation floor or a larger prompt-based estima
 
 Use a [priced model](#rates-and-assumptions). With no routes or model specified, the guard tries to resolve the Codex default before starting. Unpriced routes, missing prior cost data and unfinished reservations from an earlier invocation block guarded dispatch. Check `cost_guard` in `usage.json` for the remaining estimate. A negative balance indicates an overrun. The dollar target is independent of subscription usage.
 
+### Reserve the cost of review
+
+The plan reports `review_reserve_usd` for the referee, independent checker, literature refresh and integration. It adds two calls for single-declaration Lean or four for modular Lean. With 8,000 weighted units per role at Astra rates, these floors are $1.30, $1.94 and $2.58 respectively. The written review includes two search fees. A missing price produces a null plan estimate. The reserve is a projection and is never charged as a launch.
+
+Under `--cost-cap`, automatic discovery also protects initial clearance and a first solver attempt, plus a blind worker when required. Before saving a fresh batch the scheduler narrows it to an affordable prefix in priority order. A complete candidate can bypass optional synthesis if the reserve would be consumed. Repairs must leave room for another review. The atomic launch check counts settled estimates, concurrent holds, the current prompt reservation and one shared allowance for remaining mandatory calls. The allowance shrinks as review steps complete. Cached responses need no new reservation.
+
+Inspect `usage.json` → `cost_guard.review_reserve_usd` for the full review estimate. Future prompt lengths, extra searches, unsuccessful reviews, renewed clearance and repeated Lean repairs are unknown. A successful check cannot guarantee completion under a cap. Call, token and account guards remain independent.
+
 ## Monitor the five-hour window
 
 Use a Codex CLI signed in through ChatGPT with a five-hour usage window. Previewing the plan does not contact the account.
@@ -160,7 +168,7 @@ In `usage.json`, use matching counters and costs. All amounts include known web 
 | Scouting, assessment, discovery repair and initial literature reviews for this job | `discovery_calls` | `discovery_api_cost` |
 | Remaining job work including later priority checks, proof and verification | `post_clearance_calls` | `post_clearance_api_cost` |
 
-`reconciled` checks counts, incomplete launches and decimal known amounts across the two job phases. Missing prices remain missing even when the subtotals agree. `investigation_scope` determines both `investigation_calls` and `investigation_api_cost`. Automatic discovery uses post-clearance work. Directed jobs use the whole job. Older snapshots may mix these scopes. Use `--report NAME` to recompute them offline. `--costs NAME` still shows the full job or campaign.
+`phase_reconciled` checks counts, incomplete launches and decimal known amounts across the two job phases. For saved jobs, `ledger_check` compares the job ticket set, role, model, step, state, token counts and price snapshots with SQLite in read-only mode. Missing, extra, repeated and changed tickets are reported separately. `reconciled` requires both checks. It is false on disagreement and null when phase arithmetic passes but ledger evidence is unavailable. `cost_complete` indicates whether a total is present. A matched receipt can still have missing telemetry. Missing prices remain missing even when the subtotals agree. `investigation_scope` determines both `investigation_calls` and `investigation_api_cost`. Automatic discovery uses post-clearance work. Directed jobs use the whole job. Older snapshots may mix these scopes. Use `--report NAME` to recompute them offline. `--costs NAME` still shows the full job or campaign.
 
 Each entry in `records` has an `api_cost` breakdown with a model, rate date, token charges, web call count and fee. The ledger saves this breakdown when each launch ends, so later price changes leave recorded costs intact.
 
@@ -210,14 +218,16 @@ Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy an
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
 | Existing resolution found at the first source check | 2 | 6,135 |
-| Two branches, first draft accepted | 10 | 30,799 |
-| First draft rejected and repaired | 12 | 35,455 |
-| Same repair with the full literature checklist | 12 | 44,513 |
+| Two branches, first draft accepted | 10 | 29,755 |
+| First draft rejected and repaired | 12 | 34,411 |
+| Same repair with the full literature checklist | 12 | 43,469 |
 | Completed investigation resumed | 0 | 0 |
 | Same target selected under another name | 1 | 2,489 |
-| Balanced, three immediate candidates | 9 | 26,995 |
-| Balanced, proof-bearing brief and two immediate candidates | 8 | 24,085 |
+| Balanced, three immediate candidates | 9 | 26,212 |
+| Balanced, proof-bearing brief and two immediate candidates | 8 | 23,563 |
 
 The last two scenarios use the same scripted candidate. The guided opening avoids one launch and retains both written reviews. This comparison tests scheduling on a known example. It cannot predict live credit savings or solve rates.
+
+Compared with the preceding dispatch snapshot, focused experiment menus removed 1,044 prompt bytes from each two-branch example without changing launch counts. These are scripted measurements. Actual savings depend on the model, cache and problem.
 
 The compact checklist saved 9,058 prompt bytes in the repair example. This measures input size only. Use `--full-venues` for the [detailed search protocol](../resources/prior-art-venues.md) when coverage matters more than prompt length.

@@ -132,6 +132,9 @@ def describe(folder, parent, export, prior):
             warnings=len(trace["warnings"]),
             meter_points=(report.get("meter") or {}).get("used_points"),
             reconciled=report["reconciled"],
+            phase_reconciled=report["phase_reconciled"],
+            ledger_state=report["ledger_check"]["state"],
+            cost_complete=report["cost_complete"],
             legacy_review_prompts=len(selected["legacy_unhashed_prompts"])
             if selected
             else None,
@@ -180,6 +183,7 @@ def describe(folder, parent, export, prior):
     result = snapshot(folder, sections, prior)
     if export is not None:
         details.update(
+            ledger_check=report["ledger_check"],
             phases=report["phases"],
             warnings=trace["warnings"],
             retrieval=report["retrieval"],

@@ -5,7 +5,7 @@ import time
 from datetime import datetime
 from decimal import Decimal
 
-from math_harness import costs, literature, novelty, prooftrace
+from math_harness import costs, ledger, literature, novelty, prooftrace
 from math_harness.prooftrace import read
 from math_harness.runtime import digest, encode, write
 
@@ -262,6 +262,17 @@ def render(folder, report, parts, trace, config):
         "| Scope | Calls | Token USD known | Web calls known | Web USD known | Total USD | Wall s | Worker s |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
+    audit = report.get("ledger_check", {})
+    if audit.get("state") == "mismatch":
+        lines[7:7] = [
+            "**Ledger mismatch.** The job subtotal comes from SQLite. Archived phases and launch details below are disputed. Overall cost is unknown.",
+            "",
+        ]
+    elif audit.get("state") == "unavailable":
+        lines[7:7] = [
+            "SQLite launch receipts unavailable. Amounts are archive estimates only.",
+            "",
+        ]
     for k, rows in parts.items():
         a = report[k + "_api_cost"]
         wall = timing.get(k) if timing.get("complete") else None
@@ -277,7 +288,7 @@ def render(folder, report, parts, trace, config):
     obs = costs.observed(job)
     lines += [
         "",
-        f"Job phases reconcile exactly — {report['reconciled']}. Investigation counters use {report['investigation_scope'].replace('_', ' ')}. Wall time sums active runs and excludes time between resumes. Worker seconds include overlap.",
+        f"Job phases reconcile exactly — {report.get('phase_reconciled', report['reconciled'])}. Investigation counters use {report['investigation_scope'].replace('_', ' ')}. Wall time sums active runs and excludes time between resumes. Worker seconds include overlap.",
         f"Five-hour meter change in percentage points — {meter.get('used_points') if meter.get('used_points') is not None else meter.get('reason') or 'unknown'}. The reading can include concurrent account activity.",
         f"Launches with unknown web counts — {report['job_api_cost']['unknown_web_counts']}. Missing reasoning counters — {obs['unknown_reasoning_launches']}.",
         f"Known job tokens — {sum(r.get('input') or 0 for r in job)} input including {sum(r.get('cached') or 0 for r in job)} cached and {sum(r.get('output') or 0 for r in job)} output. {obs['known_reasoning_tokens']} observed reasoning tokens within output.",
@@ -452,6 +463,7 @@ def analyze(folder, report=None):
         raise ValueError("Missing job usage")
     parts = account(report, folder.name, config.get("automatic", False))
     rows = parts["job"]
+    ledger.reconcile(folder, report, rows)
     trace, packets = prooftrace.build(folder, rows)
     report["phases"] = phases(rows)
     report["review_timing"] = decisions(folder, rows, packets)

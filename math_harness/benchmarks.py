@@ -44,7 +44,7 @@ def challenge(path=None):
         cases = json.loads(path.read_text(encoding="utf8"))
     else:
         cases = []
-        for name in ("novelty.json", "novelty-stress.json"):
+        for name in ("novelty.json", "novelty-stress.json", "novelty-assertions.json"):
             cases.extend(
                 json.loads((ROOT / "benchmarks" / name).read_text(encoding="utf8"))
             )
@@ -252,13 +252,30 @@ def compare(old, new):
     new_rows = new["history"]
     replays = {r["archive"]: r["replay"] for r in old_rows}
     common = [r for r in new_rows if r["archive"] in replays]
-    replay_changes = {
-        r["job"]: [
-            key for key, v in r["replay"].items() if replays[r["archive"]].get(key) != v
+    replay_changes = {}
+    for row in common:
+        prior = replays[row["archive"]]
+        changed = []
+        for key, value in row["replay"].items():
+            old_value = prior.get(key)
+            if key == "selection" and old_value and value:
+                # New diagnostic fields alone do not change an archived decision.
+                value = {k: value.get(k) for k in old_value}
+            if old_value != value:
+                changed.append(key)
+        if changed:
+            replay_changes[row["job"]] = changed
+
+    retrieval_delta = None
+    if (
+        old.get("retrieval")
+        and new.get("retrieval")
+        and old["retrieval"]["suite_sha256"] == new["retrieval"]["suite_sha256"]
+    ):
+        prior = {r["id"]: r for r in old["retrieval"]["cases"]}
+        retrieval_delta = [
+            r["id"] for r in new["retrieval"]["cases"] if prior.get(r["id"]) != r
         ]
-        for r in common
-        if replays[r["archive"]] != r["replay"]
-    }
 
     def index(rows):
         return groups([r for r in rows if r["match"]], lambda r: r["match"])
@@ -307,6 +324,7 @@ def compare(old, new):
     return dict(
         baseline_evaluator=old["evaluator"],
         novelty_changes=novelty_delta,
+        retrieval_changes=retrieval_delta,
         same_archive_replays=len(common),
         replay_changes=replay_changes,
         matched=len(pairs),

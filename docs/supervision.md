@@ -49,6 +49,10 @@ Input includes cached reads and cache writes. For separately priced writes suppl
 
 `parent.phases` counts parent activity alone. `before_publication` adds the job once to research, reporting and Lean. `including_publication` includes publication too. Each amount separates known USD from a nullable total. Without a file, only harness costs are available. Estimates use saved worker prices and the local price table for parent counters. They do not alter guards, charge the account or measure subscription credits. Keep five-hour percentage points separate.
 
+## Check spending evidence
+
+For a saved job, inspect `sections.state.phase_reconciled`, `ledger_state` and `cost_complete` separately. A ledger mismatch replaces the job subtotal with the known SQLite estimate, leaves the total unknown and marks the archived phase and ticket details as disputed. Look in the exported `analysis.json` under `ledger_check` for the ticket differences. An unavailable ledger leaves only archival estimates. A matching ledger verifies internal consistency only. Provider invoices and subscription usage have different scopes.
+
 ## Interpret independent review
 
 `sections.state.independent_review` complements the original job status. An internal handoff can still say `human_review` after an independent assessment.

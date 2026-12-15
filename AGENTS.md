@@ -10,7 +10,7 @@ Use this guide from the repository root, alongside `harness.py`. Start with the 
 
 ## Evaluate development changes
 
-Use [offline evaluation](docs/evaluation.md) with the established root for performance analysis. Run `python3 -B harness.py --novelty-benchmark` for the labeled classifier checks. Keep evaluation snapshots outside the repository and research history. Separate changed replay decisions from matched fresh investigations. Report exclusions, missing telemetry, pair counts and independent review coverage. Treat recommendations as proposals. Never launch investigations to populate a benchmark without authorization.
+Use [offline evaluation](docs/evaluation.md) with the established root for performance analysis. Run `python3 -B harness.py --novelty-benchmark` for classification and `python3 -B harness.py --retrieval-benchmark` for offline query and ranking checks. Separate synthetic coverage from live recall. Keep evaluation snapshots outside the repository and research history. Separate changed replay decisions from matched fresh investigations. Report exclusions, missing telemetry, pair counts and independent review coverage. Treat recommendations as proposals. Never launch investigations to populate a benchmark without authorization.
 
 ## Locate the research history
 
@@ -118,7 +118,7 @@ These are example limits. Search attempts, launches, tokens and dollar spending 
 
 Start with [compact supervision](docs/supervision.md). Use `--summary NAME` and pass the previous JSON to `--since` on repeated checks. Read `performance.md` or `--report` for full accounting. For detailed reports use `--export` to a new private directory outside the repository and research history. Inspect exact claims, dependencies and any saved verification before using a draft. Never publish automatically. Include `--parent-usage` only for explicitly available, disjoint parent counters. State missing coverage and separate publication costs. Repetition signals alone cannot establish savings.
 
-Check `reconciled` and pair each cost with its own launch count. Separate active wall time and summed worker time. Never add the campaign total to its constituent jobs. Use the campaign ledger for later jobs outside the report snapshot.
+Check `phase_reconciled`, `ledger_state` and `cost_complete` in the summary. Disclose any missing receipts or mismatches. Check `reconciled` and pair each cost with its own launch count. Separate active wall time and summed worker time. Never add the campaign total to its constituent jobs. Use the campaign ledger for later jobs outside the report snapshot.
 
 Read `live/<name>/status.json`, `dossier.md`, `tree.json`, `usage.json` and `costs.md` as available. A newer `pause.json` and tree may supersede the last completed dossier. Include the following in the final response.
 

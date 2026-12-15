@@ -456,6 +456,40 @@ NEGATED = re.compile(
 REFUTATION = re.compile(r"\b(?:counterexample|refute[sd]?|disprove[sd]?)\b", re.I)
 
 
+# Status cues qualify an assertion. Keep the evidence available for comparison.
+FRAMING = {
+    "withdrawn": r"\b(?:retract(?:ed|ion)?|withdrawn|withdrawal|rescinded)\b",
+    "failed": r"\b(?:failed|flawed|incorrect|invalid|erroneous|incomplete|unsuccessful|attempted|purported)\s+(?:\w+\s+){0,2}(?:proof|solution|refutation|disproof|counterexample)\b|\b(?:proof|solution|argument|counterexample)\b.{0,60}\b(?:fails?|failed|has a gap|is (?:wrong|invalid|incorrect|flawed))\b",
+    "conditional": r"\b(?:if|unless|provided that|assuming|conditional(?:ly)?|hypothetical|under (?:an? |the )?(?:additional )?(?:assumption|hypothesis)|would|could|might|towards?)\b",
+    "tentative": r"\b(?:we (?:conjecture|seek|propose|hope|aim)|search for|remains? unknown|not known|unknown whether|possible proof|is not (?:true|false)|no (?:valid |known )?(?:disproof|resolution))\b",
+}
+FRAMING = {name: re.compile(pattern, re.I) for name, pattern in FRAMING.items()}
+
+
+def framing(row, ref, clause):
+    if not ref:
+        return None
+    title = row["title"]
+    in_title = ref.start() < len(title)
+    # Inspect punctuation before the sentence split discards a trailing question mark.
+    tail = (title + " " + row["text"])[ref.end() :]
+    if re.match(r"[^.!?;]{0,100}\?", tail) or re.search(
+        r"\b(?:can|could|will|shall)\s+(?:we|one|anyone|you)\b", clause, re.I
+    ):
+        return "question"
+    context = clause + (" " + row["text"] if in_title else "")
+    if in_title and re.search(
+        r"\b(?:only under|remains? unknown|additional hypothesis)\b", row["text"], re.I
+    ):
+        return "conditional"
+    for name, pattern in FRAMING.items():
+        if pattern.search(context if name in ("withdrawn", "failed") else clause):
+            return name
+    if NEGATED.search(clause) or (in_title and NEGATED.search(row["text"])):
+        return "negated"
+    return None
+
+
 def classify(row, spec):
     """Flag an explicit assertion tied to the same citation, never infer proof validity."""
     text = row["title"] + " " + row["text"]
@@ -489,6 +523,15 @@ def classify(row, spec):
         ref = re.search(
             r"\b" + re.escape(name) + r"(?:['’]s)?\s+" + kind + r"\b", text, re.I
         )
+    # An exact surname adjacent to the numbered locator is stronger than a
+    # topical occurrence elsewhere. Preserve existing query and cache keys.
+    terms = spec.get("topic", [])
+    if ref and tag and not names and not identifier and len(terms) == 1:
+        prefix = text[max(0, ref.start() - 70) : ref.start()]
+        name = re.search(r"\b([A-ZÀ-Þ][^\W\d_]{2,})(?:['’]s)?\s+$", prefix)
+        authors = bool(
+            name and fold(name[1]) == fold(terms[0]) and fold(name[1]) not in FILLER
+        )
     near = text[max(0, ref.start() - 95) : ref.end() + 95] if ref else text
     if ref:
         # Do not attribute a neighboring numbered statement's proof to this one.
@@ -505,6 +548,29 @@ def classify(row, spec):
     else:
         clause = ""
 
+    qualifier = framing(row, ref, clause)
+    # An interrogative headline can introduce an explicit resolution. Require
+    # the abstract itself to identify the target and pass all scope tests.
+    if (
+        qualifier == "question"
+        and row["title"]
+        and row["text"]
+        and ref.start() < len(row["title"])
+    ):
+        body = classify(dict(row, title=""), spec)
+        if body["flagged"] and not FRAMING["withdrawn"].search(text):
+            return dict(body, title=row["title"])
+
+    # Only accept a truth value attached to this locator, never a nearby lemma.
+    truth = (
+        re.match(
+            r"\s*(?:\([a-z0-9]+\)\s*)?(?:is|was|has been shown to be)\s+(true|false)\b",
+            right,
+            re.I,
+        )
+        if ref
+        else None
+    )
     # A restricted positive theorem may leave cases open. A single explicit
     # counterexample can still refute a universal claim.
     comparison = scope.compare(spec["domain"], text, ref) if "domain" in spec else {}
@@ -523,28 +589,30 @@ def classify(row, spec):
     )
     claim = bool(
         CLAIM.search(clause)
+        or truth
+        or (
+            ref
+            and re.search(
+                r"\bwe (?:establish|demonstrate) (?:the )?(?:[A-ZÀ-Þ][^\W\d_]+(?:[’']s)? )?$",
+                left,
+                re.I,
+            )
+        )
         or re.search(
-            r"\b(?:has an affirmative answer|answered affirmatively)\b", clause, re.I
+            r"\b(?:has (?:an affirmative|a negative) answer|answered (?:affirmatively|negatively))\b",
+            clause,
+            re.I,
+        )
+        or (
+            ref
+            and re.search(
+                r"(?:^|(?:we |this paper )(?:give|provide|obtain|present)\s+)(?:an? )?(?:affirmative|negative) answer to (?:the )?$",
+                left,
+                re.I,
+            )
+            and not LIMITED.search(text)
         )
     )
-    # Require the answer to introduce this exact locator in a declarative title.
-    if (
-        ref
-        and ref.end() <= len(row["title"])
-        and re.fullmatch(
-            r"(?:an? )?(?:affirmative|negative) answer to (?:the )?",
-            row["title"][: ref.start()],
-            re.I,
-        )
-        and "?" not in row["title"]
-        and not re.search(
-            r"\b(?:if|under|provided|unless|hypothetical|withdrawn|retracted|fails?|only|would)\b",
-            text,
-            re.I,
-        )
-        and not LIMITED.search(text)
-    ):
-        claim = True
     # An explicit cross-reference can give two numbers for the same statement.
     if ref and cited and comparison.get("status") == "compatible":
         alias = re.search(
@@ -572,8 +640,7 @@ def classify(row, spec):
         and ref
         and (authors or cited or spec["named"])
         and claim
-        and not NEGATED.search(clause)
-        and not (ref.start() < len(row["title"]) and NEGATED.search(row["text"]))
+        and not qualifier
         and (
             not limited
             or (
@@ -625,6 +692,7 @@ def classify(row, spec):
         **({"versions": row["versions"]} if row.get("versions") else {}),
         **({"parent_id": row["parent_id"]} if row.get("parent_id") else {}),
         flagged=strong,
+        **({"claim_qualifier": qualifier} if qualifier else {}),
         scope_hint="possible_prior"
         if strong
         else "other_part"
@@ -803,8 +871,11 @@ def cached_rows(store, key):
             return row[0], json.loads(row[1])
 
 
-def scan(spec, deadline=None, *, store=None):
+def scan(spec, deadline=None, *, store=None, replay=None):
     """Run bounded searches in parallel, with alternate terms and DOI follow-up."""
+
+    if replay is not None and store is not None:
+        raise ValueError("Offline retrieval cannot use the live cache")
 
     def query_source(source):
         log = []
@@ -839,7 +910,12 @@ def scan(spec, deadline=None, *, store=None):
             try:
                 cached = cached_rows(store, key)
                 fetched, rows = (
-                    cached if cached else (time.time(), search(source, terms))
+                    cached
+                    if cached
+                    else (
+                        time.time(),
+                        (search if replay is None else replay)(source, terms),
+                    )
                 )
                 classified = [
                     classify(dict(row, scholarly=not source.startswith("GitHub")), spec)
@@ -885,17 +961,32 @@ def scan(spec, deadline=None, *, store=None):
 
     with ThreadPoolExecutor(max_workers=len(DOMAINS)) as pool:
         responses = list(pool.map(query_source, DOMAINS))
-    for receipt, more in follow_deposits(spec, responses, deadline):
+    for receipt, more in (
+        () if replay is not None else follow_deposits(spec, responses, deadline)
+    ):
         for source, log, hits in responses:
             if source == "Zenodo":
                 log.append(receipt)
                 hits.extend(more)
     logs = {}
     table = {}
+    # A stale index may still list an assertion for a withdrawn URL.
+    # Do not transfer a withdrawal to a different version with the same title.
+    withdrawn = {
+        h["url"]
+        for _, _, hits in responses
+        for h in hits
+        if h.get("claim_qualifier") == "withdrawn" and h["url"].startswith("https://")
+    }
+
     for source, log, hits in responses:
         logs[source] = log
         for h in hits:
             h.pop("deposit_match", None)
+            if h["url"] in withdrawn:
+                h.update(
+                    flagged=False, scope_hint="compare", claim_qualifier="withdrawn"
+                )
             if not h["url"].startswith("https://"):
                 if not h["flagged"]:
                     continue
@@ -951,6 +1042,7 @@ def scan(spec, deadline=None, *, store=None):
         queries=logs,
         gaps=gaps,
         hits=ranked[:20],
+        inline_policy=2,
     )
 
 
@@ -997,11 +1089,21 @@ EFFICIENCY = """Use the supplied coverage and terms to plan searches. Avoid repe
 def summary(report, *, scout=False, deduplicate=False):
     """Supply the actual evidence inline. Workers have no access to the run directory."""
     leads = []
+    # A sibling stays in the full receipt. Avoid repeating its abstract when
+    # the exact part is represented and no joint-coverage check needs it.
+    focus = (
+        report.get("inline_policy") == 2
+        and not report.get("joint_checks")
+        and any(
+            row.get("part_comparison", {}).get("status") == "same" and row["score"]
+            for row in report["hits"]
+        )
+    )
     # Spend the five inline lead slots on potentially relevant claims first.
     for row in sorted(
         report["hits"], key=lambda h: h.get("scope_hint") == "other_part"
     ):
-        if not row["score"]:
+        if not row["score"] or (focus and row.get("scope_hint") == "other_part"):
             continue
         lead = {
             k: row[k]
@@ -1011,6 +1113,7 @@ def summary(report, *, scout=False, deduplicate=False):
                 "date",
                 "sources",
                 "scope_hint",
+                "claim_qualifier",
                 "scope_comparison",
                 "part_comparison",
             )
@@ -1056,6 +1159,10 @@ def summary(report, *, scout=False, deduplicate=False):
             if not deduplicate or paper not in papers:
                 papers.append(paper)
     coverage = {}
+    if focus:
+        omitted = sum(row.get("scope_hint") == "other_part" for row in report["hits"])
+        if omitted:
+            coverage["sibling_hits_in_receipt"] = omitted
     if report.get("joint_checks") and not scout:
         coverage["possible_joint_coverage"] = [
             dict(

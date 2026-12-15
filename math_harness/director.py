@@ -217,6 +217,67 @@ class Config:
             ):
                 raise ValueError("Adapter commands must start with an absolute path")
 
+    def route(self, role, key=None):
+        return {
+            "model": self.model,
+            **self.routes.get("default", {}),
+            **self.routes.get(role, {}),
+            **self.routes.get(key, {}),
+        }
+
+    def hold(self, role, key=None):
+        from math_harness.runtime import RATES
+
+        model = self.route(role, key).get("model")
+        return costs.reservation(
+            model,
+            self.reserve,
+            self.raw_tokens or model not in RATES,
+            role in ("referee", "priority", "scout"),
+        )
+
+    def downstream(self, role="worker", step=""):
+        formal = (
+            ["specification", "equivalence", "development", "equivalence"]
+            if self.lean_modules
+            else ["formal", "equivalence"]
+            if self.lean
+            else []
+        )
+        written = ["referee", "check", "priority", "integrate"]
+        if self.automatic and (
+            role in ("scout", "assessor", "discovery_repair")
+            or role == "priority"
+            and step.startswith("before")
+        ):
+            # Discovery must leave at least a worker, clearance and a review path.
+            workers = self.hold("worker") + (
+                self.hold("worker", "blind") if self.blind else 0
+            )
+            clearance = self.hold("priority") if role != "priority" else 0
+            return workers + clearance + self.downstream()
+        if role in ("worker", "synthesis", "solve"):
+            tail = written + formal
+        elif role in ("referee", "check", "integrate") or (
+            role == "priority" and step.startswith("refresh")
+        ):
+            tail = written[written.index(role) + 1 :] + formal
+        elif role == "specification":
+            tail = formal[1:]
+        elif step == "lean-spec-check":
+            tail = formal[2:]
+        elif role in ("formal", "development", "lean_patch"):
+            tail = ["equivalence"]
+        else:
+            tail = []
+        return sum(self.hold(r) for r in tail)
+
+    def review_usd(self):
+        try:
+            return self.downstream() / costs.NANO
+        except ValueError:
+            return None
+
     @property
     def combined_limit(self):
         if not self.automatic:
@@ -276,6 +337,7 @@ class Run:
         self.dir = cfg.home / name
         self.dir.mkdir(parents=True, exist_ok=True)
         self.budget = budget or new_budget(cfg, name)
+        self.budget.downstream = cfg.downstream
         self.store = self.budget.store
         self.provider = provider
         self.topic = topic
@@ -345,13 +407,26 @@ class Run:
         )
 
     def route(self, role, key):
-        routes = self.cfg.routes
-        return {
-            "model": self.cfg.model,
-            **routes.get("default", {}),
-            **routes.get(role, {}),
-            **routes.get(key, {}),
-        }
+        return self.cfg.route(role, key)
+
+    def affordable(self, routes, role="worker"):
+        """Size a fresh batch using the same campaign holds as the atomic guard."""
+        if self.budget.cost_cap is None:
+            return len(routes)
+        try:
+            with self.store.db() as db:
+                free = (
+                    self.budget.cost_cap
+                    - costs.committed(db, self.budget.name)
+                    - self.cfg.downstream()
+                )
+            for i, route in enumerate(routes):
+                free -= self.cfg.hold(role, route)
+                if free < 0:
+                    return i
+            return len(routes)
+        except ValueError as exc:
+            raise Pause(str(exc)) from exc
 
     def ask(self, step, role, route=None, **inputs):
         valid_name(step)
@@ -1093,6 +1168,7 @@ class Run:
                     total = report["api_cost"]["total_usd"]
                     report["cost_guard"] = dict(
                         limit_nano=self.budget.cost_cap,
+                        review_reserve_usd=self.cfg.review_usd(),
                         remaining_usd=None
                         if total is None
                         else round(report["cost_cap_usd"] - total, 9),
@@ -1363,7 +1439,12 @@ class Run:
         if not f.exists():
             routes = policy(self.store, cfg.area, cfg.strategies)
             memory = self.store.recall(frozen["statement"], self.name)
-            write(f, dict(routes=routes, memory=memory, tools=lab.available()))
+            write(
+                f,
+                dict(
+                    routes=routes, memory=memory, tools=lab.available(), recipe_policy=2
+                ),
+            )
         self.plan = json.loads(f.read_text())
         if self.knowledge:
             evidence = literature.read(self.dir, self.initial_review)["evidence"]

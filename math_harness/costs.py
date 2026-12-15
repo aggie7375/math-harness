@@ -558,12 +558,16 @@ def parse_cap(value):
     return n
 
 
-def reserve(db, campaign, cap, model, role, reserve_units, raw, web):
-    """Run inside the same immediate transaction as the launch reservation."""
+def reservation(model, reserve_units, raw, web):
     if model not in PRICES:
         raise ValueError(
             "Cost guard requires a priced model. Set --model or configure the route."
         )
+    rate = PRICES[model][2] if raw else PRICES["gpt-6.3-astra"][2]
+    return reserve_units * rate + (SEARCH if web else 0)
+
+
+def committed(db, campaign):
     total = 0
     for row in db.execute(
         """SELECT state,snapshot,hold FROM calls
@@ -579,10 +583,19 @@ def reserve(db, campaign, cap, model, role, reserve_units, raw, web):
         if amount is None:
             raise ValueError("Cannot enforce cost cap with incomplete campaign costs")
         total += int(Decimal(str(amount)) * NANO)
-    rate = PRICES[model][2] if raw else PRICES["gpt-6.3-astra"][2]
-    hold = reserve_units * rate + (SEARCH if web else 0)
-    if total + hold > cap:
+    return total
+
+
+def reserve(db, campaign, cap, model, role, reserve_units, raw, web, downstream=0):
+    """Include the shared review allowance once, inside the launch transaction."""
+    hold = reservation(model, reserve_units, raw, web)
+    if committed(db, campaign) + hold + downstream > cap:
         raise ValueError(
             f"Cost cap reached or insufficient for another {role} reservation ({money(hold / NANO)})"
+            + (
+                f" while preserving {money(downstream / NANO)} for review"
+                if downstream
+                else ""
+            )
         )
     return hold

@@ -160,6 +160,12 @@ def main():
         action="store_true",
         help="Score labeled novelty cases offline",
     )
+    choice.add_argument(
+        "--retrieval-benchmark",
+        action="store_true",
+        help="Replay recorded registry responses offline",
+    )
+    p.add_argument("--retrieval-cases", type=Path, help="Custom retrieval fixtures")
     p.add_argument("--novelty-cases", type=Path, help="Custom labeled case list")
     p.add_argument(
         "--baseline", type=Path, help="Previous --evaluate JSON for matched comparisons"
@@ -353,10 +359,12 @@ def main():
         p.error("--baseline requires --evaluate")
     if args.novelty_cases and not (args.evaluate or args.novelty_benchmark):
         p.error("--novelty-cases requires --evaluate or --novelty-benchmark")
-    if args.evaluate or args.novelty_benchmark:
+    if args.retrieval_cases and not args.retrieval_benchmark:
+        p.error("--retrieval-cases requires --retrieval-benchmark")
+    if args.evaluate or args.novelty_benchmark or args.retrieval_benchmark:
         import sqlite3
 
-        from math_harness import benchmarks, evaluation
+        from math_harness import benchmarks, evaluation, retrieval
 
         if (
             args.live
@@ -374,6 +382,8 @@ def main():
             result = (
                 evaluation.evaluate(args.root, args.novelty_cases, args.baseline)
                 if args.evaluate
+                else retrieval.benchmark(args.retrieval_cases)
+                if args.retrieval_benchmark
                 else benchmarks.challenge(args.novelty_cases)
             )
             print(encode(result))
@@ -756,6 +766,7 @@ def main():
                         if cfg.lean_modules
                         else {}
                     ),
+                    review_reserve_usd=cfg.review_usd(),
                     draft_repairs=None if cfg.until_solved else cfg.repairs,
                     cost_cap_usd=cfg.cost_cap / costs.NANO if cfg.cost_cap else None,
                     max_calls_per_target=total

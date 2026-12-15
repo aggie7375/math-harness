@@ -173,9 +173,12 @@ The candidate pool retains unused leads for other profiles. Reuse always require
 
 ```sh
 python3 -B harness.py --novelty-benchmark
+python3 -B harness.py --retrieval-benchmark
 python3 -B harness.py --root "$ROOT" --evaluate > "$PRIVATE/before.json"
 python3 -B harness.py --root "$ROOT" --evaluate --baseline "$PRIVATE/before.json" > "$PRIVATE/after.json"
 ```
+
+The classifier benchmark checks 64 supplied examples. The [retrieval benchmark](docs/evaluation.md#replay-retrieval) tests whether the query planner finds labeled sources in offline responses and passes them to the reviewer. Both use synthetic cases. For guarded runs inspect the [review reserve](docs/credits.md#guard-estimated-api-cost) in `--plan` and the SQLite ledger comparison in `--summary`.
 
 [Evaluation and matched comparisons](docs/evaluation.md) replay saved decisions, measure difficulty calibration and strategy credit, and suggest experiments from independent reviews. Keep reports private. Historical jobs without revision information remain available for replay.
 

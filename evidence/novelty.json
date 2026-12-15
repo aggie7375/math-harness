@@ -1,5 +1,16 @@
 {
     "by_group": {
+        "caveat": {
+            "accuracy": 1.0,
+            "cases": 3,
+            "fn": 0,
+            "fp": 0,
+            "precision": null,
+            "recall": null,
+            "specificity": 1.0,
+            "tn": 3,
+            "tp": 0
+        },
         "citation": {
             "accuracy": 1.0,
             "cases": 7,
@@ -10,6 +21,28 @@
             "specificity": 1.0,
             "tn": 2,
             "tp": 5
+        },
+        "declaration": {
+            "accuracy": 1.0,
+            "cases": 4,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": null,
+            "tn": 0,
+            "tp": 4
+        },
+        "failure": {
+            "accuracy": 1.0,
+            "cases": 4,
+            "fn": 0,
+            "fp": 0,
+            "precision": null,
+            "recall": null,
+            "specificity": 1.0,
+            "tn": 4,
+            "tp": 0
         },
         "formal": {
             "accuracy": 1.0,
@@ -44,6 +77,28 @@
             "tn": 4,
             "tp": 3
         },
+        "question": {
+            "accuracy": 1.0,
+            "cases": 3,
+            "fn": 0,
+            "fp": 0,
+            "precision": null,
+            "recall": null,
+            "specificity": 1.0,
+            "tn": 3,
+            "tp": 0
+        },
+        "refutation": {
+            "accuracy": 1.0,
+            "cases": 4,
+            "fn": 0,
+            "fp": 0,
+            "precision": 1.0,
+            "recall": 1.0,
+            "specificity": null,
+            "tn": 0,
+            "tp": 4
+        },
         "scope": {
             "accuracy": 1.0,
             "cases": 7,
@@ -57,14 +112,36 @@
         },
         "subpart": {
             "accuracy": 1.0,
-            "cases": 7,
+            "cases": 9,
             "fn": 0,
             "fp": 0,
             "precision": 1.0,
             "recall": 1.0,
             "specificity": 1.0,
-            "tn": 4,
+            "tn": 6,
             "tp": 3
+        },
+        "uncertainty": {
+            "accuracy": 1.0,
+            "cases": 5,
+            "fn": 0,
+            "fp": 0,
+            "precision": null,
+            "recall": null,
+            "specificity": 1.0,
+            "tn": 5,
+            "tp": 0
+        },
+        "withdrawal": {
+            "accuracy": 1.0,
+            "cases": 3,
+            "fn": 0,
+            "fp": 0,
+            "precision": null,
+            "recall": null,
+            "specificity": 1.0,
+            "tn": 3,
+            "tp": 0
         }
     },
     "cases": [
@@ -283,18 +360,186 @@
             "hint": "compare",
             "id": "answer-conditional",
             "result": "tn"
+        },
+        {
+            "group": "question",
+            "hint": "compare",
+            "id": "assertion-question-0",
+            "result": "tn"
+        },
+        {
+            "group": "question",
+            "hint": "compare",
+            "id": "assertion-question-1",
+            "result": "tn"
+        },
+        {
+            "group": "question",
+            "hint": "compare",
+            "id": "assertion-question-2",
+            "result": "tn"
+        },
+        {
+            "group": "withdrawal",
+            "hint": "compare",
+            "id": "assertion-withdrawal-0",
+            "result": "tn"
+        },
+        {
+            "group": "withdrawal",
+            "hint": "compare",
+            "id": "assertion-withdrawal-1",
+            "result": "tn"
+        },
+        {
+            "group": "withdrawal",
+            "hint": "compare",
+            "id": "assertion-withdrawal-2",
+            "result": "tn"
+        },
+        {
+            "group": "failure",
+            "hint": "compare",
+            "id": "assertion-failure-0",
+            "result": "tn"
+        },
+        {
+            "group": "failure",
+            "hint": "compare",
+            "id": "assertion-failure-1",
+            "result": "tn"
+        },
+        {
+            "group": "failure",
+            "hint": "compare",
+            "id": "assertion-failure-2",
+            "result": "tn"
+        },
+        {
+            "group": "failure",
+            "hint": "compare",
+            "id": "assertion-failure-3",
+            "result": "tn"
+        },
+        {
+            "group": "uncertainty",
+            "hint": "compare",
+            "id": "assertion-uncertainty-0",
+            "result": "tn"
+        },
+        {
+            "group": "uncertainty",
+            "hint": "compare",
+            "id": "assertion-uncertainty-1",
+            "result": "tn"
+        },
+        {
+            "group": "uncertainty",
+            "hint": "compare",
+            "id": "assertion-uncertainty-2",
+            "result": "tn"
+        },
+        {
+            "group": "uncertainty",
+            "hint": "compare",
+            "id": "assertion-uncertainty-3",
+            "result": "tn"
+        },
+        {
+            "group": "uncertainty",
+            "hint": "compare",
+            "id": "assertion-uncertainty-4",
+            "result": "tn"
+        },
+        {
+            "group": "declaration",
+            "hint": "possible_prior",
+            "id": "assertion-declaration-0",
+            "result": "tp"
+        },
+        {
+            "group": "declaration",
+            "hint": "possible_prior",
+            "id": "assertion-declaration-1",
+            "result": "tp"
+        },
+        {
+            "group": "declaration",
+            "hint": "possible_prior",
+            "id": "assertion-declaration-2",
+            "result": "tp"
+        },
+        {
+            "group": "declaration",
+            "hint": "possible_prior",
+            "id": "assertion-declaration-3",
+            "result": "tp"
+        },
+        {
+            "group": "refutation",
+            "hint": "possible_prior",
+            "id": "assertion-refutation-0",
+            "result": "tp"
+        },
+        {
+            "group": "refutation",
+            "hint": "possible_prior",
+            "id": "assertion-refutation-1",
+            "result": "tp"
+        },
+        {
+            "group": "refutation",
+            "hint": "possible_prior",
+            "id": "assertion-refutation-2",
+            "result": "tp"
+        },
+        {
+            "group": "refutation",
+            "hint": "possible_prior",
+            "id": "assertion-refutation-3",
+            "result": "tp"
+        },
+        {
+            "group": "subpart",
+            "hint": "other_part",
+            "id": "assertion-subpart-0",
+            "result": "tn"
+        },
+        {
+            "group": "subpart",
+            "hint": "other_part",
+            "id": "assertion-subpart-1",
+            "result": "tn"
+        },
+        {
+            "group": "caveat",
+            "hint": "compare",
+            "id": "abstract-caveat-0",
+            "result": "tn"
+        },
+        {
+            "group": "caveat",
+            "hint": "compare",
+            "id": "abstract-caveat-1",
+            "result": "tn"
+        },
+        {
+            "group": "caveat",
+            "hint": "compare",
+            "id": "abstract-caveat-2",
+            "result": "tn"
         }
     ],
     "overall": {
         "accuracy": 1.0,
-        "cases": 36,
+        "cases": 64,
         "fn": 0,
         "fp": 0,
         "precision": 1.0,
         "recall": 1.0,
         "specificity": 1.0,
-        "tn": 21,
-        "tp": 15
+        "tn": 41,
+        "tp": 23
     },
-    "suite_sha256": "b2b7207ac0b5dd0484631ec54bfa8d1e8acdfc1466949d6e8f8f5547d8586f5e"
+    "suite_sha256": "4886b8255dad2abb29adf03e90a84a6588625cd67798278f05f8ce4799d71fe7"
 }

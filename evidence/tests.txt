@@ -227,6 +227,24 @@ test_split_and_combined_limits (tests.test_pursuit.Automatic.test_split_and_comb
 test_stagnation_even_without_round_limit (tests.test_pursuit.Automatic.test_stagnation_even_without_round_limit) ... ok
 test_topic_phrases_replace_notation (tests.test_pursuit.Automatic.test_topic_phrases_replace_notation) ... ok
 test_until_selected_crosses_default_without_new_target_after_success (tests.test_pursuit.Automatic.test_until_selected_crosses_default_without_new_target_after_success) ... ok
+test_atomic_shared_review_allowance (tests.test_reliability.Reliability.test_atomic_shared_review_allowance) ... ok
+test_clearance_is_not_reranking (tests.test_reliability.Reliability.test_clearance_is_not_reranking) ... ok
+test_cost_mismatch_with_consistent_arithmetic (tests.test_reliability.Reliability.test_cost_mismatch_with_consistent_arithmetic) ... ok
+test_discovery_reserves_solver_and_reviews (tests.test_reliability.Reliability.test_discovery_reserves_solver_and_reviews) ... ok
+test_expensive_batch_narrows_and_finishes (tests.test_reliability.Reliability.test_expensive_batch_narrows_and_finishes) ... ok
+test_failed_archive_preserves_spend (tests.test_reliability.Reliability.test_failed_archive_preserves_spend) ... ok
+test_interrogative_title_requires_separate_body_claim (tests.test_reliability.Reliability.test_interrogative_title_requires_separate_body_claim) ... ok
+test_offline_retrieval_and_failures (tests.test_reliability.Reliability.test_offline_retrieval_and_failures) ... ok
+test_pause_then_increase_without_rebuying_clearance (tests.test_reliability.Reliability.test_pause_then_increase_without_rebuying_clearance) ... ok
+test_qualifications_and_subparts (tests.test_reliability.Reliability.test_qualifications_and_subparts) ... ok
+test_retrieval_cli (tests.test_reliability.Reliability.test_retrieval_cli) ... ok
+test_retrieval_rank_and_inline_limits (tests.test_reliability.Reliability.test_retrieval_rank_and_inline_limits) ... ok
+test_review_prices_follow_routes (tests.test_reliability.Reliability.test_review_prices_follow_routes) ... ok
+test_sibling_retained_in_receipt_and_legacy_prompt (tests.test_reliability.Reliability.test_sibling_retained_in_receipt_and_legacy_prompt) ... ok
+test_structure_based_recipes (tests.test_reliability.Reliability.test_structure_based_recipes) ... ok
+test_ticket_sets_and_unavailable_ledger (tests.test_reliability.Reliability.test_ticket_sets_and_unavailable_ledger) ... ok
+test_unavailable_ledger_keeps_archive_separate (tests.test_reliability.Reliability.test_unavailable_ledger_keeps_archive_separate) ... ok
+test_withdrawal_cannot_be_outvoted_by_stale_index (tests.test_reliability.Reliability.test_withdrawal_cannot_be_outvoted_by_stale_index) ... ok
 test_accounting_and_active_time (tests.test_research.Research.test_accounting_and_active_time) ... ok
 test_formal_series_and_recipe_selection (tests.test_research.Research.test_formal_series_and_recipe_selection) ... ok
 test_graph_deposit_scope (tests.test_research.Research.test_graph_deposit_scope) ... ok
@@ -264,6 +282,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 263 tests in 24.461s
+Ran 281 tests in 24.630s
 
 OK

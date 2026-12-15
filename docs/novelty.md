@@ -23,6 +23,12 @@ Automatic scouts provide title, surnames and mathematical keywords separately. P
 
 OpenAlex gets a direct DOI filter for the original arXiv identifier and up to three additional arXiv papers named in the topic. The ranking considers title overlap, authors and references to the target. A bibliography entry alone cannot trigger a prior-proof warning. A declarative title giving an affirmative or negative answer directly to the requested locator can trigger a warning. Questions and conditional wording do not qualify through this rule. The normal citation, subpart, negation and scope checks still apply.
 
+### Resolution claims and caveats
+
+The classifier checks the locator and nearby assertion, including direct truth values, declarative answers and refutations. It preserves question marks before splitting clauses. A qualifying `claim_qualifier` can mark a question, failed attempt, withdrawal, tentative claim, conditional result or negation. These leads stay available for comparison. A question title can still accompany an abstract that independently identifies and resolves the target. Conflicting withdrawal metadata for the same URL sends the claim to review. A different version needs its own check.
+
+New screens retain sibling results in the full receipt. When an exact part is already present and no joint coverage requires the other hits, the inline summary omits sibling-only abstracts and records their count. A sibling alone remains visible. Existing receipts retain their original prompt policy. See the [offline retrieval benchmark](evaluation.md#replay-retrieval).
+
 ### Numbered subparts
 
 Write the requested part next to the problem number, for example `Erdős Problem #1082(i)`, `Conjecture 4.4(b)` or `Question 7, Part 2`. The planner also reads common repository forms such as `erdos_1082.parts.i` and `#Conjecture-4.4/b`. The parent citation stays in the public query so that a paper covering several parts can still be found. The local specification and screening receipt include the part. A cached public response can serve two parts, with scope evaluated separately for each.
