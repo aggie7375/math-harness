@@ -484,10 +484,16 @@ class Run:
         if self.intelligent and role == "synthesis":
             instructions += " Check the ranked arguments for missing dependencies and favor formalizable routes only among complete, correct arguments."
         structured = role == "priority" and "prior_evidence" in inputs
+        revised = structured and inputs["prior_evidence"].get("comparison_policy") == 2
         if structured:
-            instructions += "\n" + literature.GUIDE
+            instructions += "\n" + (
+                literature.GUIDE_V2 if revised else literature.GUIDE
+            )
             contract = profiles.obj(
-                dict(contract["properties"], assessment=literature.SCHEMA)
+                dict(
+                    contract["properties"],
+                    assessment=literature.SCHEMA_V2 if revised else literature.SCHEMA,
+                )
             )
         if role in (
             "synthesis",
@@ -515,7 +521,11 @@ class Run:
                     raise ValueError("Invalid reduction field")
             if structured and isinstance(data, dict) and "assessment" in data:
                 data = dict(data)
-                literature.validate(data.pop("assessment"))
+                # New assessments must be retained before local validation, even
+                # when malformed. The gate blocks unsafe data before search.
+                assessment = data.pop("assessment")
+                if not revised:
+                    literature.validate(assessment)
             if extras and isinstance(data, dict):
                 if any(
                     k in data and (not isinstance(data[k], str) or not data[k].strip())

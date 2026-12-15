@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from math_harness import formal, prooftrace
+from math_harness import formal, literature, prooftrace
 from math_harness.prooftrace import inputs, read
 from math_harness.runtime import digest, encode, write
 
@@ -77,6 +77,15 @@ def handoff(folder, status, packets, draft):
                 for k, v in packets[step]["output"].items()
                 if k not in prooftrace.FIELDS.get(role, ())
             }
+            # The raw response stays pinned. Reproduce the exact normalized input
+            # seen by integration instead of accepting a second stored verdict.
+            if (
+                role == "priority"
+                and data.get("prior_evidence", {}).get("comparison_policy") == 2
+            ):
+                out = literature.gate(out, data["prior_evidence"])
+                if out["decision"] != "clear":
+                    continue
             if data.get("target") != target or out != ctx[name]:
                 continue
             if name != "before" and data.get("draft_sha256") != sha:

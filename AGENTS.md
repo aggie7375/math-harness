@@ -102,6 +102,8 @@ For a requested five-hour measurement, use `--measure-usage` on the plan and run
 - Allow the director one guarded, web-disabled repair on existing data. A malformed batch with no safe recovery pauses. Inspect `pause.json` for `blocked` or `budget_exhausted`. A completed `discovery_exhausted` result records stagnation or a round limit. No fresh job, cap increase, profile escalation or replacement of a specific question is implied.
 - For efficiency comparisons use `--stats` → `discovery`. Compare the same scope and profile. Include skips, failed launches and repair costs. Separate proof outcomes from discovery yield. Query overlap is evidence of repetition only. Missing events leave overlap unknown.
 
+For a literature validation stop inspect `retrieval.literature` in `usage.json`, including `comparison_audit` when available. Distinguish missing required evidence from ambiguous supplementary citations. Never edit the original reviewer packet to force clearance.
+
 ## Resume or continue
 
 - **Interrupted or paused** — Check `pause.json`, the latest ledger and the original command. Resolve the cause and retry the same invocation within authorized limits. For a paused continuation use its saved continuation command. Preserve the original guard baseline. Inspect any failed launch before spending again.

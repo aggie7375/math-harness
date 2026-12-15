@@ -145,6 +145,15 @@ test_erdos_sibling (tests.test_knowledge.Scope.test_erdos_sibling) ... ok
 test_existential_refutation_and_nonadjacent_intervals (tests.test_knowledge.Scope.test_existential_refutation_and_nonadjacent_intervals) ... ok
 test_joint_coverage_requires_review (tests.test_knowledge.Scope.test_joint_coverage_requires_review) ... ok
 test_scope_hints (tests.test_knowledge.Scope.test_scope_hints) ... ok
+test_bad_receipt_stops_without_rebuying (tests.test_literature.Dispatch.test_bad_receipt_stops_without_rebuying) ... ok
+test_original_receipts_replay_and_handoff (tests.test_literature.Dispatch.test_original_receipts_replay_and_handoff) ... ok
+test_request_visible_and_uncompared (tests.test_literature.Dispatch.test_request_visible_and_uncompared) ... ok
+test_instruction_and_reference (tests.test_literature.Literature.test_instruction_and_reference) ... ok
+test_locator_alone_is_not_a_prior_claim (tests.test_literature.Literature.test_locator_alone_is_not_a_prior_claim) ... ok
+test_multi_source_rerun (tests.test_literature.Literature.test_multi_source_rerun) ... ok
+test_required_and_additional_scope (tests.test_literature.Literature.test_required_and_additional_scope) ... ok
+test_rerun_frozen_and_recovered (tests.test_literature.Literature.test_rerun_frozen_and_recovered) ... ok
+test_target_and_sibling (tests.test_literature.Literature.test_target_and_sibling) ... ok
 test_audit_ignores_printed_text (tests.test_modular.Projects.test_audit_ignores_printed_text) ... ok
 test_closed_graph (tests.test_modular.Projects.test_closed_graph) ... ok
 test_frozen_specification_and_budget (tests.test_modular.Projects.test_frozen_specification_and_budget) ... ok
@@ -302,6 +311,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 301 tests in 30.988s
+Ran 310 tests in 32.729s
 
 OK

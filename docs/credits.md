@@ -217,17 +217,17 @@ Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy an
 
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
-| Existing resolution found at the first source check | 2 | 6,135 |
-| Two branches, first draft accepted | 10 | 29,733 |
-| First draft rejected and repaired | 12 | 34,389 |
-| Same repair with the full literature checklist | 12 | 43,447 |
+| Existing resolution found at the first source check | 2 | 6,089 |
+| Two branches, first draft accepted | 10 | 29,673 |
+| First draft rejected and repaired | 12 | 34,329 |
+| Same repair with the full literature checklist | 12 | 43,387 |
 | Completed investigation resumed | 0 | 0 |
 | Same target selected under another name | 1 | 2,489 |
-| Balanced, three immediate candidates | 9 | 26,183 |
-| Balanced, proof-bearing brief and two immediate candidates | 8 | 23,545 |
+| Balanced, three immediate candidates | 9 | 26,123 |
+| Balanced, proof-bearing brief and two immediate candidates | 8 | 23,485 |
 
 The last two scenarios use the same scripted candidate. The guided opening avoids one launch and retains both written reviews. This comparison tests scheduling on a known example. It cannot predict live credit savings or solve rates.
 
-Using the domain tactic in place of the generic approach reduced the two-branch examples by 22 prompt bytes and the Balanced examples by 29 and 18 bytes compared with the previous snapshot. Launch counts stayed the same. This small difference depends on the selected methods and recipes.
+Compared with the previous snapshot, the revised literature prompt and assessment format reduced the early stop by 46 prompt bytes and each completed example by 60. Launch counts stayed the same. Actual requests may carry additional evidence and the measurement excludes the response schema.
 
 The compact checklist saved 9,058 prompt bytes in the repair example. This measures input size only. Use `--full-venues` for the [detailed search protocol](../resources/prior-art-venues.md) when coverage matters more than prompt length.

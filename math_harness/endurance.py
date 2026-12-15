@@ -91,6 +91,10 @@ def resume(run):
                 raise Pause("Changed proof evidence: " + step)
     run.initial_review = data["review"]
     first = run.records[run.initial_review]["output"]
+    if run.knowledge:
+        first = literature.gate(
+            first, literature.read(run.dir, run.initial_review)["evidence"]
+        )
     run.target = data["target"]
     run.selection = data["selection"]
     run.discovery = data["discovery"]

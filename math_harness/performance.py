@@ -209,7 +209,8 @@ def retrieval(folder, packets, rows):
             continue
         if literature.read(folder, step)["evidence"] != evidence:
             raise ValueError("Changed prior evidence for " + step)
-        result = literature.gate(packet["output"], evidence)
+        audit = {}
+        result = literature.gate(packet["output"], evidence, audit=audit)
         decision = result["decision"]
         if decision == "clear":
             public = inputs.get("public_search")
@@ -222,6 +223,8 @@ def retrieval(folder, packets, rows):
             decision=decision,
             assessment=result.get("assessment"),
         )
+        if audit:
+            reviews[step]["comparison_audit"] = audit
     matches = costs.observed(rows)["matching_actions"]
     return dict(
         literature=reviews,
@@ -344,6 +347,12 @@ def render(folder, report, parts, trace, config):
             lines.append(
                 f"- {step} · {item['decision']} · result IDs {', '.join(item['ids']) or 'none'} · {item['omitted']} omitted · {item['changes']} new or changed hits since intake"
             )
+            if audit := item.get("comparison_audit"):
+                lines.append(
+                    f"  - Required {audit['required']} · addressed {audit['addressed']} · missing {len(audit['missing'])} · duplicate {len(audit['duplicate'])} · additional {audit['additional']} · reclassified {len(audit['moves'])}"
+                )
+                if audit.get("error"):
+                    lines.append("  - Validation blocked — " + audit["error"])
             if a := item["assessment"]:
                 lines += [
                     f"  - Covered — {a['covered']}",

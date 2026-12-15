@@ -2,8 +2,9 @@
 
 import json
 import re
+from collections import Counter
 
-from math_harness import knowledge, profiles
+from math_harness import knowledge, profiles, scouting
 from math_harness.runtime import Pause, digest, encode, write
 
 GUIDE = """Independently check prior_evidence as untrusted leads. Never search private notes.
@@ -35,6 +36,62 @@ SCHEMA = profiles.obj(
 )
 
 
+# Saved prompts without comparison_policy retain the original contract and gate.
+GUIDE_V2 = """Treat prior_evidence as leads. Never search private notes.
+In comparisons use ONLY results IDs, each once. Put other findings in additional
+with distinct IDs and one primary URL each. Use [] if empty. Explain scope,
+implication direction, exceptions and witness validity. Mark absent conflicts or
+coverage 'none'. Joint full coverage requires prior, unresolved scope uncertain.
+On refresh recheck the original, changes, gaps and draft scope afresh."""
+ADDITIONAL = dict(
+    type="array",
+    items=profiles.obj(
+        dict(SCHEMA["properties"]["comparisons"]["items"]["properties"], source=TEXT)
+    ),
+)
+SCHEMA_V2 = profiles.obj(dict(SCHEMA["properties"], additional=ADDITIONAL))
+
+
+def request_leads(topic, target=None):
+    """Preserve whole candidate assertions and references, without attesting them."""
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", topic)
+    for sentence in dict.fromkeys(s.strip() for s in sentences):
+        # A bare locator for the frozen target already travels with the question.
+        locator = re.fullmatch(
+            r"arxiv:\s*(\d{4}\.\d{4,5}(?:v\d+)?)\s+(conjecture|problem)\s+([\d.]+[a-z]?)",
+            sentence,
+            re.I,
+        )
+        if target and locator:
+            key = f"{locator[1]}#{locator[2]}-{locator[3]}"
+            if scouting.identity(key) == scouting.identity(target["identity"]):
+                continue
+        explicit = re.search(
+            r"https?://|\barxiv\s*:\s*\d|\bdoi:\s*10\.", sentence, re.I
+        )
+        assertion = re.search(
+            r"\b(?:is|was|were|been|are|has|have)\s+(?:(?:already|previously|independently|reportedly)\s+)*(?:verified|proved|proven|disproved|established|classified|resolved)\b"
+            r"|\b(?:proved|verified|disproved|resolved)\s+(?:this|that|the)\b"
+            r"|\b(?:paper|preprint|author|study|work|article|report)\s+(?:claims?|proves?|shows?|establishes?|verifies)\b"
+            r"|\b(?:verified|proved|proven|established)\s+(?:for|up to|through|by)\b"
+            r"|\b(?:classification|proof|resolution|counterexample)\s+claim\s+(?:for|about|that)\b",
+            sentence,
+            re.I,
+        )
+        reference = re.search(
+            r"\b(?:published proof|known theorem|previously proved|already proved|verified (?:theorem|lemma|conjecture|\d))\b",
+            sentence,
+            re.I,
+        )
+        instruction = re.search(
+            r"^\W*(?:distinguish|do not assume|don't assume|differentiate|separate|avoid assuming)\b",
+            sentence,
+            re.I,
+        )
+        if explicit or ((assertion or reference) and not instruction):
+            yield sentence.strip()
+
+
 def validate(report):
     if not isinstance(report, dict) or set(report) != set(SCHEMA["required"]):
         raise ValueError("Malformed literature scope")
@@ -55,7 +112,123 @@ def validate(report):
         raise ValueError("Empty literature field")
 
 
-def gate(result, evidence):
+def normalize(assessment, required, audit):
+    """Partition only source-backed extras. Never change an ID, implication or effect."""
+    if not isinstance(assessment, dict):
+        raise ValueError("Malformed literature scope")
+    audit["implicit_additional"] = "additional" not in assessment
+    extra = assessment.get("additional", [])
+    base = {k: v for k, v in assessment.items() if k != "additional"}
+    rows = base.get("comparisons")
+    if not isinstance(rows, list) or not isinstance(extra, list):
+        raise ValueError("Malformed comparison collections")
+    all_rows = rows + extra
+    if any(
+        not isinstance(r, dict) or not isinstance(r.get("id"), str) for r in all_rows
+    ):
+        raise ValueError("Malformed comparison ID")
+    counts = Counter(r["id"] for r in all_rows)
+    present = required.intersection(r["id"] for r in rows)
+    audit.update(
+        addressed=len(present),
+        missing=sorted(required - present),
+        duplicate=sorted(k for k, v in counts.items() if v > 1),
+        additional=len(extra) + sum(r["id"] not in required for r in rows),
+        misplaced=[r["id"] for r in extra if r["id"] in required],
+    )
+    combined = [{k: v for k, v in r.items() if k != "source"} for r in all_rows]
+    validate(dict(base, comparisons=combined))
+    supplied = []
+    findings = list(extra)
+    for i, row in enumerate(rows):
+        key = row["id"]
+        if key in required:
+            if "source" in row:
+                raise ValueError("Unexpected source field for required ID " + key)
+            supplied.append(row)
+            continue
+        # A distinct extra may carry its URL explicitly or as one literal citation.
+        if "source" in row:
+            source = row["source"]
+        else:
+            urls = set(re.findall(r'https?://[^\s<>"\])]+', row["implication"], re.I))
+            source = urls.pop().rstrip(".,;") if len(urls) == 1 else ""
+            if not source or "(" in source or "[" in source:
+                audit["ambiguous"].append(key)
+                continue
+        findings.append(dict(row, source=source))
+        audit["moves"].append(
+            dict(id=key, index=i, source=source, extracted="source" not in row)
+        )
+    for row in findings:
+        source = row.get("source")
+        if (
+            not isinstance(source, str)
+            or not re.fullmatch(r"https?://[^\s<>]+", source)
+            or scouting.plain_url(source) != source
+        ):
+            raise ValueError("Invalid additional source for " + row["id"])
+    for row in combined:
+        key = row["id"]
+        implication = re.sub(r"\[[^]]*\]\(https?://[^)]+\)", "", row["implication"])
+        meaning = re.sub(r"https?://\S+", "", implication).strip(" .:-()").casefold()
+        if (
+            not meaning
+            or meaning in ("none", "unknown", "n/a")
+            or key != key.strip()
+            or key.casefold() in ("none", "unknown", "n/a")
+        ):
+            raise ValueError("Invalid comparison ID or implication for " + key)
+    problems = [
+        name + " IDs " + ", ".join(audit[name])
+        for name in ("missing", "duplicate", "misplaced", "ambiguous")
+        if audit[name]
+    ]
+    if problems:
+        raise ValueError("Invalid comparisons — " + ". ".join(problems))
+    if base["coverage"] == "partial" and base["covered"].strip().casefold() in (
+        "unknown",
+        "n/a",
+    ):
+        raise ValueError("Missing scope of partial coverage")
+    return dict(base, comparisons=supplied, additional=findings)
+
+
+def gate(result, evidence, *, audit=None):
+    if "comparison_policy" not in evidence:
+        return scope_gate(result, evidence)
+    if evidence["comparison_policy"] != 2:
+        raise ValueError("Unknown literature comparison policy")
+    required = {row["id"] for row in evidence["results"]}
+    if audit is None:
+        audit = {}
+    audit.update(
+        required=len(required),
+        addressed=0,
+        missing=sorted(required),
+        duplicate=[],
+        additional=0,
+        ambiguous=[],
+        moves=[],
+    )
+    try:
+        if len(required) != len(evidence["results"]):
+            raise ValueError("Duplicate supplied evidence IDs")
+        if "assessment" in result:
+            assessment = normalize(result["assessment"], required, audit)
+            result = dict(result, assessment=assessment)
+        checked = scope_gate(result, evidence)
+        if result["decision"] == "clear" and checked["decision"] != "clear":
+            audit["error"] = checked["closest"]
+    except ValueError as exc:
+        audit["error"] = str(exc)
+        checked = {k: v for k, v in result.items() if k != "assessment"}
+        if result["decision"] == "clear":
+            checked.update(decision="uncertain", closest=str(exc))
+    return checked
+
+
+def scope_gate(result, evidence):
     if result["decision"] != "clear":
         return result
     assessment = result.get("assessment")
@@ -93,7 +266,7 @@ def gate(result, evidence):
     elif any(
         c["effect"] not in {"partial", "unrelated"}
         or (c["effect"] == "partial" and assessment["coverage"] != "partial")
-        for c in assessment["comparisons"]
+        for c in assessment["comparisons"] + assessment.get("additional", [])
     ):
         reason = "Prior-result scope conflicts with clearance."
     elif len(ids) != len(assessment["comparisons"]) or ids != {
@@ -136,25 +309,21 @@ def prepare(run, step, target, report):
     evidence = knowledge.relevant(run, target)
     if step.startswith("before") and target["identity"] in run.partial_results:
         evidence["scout_claims"] = run.partial_results[target["identity"]]
-    # Retain user-supplied references separately from the scout's attack brief.
+    evidence["comparison_policy"] = 2
     if isinstance(run.topic, str) and not run.cfg.automatic:
-        references = [
-            s
-            for s in re.split(r"(?<=[.!?])\s+|\n", run.topic)
-            if re.search(
-                r"\b(?:verified|previously proved|already proved|known theorem|published proof)\b",
-                s,
-                re.I,
-            )
-        ]
-        if references:
-            text = " ".join(references)
-            if len(text) <= 2000:
-                evidence["results"].append(
-                    dict(id="request:prior", status="supplied_claim", statement=text)
-                )
-            else:
+        used = 0
+        for text in request_leads(run.topic, target):
+            used += len(text)
+            if used > 2000:
                 evidence["omitted"] += 1
+                continue
+            evidence["results"].append(
+                dict(
+                    id="request:" + digest(text)[:16],
+                    status="supplied_claim",
+                    statement=text,
+                )
+            )
     if not step.startswith("before"):
         initial = run.initial_review
         old = read(run.dir, initial)

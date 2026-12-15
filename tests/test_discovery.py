@@ -65,6 +65,27 @@ class Discovery(unittest.TestCase):
             return dict(decision="correct", patch=self.fix)
         if role == "worker":
             return answer()
+        if role == "priority" and data.get("prior_evidence", {}).get("results"):
+            # The supplied sibling claim is now a required comparison.
+            (prior,) = data["prior_evidence"]["results"]
+            self.assertEqual(prior["statement"], "Part (ii) was disproved.")
+            return dict(
+                fixture.respond(role, role),
+                assessment=dict(
+                    coverage="none",
+                    covered="none",
+                    remaining="All of part (i)",
+                    conflicts="none",
+                    comparisons=[
+                        dict(
+                            id=prior["id"],
+                            effect="unrelated",
+                            implication="The pinned-point disproof addresses only part (ii).",
+                        )
+                    ],
+                    additional=[],
+                ),
+            )
         return fixture.respond(role, role)
 
     def job(self, name="a", topic="open questions", **kwargs):
@@ -140,6 +161,7 @@ class Discovery(unittest.TestCase):
         self.assertEqual(job.run(), "partial")
         self.assertEqual(self.roles()[:2], ["scout", "priority"])
         self.assertEqual(self.events[0][1]["locator"]["part"], "i")
+        self.assertEqual(len(self.events[1][1]["prior_evidence"]["results"]), 1)
         self.assertIn("worker", self.roles())
         self.assertEqual(
             job.literature_review("refresh", job.target)["decision"], "clear"

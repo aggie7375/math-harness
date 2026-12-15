@@ -43,9 +43,26 @@ New profiled investigations look up relevant records before initial review, rene
 
 In addition to the manually registered records listed by `--knowledge`, retrieval checks [independent verdicts](running.md#record-independent-reviews) in the same live history. A completed handoff needs a matching verified verdict, evidence fingerprint and integrity-checked prompts and outputs. Reviewers receive the question, conclusion, scope and hashes. The independent review's private locator stays local. Older jobs lacking bound prompts require manual registration. A worker's claim, a provisional deduction or a `human_review` status alone never qualifies.
 
-The library supplies up to six whole entries within 5,400 characters. A matching record that cannot fit prevents clearance. Use concise records with precise scope. Exact requests can also carry short sentences identifying previously verified results as `request:prior`. This is an unverified lead. Prefer explicit registration for reliable retrieval. Scouts' partial results remain separate. Only the public search plan goes to registry queries.
+The library supplies up to six whole entries within 5,400 characters. A matching record that cannot fit prevents clearance. Use concise records with precise scope. For a nonautomatic request, the harness also recognizes explicit source links, reported mathematical results and references such as a published proof to check. It keeps each distinct matched sentence intact as an unverified `supplied_claim` under a stable `request:<digest>` ID. A bare matching arXiv problem locator already identifies the target. Instructions such as “Distinguish claims from verified results” need no comparison. An explicit link to a claimed classification for 16 points does. The separate request allowance is 2,000 characters. Overflow counts as omitted evidence and blocks clearance. Extraction is heuristic. Inspect the frozen results list and use explicit registration for important dependencies. Scout claims remain separate. Only the public search plan goes to registry queries.
 
-Each reviewer compares every supplied result ID once, explains the implication and records covered clauses, outstanding obligations and conflicts. Full coverage calls for `prior`. A proposed clearance with missing comparisons, unresolved conflicts, an exact local identity collision or a retired dependency becomes `uncertain`. Inspect source versions and the precise formulation before any retry. The original worker response remains available.
+## Literature comparisons
+
+New evidence snapshots carry `comparison_policy=2`. Each priority assessment has two arrays. Use an empty array when there are no entries.
+
+| Array | Required contents |
+|---|---|
+| `comparisons` | Each ID from `prior_evidence.results` exactly once, with its `effect` and an `implication` explaining scope, conditions and logical direction |
+| `additional` | Other findings, each with a distinct ID, a plain primary HTTP(S) source URL in `source`, an `effect` and an `implication` |
+
+Consider all results together. Full coverage calls for `prior`. Conflicts, uncertain scope or a missing obligation block clearance. A partial effect requires partial aggregate coverage with explicit covered and remaining clauses. The reviewer must check the mathematics and the sources. URL validation checks structure only. The controller still enforces exact identity, retirement, omissions and required fallback searches.
+
+### Local recovery
+
+An adapter that mixes new findings into `comparisons` can be handled locally. Each extra must carry its own valid source or have exactly one unambiguous HTTP(S) citation in its implication. The controller copies the source, preserves the ID, effect and explanation, checks the resulting partition and evaluates both collections. An absent supplementary array starts empty for older adapters. A missing, repeated, misplaced or ambiguous ID, invalid source or placeholder explanation blocks a proposed clearance. The harness never fills in missing reasoning, chooses between competing citations or promotes a non-clearing verdict.
+
+The original response stays in the step receipt. The normalized assessment is derived for downstream use and reconstructed during handoff verification and replay. The recovery requires no model call. Old evidence without the policy marker retains its original prompt, exact-list validation and verdict. A historical stop stays stopped.
+
+Inspect `usage.json` under `retrieval.literature.<step>.comparison_audit` for counts, missing and duplicate identifiers, ambiguous and misplaced entries, and any error. Each proposed move records the original index, ID, source and whether it was extracted from text. A rejected assessment never clears on the strength of individual moves. `performance.md` summarizes the check.
 
 Relevant results and the initial partial assessment travel to non-blind solvers, synthesis, repair, proof reviewers and integration. Blind assignments remain isolated. The full frozen statement still controls the proof.
 

@@ -50,7 +50,7 @@ Economy allows up to five fresh rounds of three leads. Balanced allows eight of 
 
 **Explicit inputs** such as `--topic` retain single-pass selection and the original shared launch limit of 12, 18 or 32. Use `--area` to narrow automatic discovery.
 
-For a recognized specific conjecture, the scout assesses that question alone. Put the subpart next to the number, as in `Erdős Problem #1082(i)`. [Subpart screening](docs/novelty.md#numbered-subparts) keeps sibling results available for comparison without treating them as solutions to the requested part. A difficulty mismatch is reported without changing the target. Difficulty scores are estimates of obstacles.
+For a recognized specific conjecture, the scout assesses that question alone. Put the subpart next to the number, as in `Erdős Problem #1082(i)`. [Subpart screening](docs/novelty.md#numbered-subparts) keeps sibling results available for comparison without treating them as solutions to the requested part. The [literature validator](docs/knowledge.md#literature-comparisons) checks supplied claims and new reviewer findings together and records local corrections. A difficulty mismatch is reported without changing the target. Difficulty scores are estimates of obstacles.
 
 The solver limits in the table are the defaults. To let the director spend up to two more solver attempts on productive branches, add `--adaptive-extra 2` to the plan and run. The [budget rules](docs/credits.md) still protect review capacity and enforce the existing launch limits.
 

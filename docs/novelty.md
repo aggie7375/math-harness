@@ -51,6 +51,8 @@ python3 -B harness.py --preflight --topic "Erdős Problem #1082(i), distinct dis
 | `insufficient` | Fewer than two scholarly services returned usable search responses, or there were no usable terms. | Block the candidate. Inspect service coverage and identifiers. |
 | `review` | The automated search found no direct conflict that warrants an immediate stop. | Require the literature reviewer to check the target before any solver starts. |
 
+When the reviewer proposes clearance, inspect the [comparison audit](knowledge.md#local-recovery) for required IDs and supplementary sources. Treat an unresolved small-case classification as an outstanding obligation. A corrected response format alone cannot establish a new lower bound for proof search.
+
 A claim can be wrong, withdrawn, partial or about a different version. The automated screen cannot certify an open problem. It does not assign `prior` from a keyword match. Verify the original question in its dated source. Check for later corrections.
 
 ## Review by abstract
