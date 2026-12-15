@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import replay
 from harness import campaign, shortlist
-from math_harness import fixture, formal, lab, runtime
+from math_harness import fixture, formal, lab, runtime, supervision
 from math_harness.director import Config, Run, new_budget
 from math_harness.learning import analytics, policy
 from math_harness.roles import validate
@@ -166,7 +166,8 @@ class Tests(unittest.TestCase):
     def test_cache_skips_real_experiments(self):
         self.job().run()
         with patch(
-            "math_harness.search.experiment", side_effect=AssertionError("repeated computation")
+            "math_harness.search.experiment",
+            side_effect=AssertionError("repeated computation"),
         ):
             r = self.job()
             r.run()
@@ -260,7 +261,10 @@ class Tests(unittest.TestCase):
 
     def test_stale(self):
         self.job().run()
-        with patch("math_harness.runtime.time.time", return_value=10**11), self.assertRaises(Pause):
+        with (
+            patch("math_harness.runtime.time.time", return_value=10**11),
+            self.assertRaises(Pause),
+        ):
             self.job().run()
 
     def test_concurrent_claims_and_token_guard(self):
@@ -292,7 +296,10 @@ class Tests(unittest.TestCase):
             self.assertEqual(usage["input_tokens"], 321)
 
     def test_missing_usage_pauses(self):
-        with patch("math_harness.director.agent", return_value=fixture.respond("screen", "scout")):
+        with patch(
+            "math_harness.director.agent",
+            return_value=fixture.respond("screen", "scout"),
+        ):
             r = Run(self.cfg, "missing", fixture.TOPIC)
             with self.assertRaises(Pause):
                 r.run()
@@ -461,6 +468,18 @@ class Tests(unittest.TestCase):
         self.assertIn("lean-1", r.records)
         self.assertEqual(r.formal_receipt["steps"]["independent"]["exit"], 0)
         self.assertEqual(r.formal_receipt["axioms"], [])
+        bundle = self.root / "bundle"
+        supervision.inspect_job(r.dir, export=bundle)
+        verification = json.loads((bundle / "verification.json").read_text())
+        self.assertEqual(verification["theorem"], "HarnessResult")
+        self.assertEqual(verification["receipt"], r.formal_receipt)
+        self.assertEqual(
+            digest((bundle / "publication/Candidate.lean").read_text()),
+            r.formal_receipt["source_sha256"],
+        )
+        (r.dir / "formal-1/replay.log").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "replay"):
+            supervision.inspect_job(r.dir)
 
     def test_formal_upgrade_reuses_math(self):
         class FakeLean:

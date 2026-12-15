@@ -443,7 +443,7 @@ def render(folder, report, parts, trace, config):
     return "\n".join(lines) + "\n"
 
 
-def generate(folder, report=None, save=False):
+def analyze(folder, report=None):
     config = read(folder, "run")
     report = report or read(folder, "usage")
     if "records" not in report:
@@ -454,6 +454,11 @@ def generate(folder, report=None, save=False):
     report["phases"] = phases(rows)
     report["review_timing"] = decisions(folder, rows, packets)
     report["retrieval"] = retrieval(folder, packets, rows)
+    return config, report, parts, trace, packets
+
+
+def generate(folder, report=None, save=False):
+    config, report, parts, trace, _ = analyze(folder, report)
     text = render(folder, report, parts, trace, config)
     if save:
         write(folder / "proofs.json", trace)

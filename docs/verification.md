@@ -8,6 +8,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Offline supervision | Active and saved summaries, chained deltas, incomplete parent telemetry, repetition, draft integrity, reproducible bundles and altered Lean logs | [Supervision tests](../tests/test_supervision.py), `test_real_lean` |
 | Proof allocation | Scripted briefs, focused follow-ups, counterexample checks, graph integrity, lemma return capacity and ranking | [Planning tests](../tests/test_planning.py) |
 | Knowledge reuse | The Merta example reaches both priority reviews. Uncompared results, conflicting scope, changed evidence and invalid receipts fail closed. | [Knowledge tests](../tests/test_knowledge.py) |
 | Numbered subparts | A sibling Lean claim reaches review, a matching claim blocks, and a scout cannot change or drop the requested part. | `test_exact_sibling_reaches_review_but_same_part_stops`, `test_exact_subpart_cannot_be_dropped_or_switched`, `test_subpart_scope_does_not_transfer` |

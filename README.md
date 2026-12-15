@@ -146,9 +146,12 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 The harness tracks [API costs](docs/credits.md#api-cost-tracking) automatically. Review a saved campaign or investigation without starting any workers.
 
 ```sh
+python3 harness.py --summary graph01
 python3 harness.py --report graph01
 python3 harness.py --costs graph01
 ```
+
+Start with [compact supervision](docs/supervision.md). Use `--since` with a saved summary for incremental updates, `--parent-usage` for separately measured supervision costs and `--export` for a private evidence bundle. Eligible candidates include an unpublished manuscript for human review.
 
 Use `--report` with a **job** name for an offline report from the saved receipts. See [how to read the report](docs/running.md#read-a-performance-report) for the distinction between campaign, job, discovery and post-clearance costs. Historical reports mark unavailable measurements as unknown.
 

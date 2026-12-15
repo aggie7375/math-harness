@@ -54,6 +54,8 @@ Use `--cap` for a cumulative combined launch ceiling and `--investigation-cap` f
 
 Track `usage.json` → `until_solved` and `until-solved.json` alongside the standard cost breakdown. The [run guide](running.md#open-ended-proof-search) describes pauses, reviews and strategy rotation.
 
+For end-to-end estimates, [include measured parent activity](supervision.md#include-parent-usage) separately from the worker ledger.
+
 ## Guard estimated API cost
 
 ```sh

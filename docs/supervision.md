@@ -1,0 +1,74 @@
+# Inspect an investigation offline
+
+[Run guide](running.md) · [Cost estimates](credits.md) · [Verification](verification.md)
+
+Use a **job** name and the root containing `live/`. Save snapshots in a private directory outside the checkout and research history. These commands make no worker calls, network requests or changes to research records.
+
+```sh
+python3 -B harness.py --root "$ROOT" --summary "$NAME" > first.json
+python3 -B harness.py --root "$ROOT" --summary "$NAME" --since first.json > second.json
+python3 -B harness.py --root "$ROOT" --summary "$NAME" --since second.json
+```
+
+The first response has full `sections`. Apply each delta by replacing the sections in `changes` and deleting the keys in `removed`. An unchanged inspection returns empty changes and removals. Both formats carry a checksummed cursor scoped to the job and local path. Keep the latest response for the next inspection. Redirect to a different file each time. The cursor compares summary fields only. It cannot authenticate research artifacts or detect every change to detail omitted from a summary.
+
+- During a run the director holds its lock. The summary reads the job ledger in read-only mode and shows pending work, branch and obligation counts and provisional cost. The ledger and tree can advance between reads. Wait until the job finishes or pauses for exports and parent accounting.
+- Afterward the summary uses saved receipts. A pause takes precedence over an older outcome. Look for the stopping reason, attempts, job and phase costs, selected draft hash, repetition signals and warnings. Up to four obligations, two recent provisional findings and three branch obstacles appear. Excerpts can end mid-formula. Use exact evidence for mathematical work.
+- `human_review` means the candidate still needs independent review. A finite check leaves untested cases open. Search counts only cover recorded activity. Missing events leave possible overlap unknown.
+
+## Include parent usage
+
+When the supervising session exposes reliable counters, provide a local JSON file. Use disjoint increments for this job only. Subtract the starting counters from the ending counters for each interval if the source is cumulative. Never add two cumulative readings or include worker usage already on the ledger. A parent session covering several jobs needs separate measured intervals or an explicit incomplete scope. Avoid estimated allocations.
+
+```json
+{
+  "job": "graph01",
+  "complete": false,
+  "sessions": [
+    {
+      "id": "interval-1",
+      "phase": "research",
+      "model": "gpt-6.3-astra",
+      "input_tokens": 1000,
+      "cached_input_tokens": 500,
+      "output_tokens": 100,
+      "reasoning_output_tokens": 90,
+      "web_search_calls": 1
+    }
+  ]
+}
+```
+
+```sh
+python3 -B harness.py --root "$ROOT" --summary graph01 --parent-usage parent.json
+```
+
+Give each interval a unique ID and one phase from `research`, `reporting`, `lean` or `publication`. The file declares whether all relevant parent intervals are present. Repeated IDs are rejected. The caller must establish that differently named intervals do not overlap. Session IDs stay out of the report. No private chat logs are scanned.
+
+Input includes cached reads and cache writes. For separately priced writes supply `cache_write_input_tokens` and `cache_write_ttl` of `30m` or `12h`. Writes default to zero. Reasoning is a subset of output. Omit unavailable counters, including unknown web calls. Set `partial_stream` to true for interrupted telemetry. The sample contributes $0.0082 for tokens and $0.01 for search under the current price table. Its incomplete coverage leaves combined totals unknown.
+
+`parent.phases` counts parent activity alone. `before_publication` adds the job once to research, reporting and Lean. `including_publication` includes publication too. Each amount separates known USD from a nullable total. Without a file, only harness costs are available. Estimates use saved worker prices and the local price table for parent counters. They do not alter guards, charge the account or measure subscription credits. Keep five-hour percentage points separate.
+
+## Prepare evidence for review
+
+```sh
+python3 -B harness.py --root "$ROOT" --summary "$NAME" --export "$PRIVATE/new-bundle"
+```
+
+Choose a new directory outside `live/`. Combine with `--parent-usage` or `--since` as needed. The bundle always contains the full summary. Inspect all files locally as untrusted research material.
+
+| File | Contents |
+|---|---|
+| `summary.json` | Full summary and cursor |
+| `performance.md` | Existing job report plus optional parent estimates |
+| `analysis.json` | Phase costs, strategy decisions, draft source tickets, synthesis inputs, retrieval and repetition signals |
+| `mathematics.json` | Available target, provisional deductions, obligations, dependencies, review decisions and selected handoff |
+| `verification.json` | Saved Lean theorem, axioms, source and export hashes, log hashes and outcomes when available |
+| `manifest.json` | SHA-256 of every other file in the bundle |
+| `publication/` | Eligible unpublished manuscript and optional Lean source for human inspection |
+
+A strategy match indicates that an answer matched the draft or was supplied to its synthesis. It cannot establish which ideas were necessary. Retries, identical solver prompt hashes, identical proof text after trimming, overlapping reductions and repeated web actions can overlap. Independent checks may deliberately repeat work. Never count these signals as proven waste or subtract them from cost.
+
+Publication preparation requires an unpublished, non-demo `human_review` candidate with a recorded source outside quarantine, paired passing reviews of the exact draft and target, initial and refreshed clearance and ready integration. Historical prompts without recorded hashes are flagged. Missing or inconsistent required receipts can block export. Quarantined deductions and checker alternatives cannot replace the selected proof. A local bundle confers no permission to publish.
+
+For Lean, extraction compares the recorded source with the submitted proposition and body, checks the saved logs against their hashes, reads the axiom audit and checks replay and independent kernel outcomes. A candidate also needs the matching internal statement comparison. This reads prior checks without running Lean again. Hashes help detect changes within local history. They cannot establish authorship, correctness, novelty or an independent verdict.

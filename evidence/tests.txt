@@ -205,6 +205,15 @@ test_proof_history (tests.test_research.Research.test_proof_history) ... ok
 test_rank_and_parallel (tests.test_research.Research.test_rank_and_parallel) ... ok
 test_reuse_and_failures (tests.test_research.Research.test_reuse_and_failures) ... ok
 test_veto_and_guards (tests.test_research.Research.test_veto_and_guards) ... ok
+test_active_ledger_supersedes_completion (tests.test_supervision.Supervision.test_active_ledger_supersedes_completion) ... ok
+test_changed_draft (tests.test_supervision.Supervision.test_changed_draft) ... ok
+test_cli_no_dispatch (tests.test_supervision.Supervision.test_cli_no_dispatch) ... ok
+test_deltas_and_pause_override (tests.test_supervision.Supervision.test_deltas_and_pause_override) ... ok
+test_export_and_provenance (tests.test_supervision.Supervision.test_export_and_provenance) ... ok
+test_parent_scope (tests.test_supervision.Supervision.test_parent_scope) ... ok
+test_parent_validation (tests.test_supervision.Supervision.test_parent_validation) ... ok
+test_redundancy (tests.test_supervision.Supervision.test_redundancy) ... ok
+test_reject_missing_and_substituted_reviews (tests.test_supervision.Supervision.test_reject_missing_and_substituted_reviews) ... ok
 test_all_profiles_rotate_then_stop_without_rediscovery (tests.test_until_solved.AutomaticSearch.test_all_profiles_rotate_then_stop_without_rediscovery) ... ok
 test_conflicting_options (tests.test_until_solved.AutomaticSearch.test_conflicting_options) ... ok
 test_explicit_guard_and_resume (tests.test_until_solved.AutomaticSearch.test_explicit_guard_and_resume) ... ok
@@ -225,6 +234,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 224 tests in 9.306s
+Ran 233 tests in 10.029s
 
 OK

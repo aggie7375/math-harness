@@ -150,6 +150,12 @@ def main():
     choice.add_argument(
         "--knowledge", action="store_true", help="Read the local result library"
     )
+    choice.add_argument("--summary", metavar="NAME", help="Compact offline job summary")
+    p.add_argument("--since", type=Path, help="Prior summary or delta JSON")
+    p.add_argument("--parent-usage", type=Path, help="Disjoint parent usage JSON")
+    p.add_argument(
+        "--export", type=Path, help="New local evidence directory outside live/"
+    )
     choice.add_argument("--stats", action="store_true")
     choice.add_argument(
         "--report",
@@ -306,6 +312,35 @@ def main():
         help="Authorize one new five-hour window after the previous one expired, retaining the same cap on a paused --until-solved job.",
     )
     args = p.parse_args()
+    if args.summary is not None:
+        from math_harness import supervision
+
+        if (
+            args.live
+            or args.plan
+            or args.preflight
+            or args.until_solved
+            or args.until_selected
+            or args.new_usage_window
+        ):
+            p.error("--summary is offline only")
+        try:
+            result = supervision.inspect_job(
+                args.root / "live" / valid_name(args.summary),
+                args.since,
+                args.parent_usage,
+                args.export,
+            )
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            p.error(str(exc))
+        print(
+            json.dumps(
+                result, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            )
+        )
+        return
+    if args.since or args.parent_usage or args.export:
+        p.error("--since, --parent-usage and --export require --summary")
     if args.verification_file and not args.register_result:
         p.error("--verification-file requires --register-result")
     if args.register_result or args.retire_result is not None or args.knowledge:

@@ -83,6 +83,7 @@ Read [proof allocation](docs/proof-search.md) and preserve `search-v2.json` and 
 The harness records API-equivalent costs automatically. Use the same root for reports.
 
 ```sh
+python3 -B harness.py --root "$ROOT" --summary "$NAME"
 python3 -B harness.py --root "$ROOT" --report "$NAME"
 python3 -B harness.py --root "$ROOT" --costs "$NAME"
 python3 -B harness.py --root "$ROOT" --stats
@@ -111,7 +112,9 @@ These are example limits. Search attempts, launches, tokens and dollar spending 
 
 ## Report the result
 
-Start with `performance.md` or the offline `--report` for the specific job. Check `reconciled` and pair each cost with its own launch count. Separate active wall time and summed worker time. Never add the campaign total to its constituent jobs. Use the campaign ledger for later jobs outside the report snapshot.
+Start with [compact supervision](docs/supervision.md). Use `--summary NAME` and pass the previous JSON to `--since` on repeated checks. Read `performance.md` or `--report` for full accounting. For detailed reports use `--export` to a new private directory outside the repository and research history. Inspect exact claims, dependencies and any saved verification before using a draft. Never publish automatically. Include `--parent-usage` only for explicitly available, disjoint parent counters. State missing coverage and separate publication costs. Repetition signals alone cannot establish savings.
+
+Check `reconciled` and pair each cost with its own launch count. Separate active wall time and summed worker time. Never add the campaign total to its constituent jobs. Use the campaign ledger for later jobs outside the report snapshot.
 
 Read `live/<name>/status.json`, `dossier.md`, `tree.json`, `usage.json` and `costs.md` as available. A newer `pause.json` and tree may supersede the last completed dossier. Include the following in the final response.
 

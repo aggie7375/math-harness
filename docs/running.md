@@ -4,6 +4,8 @@
 
 ## Read a performance report
 
+Use [compact summaries and deltas](supervision.md) for routine monitoring. Export a private report with exact evidence when you need the mathematics or a phase and strategy breakdown.
+
 The director writes `performance.md` and `proofs.json` at completion or a handled pause. Run `python3 -B harness.py --root "$ROOT" --report "$NAME"` for a read-only view of a saved live job. It reads the job directory without starting workers, contacting registries or updating the ledger. Preserve the folder name, prompts, packets, register, tree and usage snapshot. Missing receipts can leave gaps. A changed packet hash blocks replay. Treat local evidence as private and model text as untrusted.
 
 - Use [matching launch and cost scopes](credits.md#how-to-read-the-estimates). The acquisition cost of a target includes all rejected leads in that job. Never add it twice.
