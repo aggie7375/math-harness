@@ -21,11 +21,7 @@ def dependencies(run):
         if name == run.name or folder.is_symlink() or (folder / "pause.json").exists():
             raise ValueError("Unavailable Lean dependency " + name)
         archive = integrity.Archive(folder)
-        if (
-            not archive.selected
-            or archive.disposition() not in ("verified", "unreviewed")
-            or not archive.verification.get("receipt")
-        ):
+        if not archive.admission().candidate or not archive.verification.get("receipt"):
             raise ValueError("Require an undisputed internally reviewed formal result")
         verified = archive.verification
         packets = archive.analysis[-1]
@@ -361,8 +357,20 @@ def extract(folder, saved, packets, selected, status):
             **{ns + f"L{i}": v for i, v in enumerate(dev["lemmas"], 1)},
         }
         reconstructed = []
+        previous_ticket = packets[selected["reviews"]["integration"]["step"]]["ticket"]
         for step in [*expected_steps, "equivalence"]:
             packet = packets[step]
+            if (
+                packet["ticket"] <= previous_ticket
+                or step in spec_steps
+                and packet["role"] != "specification"
+                or step in ("lean-spec-check", "equivalence")
+                and packet["role"] != "equivalence"
+                or step == "lean-development"
+                and packet["role"] != "development"
+            ):
+                raise ValueError("Changed Lean worker role or sequence")
+            previous_ticket = packet["ticket"]
             if status["evidence"].get(step) != packet["output_hash"]:
                 raise ValueError("Missing Lean project evidence")
             data = inputs(folder, step, packet.get("prompt_hash"))

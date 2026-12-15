@@ -54,6 +54,17 @@ Initial review, final refresh and open-ended renewal use this decision. Continua
 
 ## Interpret the decision
 
+For each saved reviewer step, `--summary` reports the original recommendation, effective decision and any blocker under `sections.literature`. A blocked clearance stays blocked. The category explains which check stopped it.
+
+| Blocker | Meaning |
+|---|---|
+| `format` | A comparison ID, source field or required part of the assessment is missing, ambiguous or inconsistent. |
+| `evidence` | A required source, fallback query or dependency check remains unresolved. |
+| `scope` | A possible implication, conflict or joint coverage prevents clearance. |
+| `reviewer` | The reviewer returned uncertainty without a separate validation failure. |
+
+For example, the historical #1082(i) reviewer recommended `clear`, but additional IDs in the required comparison list failed the saved contract. Replay reports `uncertain` with blocker `format`. This identifies the cause without establishing novelty or changing the original decision.
+
 | Decision | Meaning | Live behavior |
 |---|---|---|
 | `possible_prior` | A public claim appears to address this target. | Block the candidate. A specific request stops with `uncertain`. |

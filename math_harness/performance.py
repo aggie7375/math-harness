@@ -211,6 +211,11 @@ def retrieval(folder, packets, rows):
         decisions[step] = literature.comparison_replay(
             packet["output"], evidence, inputs.get("public_search"), result
         )
+        decisions[step]["reviewer_decision"] = packet["output"]["decision"]
+        if audit.get("blocker"):
+            decisions[step]["blocker"] = audit["blocker"]
+        elif result["decision"] == "uncertain":
+            decisions[step]["blocker"] = "reviewer"
         if evidence is None:
             continue
         decision = result["decision"]
@@ -221,7 +226,7 @@ def retrieval(folder, packets, rows):
             decision=decision,
             assessment=result.get("assessment"),
         )
-        if audit:
+        if "required" in audit:
             reviews[step]["comparison_audit"] = audit
     matches = costs.observed(rows)["matching_actions"]
     return dict(
@@ -340,6 +345,12 @@ def render(folder, report, parts, trace, config):
         ),
         "",
     ]
+    if "capabilities" in config:
+        for step, decision in info["clearance"].items():
+            if blocker := decision.get("blocker"):
+                lines.append(
+                    f"- {step} · reviewer {decision['reviewer_decision']} · gate {decision['decision']} · blocker {blocker}"
+                )
     if info.get("literature"):
         lines += ["## Literature evidence", ""]
         for step, item in info["literature"].items():
@@ -470,7 +481,7 @@ def render(folder, report, parts, trace, config):
     return "\n".join(lines) + "\n"
 
 
-def analyze(folder, report=None):
+def analyze(folder, report=None, *, pending=None):
     config = read(folder, "run")
     persistence.load(folder, config)
     report = report or read(folder, "usage")
@@ -479,7 +490,7 @@ def analyze(folder, report=None):
     parts = account(report, folder.name, config.get("automatic", False))
     rows = parts["job"]
     ledger.reconcile(folder, report, rows)
-    trace, packets = prooftrace.build(folder, rows)
+    trace, packets = prooftrace.build(folder, rows, pending=pending)
     report["phases"] = phases(rows)
     report["review_timing"] = decisions(folder, rows, packets)
     report["retrieval"] = retrieval(folder, packets, rows)

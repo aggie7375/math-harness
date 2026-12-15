@@ -3,6 +3,7 @@
 import json
 import sqlite3
 from contextlib import closing
+from dataclasses import dataclass
 
 from math_harness import efficiency, evidence, performance, persistence
 from math_harness.common import digest, encode
@@ -35,7 +36,7 @@ def feedback(live, name=None):
         return {
             job: (status, notes, review)
             for job, status, notes, review in db.execute(
-                "SELECT job,status,notes,review FROM results JOIN feedback USING(job) WHERE ? IS NULL OR job=?",
+                "SELECT job,status,notes,review FROM feedback LEFT JOIN results USING(job) WHERE ? IS NULL OR job=?",
                 (name, name),
             )
         }
@@ -85,6 +86,19 @@ def label(record, status, assessment, strategies, config):
     return f
 
 
+def check_selection(folder, selection, config):
+    if selection:
+        a = selection.get("selected")
+        calibration = read(folder, "calibration")
+        if (
+            (folder / "calibration.json").exists()
+            and selection["calibration"] != calibration
+        ) or selection["profile"] != config.get("profile"):
+            raise ValueError("Changed selection policy")
+        if a and a not in selection["ranking"]:
+            raise ValueError("Selection outside the recorded pool")
+
+
 def validate_job(folder, config, report, trace, packets, pause, status, draft, graph):
     selected = None
     synthetic = simulated(config, report, folder.name)
@@ -94,12 +108,20 @@ def validate_job(folder, config, report, trace, packets, pause, status, draft, g
         and not synthetic
         and status.get("published") is False
     ):
-        if not trace["draft_sources"] or not any(
-            e["ticket"] in trace["draft_sources"] and e["step"] in status["evidence"]
-            for e in trace["lineage"]
-        ):
-            raise ValueError("Missing or quarantined draft source")
-        selected = evidence.handoff(folder, status, packets, draft)
+        selected = evidence.handoff(folder, status, packets, draft, trace=trace)
+        if "capabilities" in config:
+            persistence.verify_checkpoint(folder)
+            if (
+                not (folder / "plan.json").is_file()
+                or not (folder / "tree.json").is_file()
+            ):
+                raise ValueError("Missing proof plan or checkpoint")
+            if config["capabilities"]["features"]["enhanced"] and any(
+                not packets[k].get("prompt_hash")
+                or not (folder / (k + ".prompt.txt")).is_file()
+                for k in status["evidence"]
+            ):
+                raise ValueError("Missing prompt binding for handoff")
         if config.get("lean") and (
             not isinstance(status.get("lean"), dict) or not status["lean"]
         ):
@@ -126,22 +148,56 @@ def validate_job(folder, config, report, trace, packets, pause, status, draft, g
     return selected, verification, source, target
 
 
+_CURRENT = object()
+
+
+@dataclass(frozen=True)
+class Admission:
+    """A candidate can be inspected or recompiled without independent acceptance."""
+
+    disposition: str
+    review: dict
+    candidate: dict | None
+
+    @property
+    def verified(self):
+        return self.candidate if self.disposition == "verified" else None
+
+
 class Archive:
     """Reconstruct the current handoff. Never trust a database verdict alone."""
 
-    def __init__(self, folder, analysis=None):
+    @classmethod
+    def check_handoff(cls, run, summary):
+        """Validate the proposed terminal state before recording a live candidate."""
+        report = run.store.report(run.budget.name)
+        analysis = performance.analyze(run.dir, report, pending=summary)
+        archive = cls(run.dir, analysis, pending=summary)
+        if not archive.selected or archive.target != run.selected:
+            raise ValueError("Missing or changed live handoff")
+        if not analysis[1]["reconciled"]:
+            raise ValueError("Cannot reconcile live handoff with launch ledger")
+        packets = analysis[-1]
+        for step, record in run.records.items():
+            if encode(packets[step]) != encode(record):
+                raise ValueError("Changed live receipt for " + step)
+
+    def __init__(self, folder, analysis=None, *, pending=None):
         self.folder = folder
         self.analysis = analysis or performance.analyze(folder)
         config, usage, parts, trace, packets = self.analysis
         self.synthetic = simulated(config, usage, folder.name)
-        pause = read(folder, "pause")
-        self.status = status = pause or read(folder, "status")
-        self.paused = (folder / "pause.json").exists()
+        pause = read(folder, "pause") if pending is None else {}
+        self.status = status = (
+            pending if pending is not None else pause or read(folder, "status")
+        )
+        self.paused = pending is None and (folder / "pause.json").exists()
         if self.paused and not pause:
             raise ValueError("Invalid pause record")
         self.tree = read(folder, "tree")
         self.graph = read(folder, "obligations").get("data", {})
         self.selection = read(folder, "selection")
+        check_selection(folder, self.selection, config)
         self.assessment = self.selection.get("selected") or {}
         self.draft = read(folder, "draft")
         rows = parts["job"]
@@ -170,7 +226,8 @@ class Archive:
         self.issue = None
         self.binding = None
         if (
-            not self.synthetic
+            pending is None
+            and not self.synthetic
             and not self.paused
             and pins
             and self.target
@@ -217,15 +274,26 @@ class Archive:
             pass
         return {}
 
-    def disposition(self):
+    def admission(self, record=_CURRENT):
+        """Resolve the evidence and verdict together against one feedback snapshot."""
         if self.synthetic:
-            return "synthetic"
-        record = feedback(self.folder.parent, self.folder.name).get(self.folder.name)
-        if not record:
-            return "unreviewed"
+            return Admission("synthetic", {}, None)
+        if record is _CURRENT:
+            record = feedback(self.folder.parent, self.folder.name).get(
+                self.folder.name
+            )
+        if record is None:
+            return Admission("unreviewed", {}, self.selected)
         review = self.review(record)
-        self.issue = review.get("issue")
-        return review.get("verdict", "unbound")
+        verdict = review.get("verdict", "unbound")
+        return Admission(
+            verdict, review, self.selected if verdict == "verified" else None
+        )
+
+    def disposition(self):
+        result = self.admission()
+        self.issue = result.review.get("issue")
+        return result.disposition
 
 
 def simulated_folder(folder):
@@ -239,8 +307,12 @@ def reusable_notes(folder):
         if simulated_folder(folder):
             return False
         record = feedback(folder.parent, folder.name).get(folder.name)
-        if record:
-            return Archive(folder).review(record).get("verdict") == "verified"
-        return True
+        if record or (folder / "status.json").is_file():
+            archive = Archive(folder)
+            return not archive.paused and archive.admission(record).disposition in (
+                "verified",
+                "unreviewed",
+            )
+        return not (folder / "pause.json").exists()
     except (ValueError, KeyError, TypeError, OSError, AttributeError, IndexError):
         return False

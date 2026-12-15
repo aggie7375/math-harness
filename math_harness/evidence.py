@@ -11,7 +11,7 @@ from math_harness.prooftrace import inputs, read
 from math_harness.runtime import digest, encode, write
 
 
-def handoff(folder, status, packets, draft):
+def handoff(folder, status, packets, draft, *, trace=None):
     """Follow the actual integration inputs, including paired review indices."""
     pins = status["evidence"]
     excluded = read(folder, "register").get("quarantine", {})
@@ -21,6 +21,8 @@ def handoff(folder, status, packets, draft):
     ):
         raise ValueError("Incomplete handoff evidence")
     sha = digest(encode(draft))
+    if trace is not None and not trace["draft_sources"]:
+        raise ValueError("Missing or quarantined draft source")
     if draft.get("decision") != "candidate":
         raise ValueError("Missing candidate draft")
 
@@ -64,7 +66,7 @@ def handoff(folder, status, packets, draft):
                 name == "refresh"
                 and step != refresh
                 or name == "before"
-                and step.startswith("refresh")
+                and step != status.get("initial_review", "before")
             ):
                 continue
             if name == "check" and step != "check-" + steps["referee"].removeprefix(
@@ -87,6 +89,10 @@ def handoff(folder, status, packets, draft):
                 continue
             if name != "before" and data.get("draft_sha256") != sha:
                 continue
+            if role != "priority" and {"referee", "check", "checker"}.intersection(
+                data
+            ):
+                raise ValueError("Review contains another opinion")
             if role != "priority" and data.get("draft") != draft:
                 continue
             if name == "refresh" and (
@@ -104,6 +110,19 @@ def handoff(folder, status, packets, draft):
         for role in ("referee", "check")
     ):
         raise ValueError("Out-of-order final review")
+    if trace is not None:
+        earliest = min(tickets["referee"], tickets["check"])
+        if not any(
+            entry["step"] in pins
+            and entry["role"] in ("worker", "solve", "synthesis")
+            and entry["ticket"] in trace["draft_sources"]
+            and tickets["before"] < entry["ticket"] < earliest
+            and context(entry["step"]).get("target") == target
+            for entry in trace["lineage"]
+        ):
+            raise ValueError(
+                "Missing or quarantined draft source for the reviewed target"
+            )
     return dict(
         target=target,
         draft=draft,
@@ -118,6 +137,31 @@ def handoff(folder, status, packets, draft):
         dependency_audit=packets[root]["output"]["dependency_audit"],
         credit=packets[root]["output"]["credit"],
     )
+
+
+def formal_chain(folder, status, packets, selected, final):
+    """Each repair must keep the original proposition and follow its predecessor."""
+    previous = None
+    ticket = packets[selected["reviews"]["integration"]["step"]]["ticket"]
+    proposition = packets[final]["output"]["proposition"]
+    for i in range(int(final.split("-")[1]) + 1):
+        step = f"lean-{i}"
+        p = packets.get(step)
+        if not p or status["evidence"].get(step) != p["output_hash"]:
+            raise ValueError("Missing Lean attempt")
+        context = inputs(folder, step, p.get("prompt_hash"))
+        if (
+            p["role"] != "formal"
+            or p["ticket"] <= ticket
+            or p["output"]["decision"] != "submit"
+            or p["output"]["proposition"] != proposition
+            or context.get("draft") != selected["draft"]
+            or context.get("target") != selected["target"]
+            or context.get("previous") != previous
+        ):
+            raise ValueError("Changed Lean proposition or attempt sequence")
+        previous, ticket = p["output"], p["ticket"]
+    return ticket
 
 
 def verification(folder, status, packets, selected):
@@ -159,15 +203,15 @@ def verification(folder, status, packets, selected):
         if selected:
             eq = packets["equivalence"]
             data = inputs(folder, "equivalence", eq.get("prompt_hash"))
-            original = inputs(folder, step, packet.get("prompt_hash"))
+            final_ticket = formal_chain(folder, status, packets, selected, step)
             if (
-                saved.get("semantic_review") != "internal pass"
+                eq["role"] != "equivalence"
+                or final_ticket >= eq["ticket"]
+                or saved.get("semantic_review") != "internal pass"
                 or eq["output"]["decision"] != "pass"
-                or not {step, "equivalence"} <= status["evidence"].keys()
+                or status["evidence"].get("equivalence") != eq["output_hash"]
                 or data.get("target") != selected["target"]
                 or data.get("claim") != selected["draft"]["claim"]
-                or original.get("draft") != selected["draft"]
-                or original.get("target") != selected["target"]
                 or data.get("proposition") != prop
                 or data.get("readback") != saved["readback"]
             ):

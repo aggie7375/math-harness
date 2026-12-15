@@ -78,7 +78,7 @@ def prepare(db, folder, verdict, evidence, difficulty=None, credit=None, issue=N
         issue=issue,
         utc=stamp(),
     )
-    if not archive.review((row["status"], row["notes"], encode(entry))):
+    if not archive.admission((row["status"], row["notes"], encode(entry))).review:
         raise ValueError("Review evidence changed")
     return entry
 
@@ -161,9 +161,10 @@ def samples(store, *, reviewed_only=False):
                 archive = integrity.Archive(folder)
                 if archive.synthetic:
                     continue
-                review = archive.review((row["status"], row["notes"], row["review"]))
-                if review.get("verdict") == "verified":
-                    selected = archive.selected
+                admission = archive.admission(
+                    (row["status"], row["notes"], row["review"])
+                )
+                review, selected = admission.review, admission.verified
             elif integrity.simulated_folder(folder):
                 continue
         except (ValueError, OSError, KeyError, TypeError, IndexError, AttributeError):

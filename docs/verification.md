@@ -123,6 +123,21 @@ The [persistence tests](../tests/test_persistence.py) cover single-manifest repl
 
 [Completion](../math_harness/completion.py) writes the dossier, results and status for a terminal decision. An interrupted session records its reason in `pause.json` and preserves the original error. Both paths save usage and performance reports. A successful retry archives the previous pause. Incompatible settings fail before a session starts, preserving the saved job.
 
+## Evidence and mathematical judgment
+
+Before recording a live `human_review` status, the director asks [Archive](../math_harness/integrity.py) to reconstruct the proposed handoff from disk using the current launch ledger. This check runs locally. It compares saved receipts with the current run, checks the selection and frozen target, and requires a surviving draft source after initial clearance and before both reviews. It also verifies that each opinion was given separately on the same draft, the final literature refresh covers the claim and boundary, and integration used those exact opinions. A mismatch stops the handoff and preserves the charges. Simulation cannot earn independent acceptance.
+
+| What the harness checks | What still requires mathematical judgment |
+|---|---|
+| Receipt hashes, selection, target and campaign accounting | Whether the argument proves the claim under all hypotheses |
+| Required comparison IDs, supplied sources and fallback queries | Whether an earlier theorem implies the result or the search was adequate |
+| Proof provenance, quarantine, reviewer roles, paired approvals and vetoes | Whether deductions are sound and a proposed counterexample satisfies every assumption |
+| Lean source, frozen proposition, dependency graph, axiom audit and kernel replay logs | Whether the formal statement expresses the intended theorem |
+
+The same archive supplies independent review ingestion, reviewed knowledge, proof export, historical evaluation and Lean dependency admission. It checks feedback against the evidence it originally covered. Unreviewed candidates remain available for private inspection and eligible formal recompilation. Only a current `verified` verdict can promote an investigation into reviewed knowledge. Unbound or unsuccessful verdicts withhold the candidate. Historical evaluation can still count the investigation and its spend.
+
+Saved Lean checks establish what ran on the recorded source. Offline reconstruction checks receipts and logs without running a compiler. New formal imports rebuild the admitted source under the requested environment. The [verification regressions](../tests/test_verification.py) exercise damaged evidence, changed selections, independent opinions and the distinction between candidate and accepted result.
+
 ## Read the outcome
 
 | Status | Interpretation |

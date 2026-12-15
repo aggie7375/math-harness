@@ -64,7 +64,7 @@ python3 -B harness.py --plan --profile economy --until-solved --name graphs-open
 
 Replace `--plan` with `--live` to launch. **Without optional guards, this mode has no total proof-attempt, investigation-launch or wall-time ceiling.** Costs can continue to accumulate. Add `--cost-cap`, `--cap`, `--tokens` or `--seconds` to set limits. The usual discovery limits apply. Combine with `--until-selected` to remove the discovery round limit too.
 
-A successful run ends at `human_review` after independent checks and a fresh literature review. Add `--lean` for a single theorem or [`--lean-modules`](docs/modular-lean.md) for independent specification review, reusable dependencies and targeted lemma repairs. The harness can also stop for stagnation, prior work, unresolved checks, a guard or a manual stop. No mode guarantees a solution. See [open-ended proof search](docs/running.md#open-ended-proof-search) for recovery and spending controls.
+A successful run ends at `human_review` after two independent opinions, a fresh literature review and [reconstruction of the handoff evidence](docs/verification.md#evidence-and-mathematical-judgment). An independent acceptance verdict is recorded separately. Add `--lean` for a single theorem or [`--lean-modules`](docs/modular-lean.md) for independent specification review, reusable dependencies and targeted lemma repairs. The harness can also stop for stagnation, prior work, unresolved checks, a guard or a manual stop. No mode guarantees a solution. See [open-ended proof search](docs/running.md#open-ended-proof-search) for recovery and spending controls.
 
 ## Plan an investigation
 

@@ -105,15 +105,15 @@ def proof_like(text):
     )
 
 
-def build(folder, rows):
+def build(folder, rows, *, pending=None):
     graph = read(folder, "obligations")
     if graph and digest(encode(graph["data"])) != graph["sha256"]:
         raise ValueError("Changed obligation graph")
     known = graph["data"]["formal_inputs"] if graph else None
-    status = read(folder, "status")
+    status = pending if pending is not None else read(folder, "status")
     if (
         status.get("obligations_sha256")
-        and not (folder / "pause.json").exists()
+        and (pending is not None or not (folder / "pause.json").exists())
         and (
             not graph
             or digest((folder / "obligations.json").read_text())

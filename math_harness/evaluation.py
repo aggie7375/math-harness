@@ -222,7 +222,7 @@ def replay_job(folder, record):
         )
         for name, v in details["strategies"].items()
     }
-    review = archive_data.review(record)
+    review = archive_data.admission(record).review
     price = usage["job_api_cost"]
     timing = usage.get("timing", {})
     provenance = usage.get("provenance", {})
@@ -230,15 +230,6 @@ def replay_job(folder, record):
     models = sorted(
         {r["api_cost"].get("model") or r["model"] or "default" for r in rows}
     )
-    if selection:
-        calibration = read(folder, "calibration")
-        if (
-            (folder / "calibration.json").exists()
-            and selection["calibration"] != calibration
-        ) or selection["profile"] != config.get("profile"):
-            raise ValueError("Changed selection policy")
-        if a and a not in selection["ranking"]:
-            raise ValueError("Selection outside the recorded pool")
     attempts = replay_attempts(folder, rows)
     rounds = replay_rounds(folder, selection, usage)
     reranked = replay_selection(selection)

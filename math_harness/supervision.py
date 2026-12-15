@@ -105,8 +105,8 @@ def describe(folder, parent, export, prior):
     config, report, parts, trace, packets = archive.analysis
     status, tree, graph = archive.status, archive.tree, archive.graph
     synthetic, details = archive.synthetic, archive.details
-    disposition = archive.disposition()
-    selected = archive.selected if disposition in ("verified", "unreviewed") else None
+    admission = archive.admission()
+    disposition, selected = admission.disposition, admission.candidate
     verification, source, target = archive.verification, archive.source, archive.target
     register = read(folder, "register")
     provisional = findings(register, packets)
@@ -126,7 +126,7 @@ def describe(folder, parent, export, prior):
             model=config.get("model"),
             synthetic=synthetic,
             independent_review=disposition,
-            review_issue=archive.issue,
+            review_issue=admission.review.get("issue"),
             attempts=tree.get("attempts"),
             cache_hits=report.get("cache_hits"),
             warnings=len(trace["warnings"]),
@@ -141,6 +141,14 @@ def describe(folder, parent, export, prior):
             lean=verification["state"],
             candidate_sha256=selected["draft_sha256"] if selected else None,
         ),
+        literature={
+            step: dict(
+                reviewer=item["reviewer_decision"],
+                decision=item["decision"],
+                blocker=item.get("blocker"),
+            )
+            for step, item in report["retrieval"]["clearance"].items()
+        },
         job_api_cost=report["job_api_cost"],
         phases=phases,
         search=dict(

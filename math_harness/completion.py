@@ -7,6 +7,7 @@ from math_harness import (
     costs,
     deductions,
     discovery,
+    integrity,
     meter,
     performance,
     profiles,
@@ -62,6 +63,15 @@ def finish(run, status, note):
         summary["pool_selection"] = run.discovery.get("pool_selection", False)
     if run.stages:
         summary["continuation"] = run.stages[-1]["search"]
+    if run.selection:
+        summary["selection"] = run.selection["selected"]
+    if run.tree and run.tree.active:
+        write(run.dir / "register.json", run.tree.register.export())
+    if status == "human_review" and not (run.provider or run.cfg.demo):
+        try:
+            integrity.Archive.check_handoff(run, summary)
+        except (KeyError, TypeError, IndexError, AttributeError) as exc:
+            raise ValueError("Incomplete handoff evidence") from exc
     dossier(run, status, note, summary)
     save_results(run, status, summary)
     write(run.dir / "status.json", summary)
@@ -82,7 +92,6 @@ def dossier(run, status, note, summary):
         "[Performance and review history](performance.md) · [Proof provenance](proofs.json)",
     ]
     if run.selection:
-        summary["selection"] = run.selection["selected"]
         lines.extend(
             [
                 "## Target selection",
@@ -97,7 +106,6 @@ def dossier(run, status, note, summary):
         lines.extend(f"- {k} — {why}" for k, why in report["stops"].items())
         if run.tree.active:
             register = run.tree.register
-            write(run.dir / "register.json", register.export())
             report.update(
                 register=register.summary(), adaptive_extra_used=run.tree.bonus
             )

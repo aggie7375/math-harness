@@ -344,8 +344,15 @@ test_renewal_conflict_stops_before_dispatch (tests.test_until_solved.SameTarget.
 test_renewal_rechecks_only_selected_target (tests.test_until_solved.SameTarget.test_renewal_rechecks_only_selected_target) ... ok
 test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_repairs_continue_beyond_profile) ... ok
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
+test_bad_selection_blocks_every_consumer (tests.test_verification.Verification.test_bad_selection_blocks_every_consumer) ... ok
+test_candidate_and_accepted_result_are_separate (tests.test_verification.Verification.test_candidate_and_accepted_result_are_separate) ... ok
+test_invalid_live_receipt_prevents_terminal_handoff (tests.test_verification.Verification.test_invalid_live_receipt_prevents_terminal_handoff) ... ok
+test_literature_blocker_is_independent_of_clearance (tests.test_verification.Verification.test_literature_blocker_is_independent_of_clearance) ... ok
+test_rehashed_opinion_cannot_be_injected_into_other_review (tests.test_verification.Verification.test_rehashed_opinion_cannot_be_injected_into_other_review) ... ok
+test_reviewer_uncertainty_is_not_a_format_error (tests.test_verification.Verification.test_reviewer_uncertainty_is_not_a_format_error) ... ok
+test_source_must_address_same_question_before_review (tests.test_verification.Verification.test_source_must_address_same_question_before_review) ... ok
 
 ----------------------------------------------------------------------
-Ran 345 tests in 34.097s
+Ran 352 tests in 34.376s
 
 OK

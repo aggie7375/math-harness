@@ -209,7 +209,7 @@ def normalize(assessment, required, audit):
 
 def gate(result, evidence, *, audit=None):
     if "comparison_policy" not in evidence:
-        return scope_gate(result, evidence)
+        return scope_gate(result, evidence, audit=audit)
     if evidence["comparison_policy"] != 2:
         raise ValueError("Unknown literature comparison policy")
     required = {row["id"] for row in evidence["results"]}
@@ -230,22 +230,21 @@ def gate(result, evidence, *, audit=None):
         if "assessment" in result:
             assessment = normalize(result["assessment"], required, audit)
             result = dict(result, assessment=assessment)
-        checked = scope_gate(result, evidence)
-        if result["decision"] == "clear" and checked["decision"] != "clear":
-            audit["error"] = checked["closest"]
+        checked = scope_gate(result, evidence, audit=audit)
     except ValueError as exc:
-        audit["error"] = str(exc)
+        audit.update(error=str(exc), blocker="format")
         checked = {k: v for k, v in result.items() if k != "assessment"}
         if result["decision"] == "clear":
             checked.update(decision="uncertain", closest=str(exc))
     return checked
 
 
-def scope_gate(result, evidence):
+def scope_gate(result, evidence, *, audit=None):
     if result["decision"] != "clear":
         return result
     assessment = result.get("assessment")
     ids = {row["id"] for row in evidence["results"]}
+    blocker = "evidence"
     if evidence["omitted"]:
         reason = "Relevant results exceed the evidence window. Review omitted sources."
     elif evidence.get("changes", {}).get("retired_or_missing"):
@@ -255,11 +254,13 @@ def scope_gate(result, evidence):
     elif assessment is None:
         if not ids:
             return result  # legacy adapter without relevant local records
+        blocker = "format"
         reason = "Missing assessment of supplied results."
     elif (
         assessment["coverage"] in ("full", "uncertain")
         or assessment["conflicts"].strip().lower() != "none"
     ):
+        blocker = "scope"
         reason = (
             "Unresolved scope or possible full coverage: "
             + assessment["coverage"]
@@ -270,26 +271,32 @@ def scope_gate(result, evidence):
         assessment["coverage"] == "none"
         and assessment["covered"].strip().lower() != "none"
     ):
+        blocker = "format"
         reason = "Covered clauses inconsistent with coverage."
     elif assessment["remaining"].strip().lower() in ("none", "unknown", "n/a") or (
         assessment["coverage"] == "partial"
         and assessment["covered"].strip().lower() == "none"
     ):
+        blocker = "format"
         reason = "Missing covered or outstanding obligations."
     elif any(
         c["effect"] not in {"partial", "unrelated"}
         or (c["effect"] == "partial" and assessment["coverage"] != "partial")
         for c in assessment["comparisons"] + assessment.get("additional", [])
     ):
+        blocker = "scope"
         reason = "Prior-result scope conflicts with clearance."
     elif len(ids) != len(assessment["comparisons"]) or ids != {
         c["id"]
         for c in assessment["comparisons"]
         if c["implication"].strip().lower() not in ("none", "unknown", "n/a")
     }:
+        blocker = "format"
         reason = "Uncompared prior result."
     else:
         return result
+    if audit is not None:
+        audit.update(blocker=blocker, error=reason)
     return dict(result, decision="uncertain", closest=reason)
 
 
@@ -455,6 +462,8 @@ def review(run, step, frozen, **context):
 def decide(result, evidence=None, public=None, *, audit=None):
     """The sole clearance gate. No I/O, current clock or mutable policy defaults."""
     if public is not None and public["decision"] != "review":
+        if audit is not None:
+            audit["blocker"] = "evidence"
         return dict(decision="uncertain", closest=novelty.reason(public))
     if result is None:
         raise ValueError("Missing independent literature review")
@@ -462,6 +471,9 @@ def decide(result, evidence=None, public=None, *, audit=None):
     if public is not None and checked["decision"] == "clear":
         missing = novelty.missing_fallbacks(public, checked["search_log"])
         if missing:
+            if audit is not None:
+                audit["blocker"] = "evidence"
+                audit["missing_fallbacks"] = missing
             return dict(
                 checked,
                 decision="uncertain",

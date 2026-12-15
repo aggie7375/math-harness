@@ -55,6 +55,10 @@ For a saved job, inspect `sections.state.phase_reconciled`, `ledger_state` and `
 
 ## Interpret independent review
 
+For literature checks, inspect `sections.literature` separately. Each entry gives the worker's `reviewer` recommendation, the effective `decision` and the [blocker category](novelty.md#interpret-the-decision), if any. A successful identifier check cannot establish that a published result covers the target.
+
+The [archive check](verification.md#evidence-and-mathematical-judgment) reconstructs the candidate before applying the current independent verdict. A private export does not publish the result or grant acceptance.
+
 `sections.state.independent_review` complements the original job status. An internal handoff can still say `human_review` after an independent assessment.
 
 | Value | Effect |
