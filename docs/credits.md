@@ -203,15 +203,19 @@ For new proof searches `usage.json` → `proof_search` reports solver prompt byt
 
 ## Offline dispatch audit
 
-Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy responses and the actual scheduler. These scenarios supply a fully assessed exact question and bypass live web requests. They do not measure broad discovery costs. The current scripts include structured literature reviews with an empty local library. Matched results increase prompt sizes. No extra worker launch is required for local retrieval. The byte counts measure UTF-8 prompt text. They exclude schemas, tool calls, internal instructions and model output.
+Run `python3 audit_costs.py` to repeat these scenarios using scripted Economy and Balanced responses and the actual scheduler. These scenarios supply a fully assessed exact question and bypass live web requests. They do not measure broad discovery costs. The current scripts include structured literature reviews with an empty local library. Matched results increase prompt sizes. No extra worker launch is required for local retrieval. The byte counts measure UTF-8 prompt text. They exclude schemas, tool calls, internal instructions and model output.
 
 | Scenario | New launches | Prompt bytes |
 |---|---:|---:|
-| Existing resolution found at the first source check | 2 | 6,052 |
-| Two branches, first draft accepted | 10 | 30,614 |
-| First draft rejected and repaired | 12 | 35,270 |
-| Same repair with the full literature checklist | 12 | 44,328 |
+| Existing resolution found at the first source check | 2 | 6,135 |
+| Two branches, first draft accepted | 10 | 30,799 |
+| First draft rejected and repaired | 12 | 35,455 |
+| Same repair with the full literature checklist | 12 | 44,513 |
 | Completed investigation resumed | 0 | 0 |
 | Same target selected under another name | 1 | 2,489 |
+| Balanced, three immediate candidates | 9 | 26,995 |
+| Balanced, proof-bearing brief and two immediate candidates | 8 | 24,085 |
+
+The last two scenarios use the same scripted candidate. The guided opening avoids one launch and retains both written reviews. This comparison tests scheduling on a known example. It cannot predict live credit savings or solve rates.
 
 The compact checklist saved 9,058 prompt bytes in the repair example. This measures input size only. Use `--full-venues` for the [detailed search protocol](../resources/prior-art-venues.md) when coverage matters more than prompt length.

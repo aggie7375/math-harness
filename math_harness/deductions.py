@@ -88,6 +88,7 @@ def issues(answer):
             "obstacle",
             "method_check",
             "suggested_lemma",
+            "reduction",
         )
     )
     reasons = [
@@ -216,8 +217,21 @@ def method_issues(strategy, a, has_test):
     return []
 
 
-def inspect_packet(a, strategy, tested=False):
+def inspect_packet(a, strategy, tested=False, *, strict=False):
     flags = issues(a) + method_issues(strategy, a, tested)
+    if (
+        strict
+        and strategy in ("counter", "experiment")
+        and not tested
+        and a.get("progress") == "advance"
+        and a["decision"] in ("candidate", "partial")
+        and not re.search(
+            r"\d|[=<>≤≥]|\b(?:infeasible|obstruction|impossible|unbounded|cannot|infinite|symbolic)\b",
+            a.get("method_check", ""),
+            re.I,
+        )
+    ):
+        flags.append("missing_falsification_detail")
     if a.get("progress") == "advance" and any(
         str(a.get(k, "")).strip().lower() in MISSING
         for k in ("claim", "proof", "deduction", "checks")
@@ -250,7 +264,8 @@ def lemma(a, task):
 
 
 class Register:
-    def __init__(self):
+    def __init__(self, *, scoped=False):
+        self.scoped = scoped
         self.entries = []
         self.quarantine = {}
         self.links = []
@@ -282,6 +297,13 @@ class Register:
                 e
                 for e in self.entries
                 if e["branch"].startswith("blind") == n["id"].startswith("blind")
+                and (
+                    not self.scoped
+                    or (
+                        e["boundary"] == item["boundary"]
+                        and e["scope"] == (n["task"] if n["parent"] else "target")
+                    )
+                )
                 and similar(e["deduction"], item["deduction"])
             ),
             None,

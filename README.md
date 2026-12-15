@@ -111,6 +111,8 @@ Replace `--plan` with `--live` to run it. After five attempts, a search limit of
 | Formal verification | With `--lean`, the harness compiles a theorem, audits its axioms, replays it and checks the exported proof with Lean4Lean. A worker compares the formal statement with the intended claim. |
 | Handoff | The director saves the argument, review history, limitations and remaining obligations. The strongest live outcome is `human_review`. Nothing is published automatically. |
 
+[Proof allocation](docs/proof-search.md) adapts the first batch to the supplied argument. A promising proof can start with two attempts while other approaches wait. Secondary roots first work without the proposed route. Follow-ups target unresolved clauses and smaller lemmas. The scheduler flags overlapping reductions and estimates formalization effort when ranking complete drafts.
+
 After each batch, the director screens deductions for withdrawals, conflicting scope and evidence of the assigned method. It can ask a worker to combine compatible results or assign a narrower lemma to a child. Blind workers stay isolated. The [proof search guide](docs/running.md#coordinate-proof-search) describes scoring, evidence sharing and offline inspection.
 
 The director stops branches that repeat an obstacle or fail to produce new deductions. Other approaches can continue. A partial result can include a recommendation to try a higher profile. Escalation requires a separate decision.
@@ -132,6 +134,7 @@ Each investigation writes to `runs/<mode>/<name>/`. Start with the dossier and u
 | `selection.json` and `calibration.json` | Candidate ratings, selected question and the historical adjustments used for this run |
 | `until-target.json` and `until-solved.json` | Fixed question and evidence hashes, search waves, strategy changes, review counts and stopping state for open-ended jobs |
 | `register.json` | Provisional facts and lemmas with source hashes, scores, cross-branch assignments and withheld reports |
+| `obligations.json` | Remaining clauses, attempt assignments, lemma dependencies, overlapping reductions and evidence hashes |
 | `tree.json` | Branches, deductions, obstacles, experiments and scheduling decisions |
 | `messages.json` | Assignments, results and handoffs |
 | `literature-*.json` | Prior results, scope evidence and source changes for each review |

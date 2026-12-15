@@ -20,6 +20,7 @@ from math_harness import (
     novelty,
     outcomes,
     performance,
+    planning,
     profiles,
     progress,
     prooftrace,
@@ -295,6 +296,10 @@ class Run:
             not (self.dir / "run.json").exists()
             or (self.dir / "knowledge-v1.json").is_file()
         )
+        self.intelligent = self.knowledge and (
+            not (self.dir / "run.json").exists()
+            or (self.dir / "search-v2.json").is_file()
+        )
         self.staged = bool(
             cfg.profile
             and not cfg.demo
@@ -365,6 +370,24 @@ class Run:
                     }
                 )
 
+        if self.intelligent and coordinated_worker:
+            instructions = planning.GUIDE + "\n" + prooftrace.GUIDANCE["worker"]
+            contract = profiles.obj(
+                dict(contract["properties"], reduction=dict(type="string"))
+            )
+        if self.intelligent and role == "priority":
+            instructions += " In remaining, put distinct obligations on separate numbered lines with hypotheses."
+        focused = self.intelligent and coordinated_worker and "focus" in inputs
+        if focused:
+            instructions += " Mark focus_status addressed only for a supported derivation of the focus. Otherwise report open."
+            contract = profiles.obj(
+                dict(
+                    contract["properties"],
+                    focus_status=dict(type="string", enum=["open", "addressed"]),
+                )
+            )
+        if self.intelligent and role == "synthesis":
+            instructions += " Check the ranked arguments for missing dependencies and favor formalizable routes only among complete, correct arguments."
         structured = role == "priority" and "prior_evidence" in inputs
         if structured:
             instructions += "\n" + literature.GUIDE
@@ -381,6 +404,20 @@ class Run:
             inputs["prior_results"] = self.plan["prior_results"]
 
         def check(data):
+            if focused and isinstance(data, dict) and "focus_status" in data:
+                data = dict(data)
+                if data.pop("focus_status") not in ("open", "addressed"):
+                    raise ValueError("Invalid focus status")
+            if (
+                self.intelligent
+                and coordinated_worker
+                and isinstance(data, dict)
+                and "reduction" in data
+            ):
+                data = dict(data)
+                reduction = data.pop("reduction")
+                if not isinstance(reduction, str) or not reduction.strip():
+                    raise ValueError("Invalid reduction field")
             if structured and isinstance(data, dict) and "assessment" in data:
                 data = dict(data)
                 literature.validate(data.pop("assessment"))
@@ -648,6 +685,11 @@ class Run:
             self.tree.checkpoint()
             summary["until_solved"] = self.open_search.summary()
             self.open_search.save(status)
+        if self.tree and self.tree.planner:
+            self.tree.planner.save()
+            summary["obligations_sha256"] = digest(
+                (self.dir / "obligations.json").read_text()
+            )
         if self.cfg.automatic:
             summary["discovery"] = dict(
                 rounds=self.discovery["fresh_rounds"],
@@ -843,6 +885,7 @@ class Run:
     def run(self, suite=None):
         self.enhanced = self.enhanced and self.coordinated
         self.knowledge = self.knowledge and self.enhanced
+        self.intelligent = self.intelligent and self.knowledge
         with lock(self.dir / ".lock"):
             if not self.stages and (self.dir / "continuations.json").exists():
                 raise Pause("Use --continue with the saved continuation limits")
@@ -944,6 +987,8 @@ class Run:
                 write(self.dir / "research-v3.json", dict(version=3))
             if self.knowledge:
                 write(self.dir / "knowledge-v1.json", dict(version=1))
+            if self.intelligent:
+                write(self.dir / "search-v2.json", dict(version=2))
             write(f, conf)
             self.clock = performance.Clock(self.dir)
             try:
@@ -1266,6 +1311,8 @@ class Run:
         if self.knowledge:
             evidence = literature.read(self.dir, self.initial_review)["evidence"]
             assessment = first.get("assessment")
+            if self.intelligent and assessment:
+                self.plan["remaining"] = assessment["remaining"]
             if evidence["results"] or (
                 assessment and assessment["coverage"] == "partial"
             ):

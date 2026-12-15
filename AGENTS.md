@@ -67,6 +67,10 @@ For an authorized investigation, repeat the preview command with `--live` in pla
 
 Preserve the [result library](docs/knowledge.md) under the established root. Use `--knowledge` for offline inspection. Register or retire entries only when authorized. Match formal entries against the exact verification log and inspect the statement and kernel evidence. Never promote a worker claim or a provisional note. Compare each literature receipt with its priority packet, particularly covered clauses, missing sources and remaining obligations. A changed source or an exact identity conflict needs scope review. Preserve independent checks and the final refresh.
 
+## Inspect proof allocation
+
+Read [proof allocation](docs/proof-search.md) and preserve `search-v2.json` and `obligations.json` with new jobs. Compare the attempted obligations, scope, overlaps, actual brief recipients and remaining dependencies. Keep a proposed lemma provisional until its argument has been checked. Report completed attempts separately from planned or deferred ones. Treat formalization scores as routing hints and review alternatives separately.
+
 ## Review proof evidence
 
 - Keep reviews serial unless the user selects another schedule. Record the requested schedule in the plan and run. Check `review-plan-N.json` and the actual overlap before describing concurrent execution. Include any checker cost on a referee veto.

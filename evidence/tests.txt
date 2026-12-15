@@ -147,6 +147,24 @@ test_subpart_scope_does_not_transfer (tests.test_novelty.NoveltyTests.test_subpa
 test_title_and_author_terms_survive_formal_restatement (tests.test_novelty.NoveltyTests.test_title_and_author_terms_survive_formal_restatement) ... ok
 test_version_followup_is_bounded_and_ignores_unrelated_dois (tests.test_novelty.NoveltyTests.test_version_followup_is_bounded_and_ignores_unrelated_dois) ... ok
 test_zenodo_history_recovers_when_datacite_is_unavailable (tests.test_novelty.NoveltyTests.test_zenodo_history_recovers_when_datacite_is_unavailable) ... ok
+test_deferred_route_after_failure (tests.test_planning.Allocation.test_deferred_route_after_failure) ... ok
+test_different_scope_keeps_both_advances (tests.test_planning.Allocation.test_different_scope_keeps_both_advances) ... ok
+test_digit_run_receipt (tests.test_planning.Allocation.test_digit_run_receipt) ... ok
+test_falsification_detail_and_replay (tests.test_planning.Allocation.test_falsification_detail_and_replay) ... ok
+test_focus_rotation_and_dependency_status (tests.test_planning.Allocation.test_focus_rotation_and_dependency_status) ... ok
+test_formalization_ranking_and_alternate (tests.test_planning.Allocation.test_formalization_ranking_and_alternate) ... ok
+test_gap_does_not_suppress_broad_exploration (tests.test_planning.Allocation.test_gap_does_not_suppress_broad_exploration) ... ok
+test_graph_integrity (tests.test_planning.Allocation.test_graph_integrity) ... ok
+test_narrow_opening_and_independence (tests.test_planning.Allocation.test_narrow_opening_and_independence) ... ok
+test_new_consequence_of_same_route_survives (tests.test_planning.Allocation.test_new_consequence_of_same_route_survives) ... ok
+test_normalization_preserves_scope (tests.test_planning.Allocation.test_normalization_preserves_scope) ... ok
+test_overlap_does_not_double_count (tests.test_planning.Allocation.test_overlap_does_not_double_count) ... ok
+test_pause_retains_guards (tests.test_planning.Allocation.test_pause_retains_guards) ... ok
+test_prioritize_refutation (tests.test_planning.Allocation.test_prioritize_refutation) ... ok
+test_quarantine_and_isolation (tests.test_planning.Allocation.test_quarantine_and_isolation) ... ok
+test_small_prime_and_invalid_inputs (tests.test_planning.Allocation.test_small_prime_and_invalid_inputs) ... ok
+test_targeted_algebra_child_reserves_parent (tests.test_planning.Allocation.test_targeted_algebra_child_reserves_parent) ... ok
+test_unrelated_lean_name_does_not_discount_other_citations (tests.test_planning.Allocation.test_unrelated_lean_name_does_not_discount_other_citations) ... ok
 test_concurrent_cost_reservations_and_missing_charges (tests.test_profiles.ProfileTests.test_concurrent_cost_reservations_and_missing_charges) ... ok
 test_dollar_reservations_include_web_and_persist (tests.test_profiles.ProfileTests.test_dollar_reservations_include_web_and_persist) ... ok
 test_exact_question_preserved (tests.test_profiles.ProfileTests.test_exact_question_preserved) ... ok
@@ -207,6 +225,6 @@ test_repairs_continue_beyond_profile (tests.test_until_solved.SameTarget.test_re
 test_stop_file_blocks_new_calls (tests.test_until_solved.SameTarget.test_stop_file_blocks_new_calls) ... ok
 
 ----------------------------------------------------------------------
-Ran 206 tests in 8.824s
+Ran 224 tests in 9.306s
 
 OK

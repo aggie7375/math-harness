@@ -104,6 +104,13 @@ def audit_proof(folder):
 
     tree = json.loads((folder / "tree.json").read_text())
     status = json.loads((folder / "status.json").read_text())
+    if status.get("obligations_sha256"):
+        path = folder / "obligations.json"
+        if (
+            not path.is_file()
+            or digest(path.read_text()) != status["obligations_sha256"]
+        ):
+            raise ValueError("Missing or changed obligation evidence")
     rows = []
     for key, n in tree["nodes"].items():
         for item in n["history"]:
@@ -129,7 +136,12 @@ def audit_proof(folder):
                     ticket=packet["ticket"],
                     step=step,
                     branch=key,
-                    flags=deductions.inspect_packet(a, n["strategy"], tested),
+                    flags=deductions.inspect_packet(
+                        a,
+                        n["strategy"],
+                        tested,
+                        strict=(folder / "search-v2.json").is_file(),
+                    ),
                     legacy_method="method_check" not in a,
                     output_hash=sha,
                 )

@@ -28,11 +28,55 @@ RISKS = {
 }
 
 
-def simplicity(proof):
+MACHINERY = {
+    "analytic limit": r"convergen|dominated|limsup|asymptotic",
+    "formal series": r"formal (?:power |laurent )?series|coefficient extraction",
+    "choice": r"zorn|axiom of choice|compactness",
+    "computation": r"exhaustive|computer.assisted|brute.force",
+}
+
+
+def simplicity(proof, known=None):
     risks = [key for key, regex in RISKS.items() if re.search(regex, proof, re.I)]
-    return dict(
+    data = dict(
         score=len(proof) + 400 * len(risks), characters=len(proof), risk_hints=risks
     )
+    if known is None:
+        return data
+    # A quoted declaration is a possible dependency, never proof of availability.
+    reusable = sorted(
+        {
+            name
+            for name in known
+            if re.search(r"(?<![\w.])" + re.escape(name) + r"(?!\w)", proof)
+        }
+    )
+    machinery = [
+        name for name, pattern in MACHINERY.items() if re.search(pattern, proof, re.I)
+    ]
+    lemmas = len(re.findall(r"(?im)^\s*(?:[-*#]\s*)?(?:lemma|claim|sublemma)\b", proof))
+    citations = set(
+        re.findall(
+            r"(?i)\b(?:theorem|proposition|corollary|lemma)\s+[\w.]+|https?://\S+",
+            proof,
+        )
+    )
+    external = len(citations)
+    matched = sum(
+        citation.split()[-1].rstrip(".") in reusable for citation in citations
+    )
+    burden = 200 * len(machinery) + 100 * lemmas + 150 * (external - matched)
+    data.update(
+        score=data["score"] + burden,
+        formalization=dict(
+            machinery=machinery,
+            lemmas=lemmas,
+            external_references=external,
+            available_names=reusable,
+            extra_cost=burden,
+        ),
+    )
+    return data
 
 
 def read(folder, name):
@@ -62,7 +106,21 @@ def proof_like(text):
 
 
 def build(folder, rows):
+    graph = read(folder, "obligations")
+    if graph and digest(encode(graph["data"])) != graph["sha256"]:
+        raise ValueError("Changed obligation graph")
+    known = graph["data"]["formal_inputs"] if graph else None
     status = read(folder, "status")
+    if (
+        status.get("obligations_sha256")
+        and not (folder / "pause.json").exists()
+        and (
+            not graph
+            or digest((folder / "obligations.json").read_text())
+            != status["obligations_sha256"]
+        )
+    ):
+        raise ValueError("Missing or changed obligation evidence")
     evidence = status.get("evidence", {})
     draft = read(folder, "draft")
     pinned = digest(encode(draft)) if draft else None
@@ -162,7 +220,7 @@ def build(folder, rows):
                             proof=text,
                             legacy_inference=legacy,
                             status="unreviewed",
-                            **simplicity(text),
+                            **simplicity(text, known),
                         )
                     )
         lineage.append(entry)
@@ -182,7 +240,7 @@ def build(folder, rows):
                 step=step,
                 ticket=packets[step]["ticket"],
                 draft_hash=h,
-                **simplicity(answer["proof"]),
+                **simplicity(answer["proof"], known),
             )
         )
     if (
@@ -191,14 +249,48 @@ def build(folder, rows):
         and any(e.get("draft_seen") == pinned for e in lineage)
     ):
         candidates.append(
-            dict(step="draft", draft_hash=pinned, **simplicity(draft["proof"]))
+            dict(step="draft", draft_hash=pinned, **simplicity(draft["proof"], known))
         )
     for alt in alternatives:
         alt["same_draft"] = alt["draft_seen"] == pinned
         alt["referee_veto_or_failed_check"] = alt["draft_seen"] in failures
     if pinned and not any(e.get("draft_seen") == pinned for e in lineage):
         warnings.append("Saved draft has no matching review input in this ledger.")
+    planning = {}
+    if graph:
+        from math_harness.planning import signature
+
+        for alt in alternatives:
+            alt["review_recommended"] = bool(
+                alt["same_draft"]
+                and not alt["referee_veto_or_failed_check"]
+                and alt["score"] < simplicity(draft["proof"], known)["score"]
+            )
+        data = graph["data"]
+        for step, item in data["steps"].items():
+            if step not in packets or packets[step]["output_hash"] != item["sha256"]:
+                raise ValueError("Unbound obligation evidence: " + step)
+        planning = dict(
+            opening=data["opening"],
+            guided_root=data["guided_root"],
+            obligations=data["obligations"],
+            independent=[
+                a["step"]
+                for a in data["assignments"]
+                if a["mode"] == "independent" and a["step"] in packets
+            ],
+            overlaps=data["overlaps"],
+            lemma_tasks=sum(bool(n["children"]) for n in data["tasks"].values()),
+            reductions=len(
+                {
+                    signature(item["reduction"])
+                    for item in data["steps"].values()
+                    if item["reduction"].lower() != "none"
+                }
+            ),
+        )
     return dict(
+        **({"planning": planning} if graph else {}),
         draft_sources=[
             e["ticket"]
             for e in lineage

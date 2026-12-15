@@ -17,13 +17,27 @@ def measure():
         contextlib.redirect_stdout(io.StringIO()),
     ):
         out = {}
-        for case in ("prior", "clean", "repair", "full_venues", "cached", "duplicate"):
+        for case in (
+            "prior",
+            "clean",
+            "repair",
+            "full_venues",
+            "cached",
+            "duplicate",
+            "wide",
+            "guided",
+        ):
+            comparison_case = case in ("wide", "guided")
 
             def reply(step, role):
                 result = fixture.respond(step, role)
                 if role == "scout":
                     result.pop("decision")
                     comparison = result.pop("comparison")
+                    if case == "guided":
+                        result["attack"] = (
+                            "At n=40 the value equals 41²=1681. Thus 41 is a proper divisor."
+                        )
                     item = dict(
                         result,
                         family="identity",
@@ -37,6 +51,11 @@ def measure():
                         candidates=[item],
                     )
                 if role == "worker":
+                    if comparison_case:
+                        result = fixture.worker(
+                            "candidate",
+                            "At n=40 the value is 41², with proper divisor 41.",
+                        )
                     pending = result["decision"] in ("experiment", "delegate")
                     result.update(
                         progress="pending" if pending else "advance",
@@ -56,14 +75,17 @@ def measure():
                     )
                     if prior:
                         result["decision"] = "prior"
-                if case == "clean" and step == "referee-0":
+                if (case == "clean" or comparison_case) and step == "referee-0":
                     result["decision"] = "pass"
                 return result
 
             home = "repair" if case in ("duplicate", "cached") else case
             cfg = Config(
                 root=Path(folder) / home,
-                profile="economy",
+                profile="balanced" if comparison_case else "economy",
+                workers=3 if comparison_case else 2,
+                strategies=3 if comparison_case else 2,
+                search=8 if comparison_case else 5,
                 demo=False,
                 full_venues=case == "full_venues",
             )
@@ -90,6 +112,8 @@ def measure():
         assert (
             out["full_venues"]["new_prompt_bytes"] > out["repair"]["new_prompt_bytes"]
         )
+        assert out["wide"]["status"] == out["guided"]["status"] == "human_review"
+        assert out["wide"]["launches"] == out["guided"]["launches"] + 1
         return out
 
 

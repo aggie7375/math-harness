@@ -25,14 +25,16 @@ def similar(a, b):
     return len(set(x) & set(y)) / len(set(x) | set(y)) >= 0.85
 
 
-def record(n, a):
+def record(n, a, *, scoped=False):
     h = n["history"]
     item = h[-1]
     item.update({k: a[k] for k in ("progress", "obstacle", "deduction", "difficulty")})
     if a["decision"] != "partial":
         return None
     if a["progress"] == "advance" and any(
-        similar(a["deduction"], p["deduction"]) for p in h[:-1]
+        (not scoped or a["boundary"] == p["boundary"])
+        and similar(a["deduction"], p["deduction"])
+        for p in h[:-1]
     ):
         item["progress"] = "reformulation"
     if len(h) >= 2 and all(

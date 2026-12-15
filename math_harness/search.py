@@ -6,7 +6,7 @@ import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from math_harness import deductions, lab, progress
+from math_harness import deductions, lab, planning, progress
 from math_harness.lab import experiment
 from math_harness.roles import STRATEGIES, VARIANTS
 from math_harness.runtime import BudgetExhausted, Pause, digest, encode, write
@@ -48,7 +48,7 @@ class Search:
         self.experiments = {}
         self.tools = dict(plan["tools"])
         self.active = run.coordinated
-        self.register = deductions.Register()
+        self.register = deductions.Register(scoped=run.intelligent)
         self.bonus = 0
         self.eligible = None
         self.join = {}
@@ -71,6 +71,11 @@ class Search:
         self.per_node = (
             max(4, self.limit) if self.active and run.cfg.adaptive_extra else 4
         )
+        self.planner = None
+        if run.intelligent:
+            from math_harness.prooftrace import proof_like
+
+            self.planner = planning.Planner(self, proof_like(run.target["attack"]))
         self.started = time.monotonic()
 
     def add(self, key, task, strategy, variant, parent=None, needs=()):
@@ -136,6 +141,7 @@ class Search:
         diff = {"easy": 1, "medium": 0, "hard": -1}[n.get("difficulty", "medium")]
         return (
             (2 * n["history"][-1].get("score", 0) if n["history"] else 0)
+            + (self.planner.priority(n) if self.planner else 0)
             + (5 if n.get("automatic_lemma") and not n["history"] else 0)
             + 4 * solved
             + 2 * len(n["experiments"])
@@ -173,7 +179,9 @@ class Search:
             recipes=self.tools,
             avoid=n["obstacles"],
         )
-        if not key.startswith("blind"):
+        if not key.startswith("blind") and not (
+            self.planner and self.planner.independent(n)
+        ):
             context["notes"] = self.plan["memory"]
             if self.plan.get("prior_results"):
                 context["prior_results"] = self.plan["prior_results"]
@@ -256,6 +264,8 @@ class Search:
                 ][:4],
                 800,
             )
+        if self.planner:
+            self.planner.prompt(n, context)
         response = self.r.ask(
             step,
             "worker",
@@ -317,6 +327,10 @@ class Search:
                 keys = ["series_inverse"]
                 if digit:
                     keys.insert(0, "digit_inverse")
+                    if self.planner and re.search(
+                        r"frequency|density|runs?|consecutive", text
+                    ):
+                        keys.insert(0, "digit_runs")
                 return {k: self.tools[k] for k in keys if k in self.tools}
         keys = {"smt", "sat"}
         if re.search("graph|tree|clique|ramsey|cycle", text):
@@ -342,8 +356,17 @@ class Search:
             and "inverse" in text
             and ("digit" in text or "thue" in text)
         )
+        runs = False
+        if self.planner:
+            from math_harness.scouting import identity as source_key
+
+            source = source_key(self.target["identity"])
+            if "inverse" in text and ("digit" in text or "thue" in text):
+                digit = source == "1810.03533#conjecture-2.15"
+                runs = source == "1810.03533#conjecture-2.16"
         if not self.r.cfg.experiments or not (
-            digit
+            runs
+            or digit
             or (
                 "2505.09821" in deductions.source_ids(self.target["identity"])
                 and "g(2m,m)g(n,k)g(n,k+m)/g(n,m)" in text
@@ -358,6 +381,9 @@ class Search:
             if n["strategy"] in ("experiment", "counter") and not key.startswith(
                 "blind"
             ):
+                if runs:
+                    self.test_recipe(n, "digit_runs", [7, 128])
+                    break
                 if digit:
                     self.test_recipe(n, "digit_inverse", [7, 96])
                     break
@@ -373,6 +399,8 @@ class Search:
                 {k: e[k] for k in ("step", "deduction", "boundary")}
                 for e in self.register.visible(n)
             ]
+            if self.planner and self.planner.independent(n):
+                continue
             self.shared[key] = compact(evidence, 1200)[:2]
             if not self.join:
                 step = key + "-" + str(len(n["history"]) + 1)
@@ -381,7 +409,9 @@ class Search:
 
     def screen(self, n, a, step, index=-1):
         tested = any("output" in self.experiments[k] for k in n["experiments"])
-        flags = deductions.inspect_packet(a, n["strategy"], tested)
+        flags = deductions.inspect_packet(
+            a, n["strategy"], tested, strict=bool(self.planner)
+        )
         self.register.record(
             n,
             a,
@@ -402,7 +432,7 @@ class Search:
             or n["id"].startswith("blind")
         ):
             return False
-        task = deductions.lemma(a, n["task"])
+        task = (planning.lemma if self.planner else deductions.lemma)(a, n["task"])
         if not task or any(
             progress.similar(task, m["task"]) for m in self.nodes.values()
         ):
@@ -420,7 +450,8 @@ class Search:
             return False
         self.reserved += 2
         n["status"] = "waiting"
-        child = self.add(n["id"] + "L0", task, "direct", n["variant"], n["id"])
+        method = planning.specialist(task) if self.planner else "direct"
+        child = self.add(n["id"] + "L0", task, method, n["variant"], n["id"])
         child["automatic_lemma"] = True
         return True
 
@@ -437,12 +468,18 @@ class Search:
         )
         n.update(answer=proof(a), difficulty=a["difficulty"])
         state = a["decision"]
-        reason = progress.record(n, a) if self.r.cfg.profile else None
+        reason = (
+            progress.record(n, a, scoped=bool(self.planner))
+            if self.r.cfg.profile
+            else None
+        )
         if self.active:
             flags = self.screen(n, a, step)
             if flags:
                 self.settle(n, "partial", "withheld: " + ", ".join(flags))
                 return
+            if self.planner:
+                self.planner.observe(n, a, step)
             if (
                 state == "partial"
                 and len(n["history"]) >= 2
@@ -588,6 +625,8 @@ class Search:
     def checkpoint(self):
         if self.total < self.replay_until:
             return
+        if self.planner:
+            self.planner.save()
         if self.active:
             write(self.r.dir / "register.json", self.register.export())
         write(
@@ -603,6 +642,8 @@ class Search:
 
     def run(self):
         routes = self.plan["routes"] if not self.roots else []
+        if self.planner:
+            routes = self.planner.routes(routes)
         for i, (strategy, variant) in enumerate(routes):
             self.add(
                 "blind" if self.r.cfg.blind and i == 1 else "branch" + str(i),
@@ -637,6 +678,8 @@ class Search:
             ready.sort(key=lambda n: -self.priority(n))
             # Explore remaining independent approaches while no complete proof is available.
             batch = ready[: min(self.width, self.limit - self.total)]
+            if self.planner and self.planner.strong and not self.total:
+                batch = batch[:2]
             # Persist batch membership so a restart never changes context or dispatches siblings twice.
             checkpoint = self.r.dir / ("batch-" + str(self.total) + ".json")
             if checkpoint.exists():
@@ -659,6 +702,10 @@ class Search:
                     raise BudgetExhausted(
                         "Reserve capacity for a draft and its mandatory review steps"
                     )
+                if self.planner:
+                    # A lemma is useful only if its parent can use the answer.
+                    merges = {n["parent"] for n in batch if n.get("automatic_lemma")}
+                    spare = max(1, min(spare, self.limit - self.total) - len(merges))
                 batch = batch[: min(len(batch), spare)]
                 write(checkpoint, [n["id"] for n in batch])
             if self.campaign:
@@ -683,6 +730,8 @@ class Search:
             self.schedule.append([n["id"] for n in batch])
             for n in batch:
                 n["priority"] = self.priority(n)
+            if self.planner:
+                self.planner.allocate(batch)
             if self.active:
                 self.prepare(batch)
             responses = parallel([lambda n=n: self.work(n) for n in batch], self.width)
@@ -692,7 +741,12 @@ class Search:
                 self.pending -= 1
                 self.handle(n, step, ans)
             if self.r.cfg.profile:
-                for n in progress.shared(self.nodes, self.roots, self.prior_steps):
+                shared_roots = [
+                    k
+                    for k in self.roots
+                    if not self.planner or not k.startswith("blind")
+                ]
+                for n in progress.shared(self.nodes, shared_roots, self.prior_steps):
                     if n["status"] == "ready":
                         self.settle(n, "partial", "shared obstacle")
             self.refresh()
@@ -721,7 +775,11 @@ class Search:
         if self.r.enhanced:
             from math_harness.prooftrace import simplicity
 
-            candidates.sort(key=lambda n: simplicity(n["answer"]["proof"])["score"])
+            candidates.sort(
+                key=lambda n: simplicity(
+                    n["answer"]["proof"], self.planner.known if self.planner else None
+                )["score"]
+            )
         partials = [
             n
             for n in roots

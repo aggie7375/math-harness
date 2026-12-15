@@ -16,6 +16,7 @@ if __name__ != "__main__":
     from math_harness.runtime import encode, process
 
 RECIPES = {
+    "digit_runs": "[prime 2..97, degree 1..256] digit sum inverse, longest zero and constant nonzero runs and sharp-bound witness for p>3",
     "digit_inverse": "[prime 5..97, degree 1..256] invert base-p digit sum series over F_p, test zeros at residues (p+1)/2..p-2",
     "series_inverse": "[prime 2..97,[0,unit,...]] compositional inverse mod p through last supplied degree (1..256)",
     "q_narayana": "[[m0,m1],[a0,a1],[b0,b1]] inclusive 0..30, <=1500 triples, m+a+b<=40. Check G(2m,m)G(n,a)G(n,b)/G(n,m) for n=m+a+b, G Gaussian. Exact symmetry and unimodality.",
@@ -43,6 +44,7 @@ def available():
     result = {
         k: RECIPES[k]
         for k in (
+            "digit_runs",
             "digit_inverse",
             "series_inverse",
             "composite",
@@ -223,6 +225,29 @@ def finite_inverse(name, args):
     for i in range(1, degree + 1):
         t.append((t[i // p] + i % p) % p)
     c = inverse(p, t)
+    if name == "digit_runs":
+        from itertools import groupby
+
+        longest = [0, 0]
+        start = 0
+        witness = None
+        for value, group in groupby(c):
+            length = sum(1 for _ in group)
+            kind = int(value != 0)
+            longest[kind] = max(longest[kind], length)
+            if p > 3 and value and length > (p + 3) // 2 and witness is None:
+                witness = dict(start=start, value=value, length=length)
+            start += length
+        return dict(
+            p=p,
+            degree=degree,
+            finite_only=True,
+            zeros=c.count(0),
+            longest_zero=longest[0],
+            longest_constant_nonzero=longest[1],
+            bound=(p + 3) // 2 if p > 3 else None,
+            first_violation=witness,
+        )
     indices = [j for j in range(degree + 1) if (p + 1) // 2 <= j % p <= p - 2]
     witness = next(
         (dict(n=j // p, i=j % p, coefficient=c[j]) for j in indices if c[j]), None
@@ -238,7 +263,7 @@ def finite_inverse(name, args):
 
 
 def calculate(name, args):
-    if name in ("digit_inverse", "series_inverse"):
+    if name in ("digit_inverse", "series_inverse", "digit_runs"):
         return finite_inverse(name, args)
     if name == "unimodality":
         if type(args) is not list or not 1 <= len(args) <= 2048:

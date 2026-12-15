@@ -338,6 +338,21 @@ def render(folder, report, parts, trace, config):
                     f"  - Conflicts — {a['conflicts']}",
                 ]
         lines.append("")
+    if planning := trace.get("planning"):
+        lines += [
+            "## Proof allocation",
+            "",
+            f"Opening — {planning['opening']}. First attempts without the attack brief — {', '.join(planning['independent']) or 'none'}.",
+            f"Potential overlaps — {len(planning['overlaps'])}. Decomposed tasks — {planning['lemma_tasks']}. See `obligations.json` for dependencies and source hashes.",
+            "",
+        ]
+        for key, goal in planning["obligations"].items():
+            lines.append(
+                f"- {key} · {goal['statement']} · attempts {goal['attempts'] or 'none'}"
+            )
+        for link in planning["overlaps"]:
+            lines.append(f"- {link['step']} shares a reduction with {link['earlier']}.")
+        lines.append("")
     lines += ["## Proof history", ""]
     p = report.get("proof_search", {})
     if p:
@@ -368,7 +383,15 @@ def render(folder, report, parts, trace, config):
         lines.append(
             f"- {route['step']} scored {route['score']} with {', '.join(route['risk_hints']) or 'no detected risk terms'}."
         )
+        if effort := route.get("formalization"):
+            lines.append(
+                f"  - Formalization hints — {effort['lemmas']} lemma headings, {effort['external_references']} cited results, machinery {effort['machinery'] or 'none detected'}, registered names {effort['available_names'] or 'none detected'}."
+            )
     for a in trace["alternatives"]:
+        if a.get("review_recommended"):
+            lines.append(
+                "Lower estimated formalization effort. Review this argument separately before using it."
+            )
         lines += [
             "",
             f"### Unreviewed alternative from ticket {a['ticket']}",
