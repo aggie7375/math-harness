@@ -1,9 +1,17 @@
-"""Adaptive discovery for a single automatic investigation."""
+"""Target selection and discovery checkpoints for fixed and automatic investigations."""
 
 from collections import Counter
 from contextlib import ExitStack
 
-from math_harness import candidate_pool, discovery, profiles, scouting, targets
+from math_harness import (
+    candidate_pool,
+    discovery,
+    novelty,
+    outcomes,
+    profiles,
+    scouting,
+    targets,
+)
 from math_harness.runtime import (
     BudgetExhausted,
     Pause,
@@ -147,10 +155,79 @@ def review(run, chosen, target, step, complete):
         run.initial_review = step
         run.selection["selected"] = chosen
         checkpoint(run.dir / "selection.json", run.selection)
-        run.discovery.update(cleared=True, selected=True, outcome="cleared")
-        complete()
-        discovery.remember(run, target, "attempted", chosen["score"])
+        cleared(run, complete, chosen["score"])
         return decision, run.reserved(frozen, ledger, key, first)
+
+
+def cleared(run, complete=None, score=None):
+    """Record the attempted lead only after its initial review clears."""
+    run.discovery["cleared"] = True
+    if complete is not None:
+        run.discovery.update(selected=True, outcome="cleared")
+        complete()
+    discovery.remember(run, run.target, "attempted", score)
+
+
+def prepare(run):
+    """Freeze calibration before fixed or automatic selection."""
+    scout_input = {"request": run.topic}
+    if "topic" in run.novelty:
+        scout_input["public_search"] = novelty.summary(
+            run.novelty["topic"], scout=True, deduplicate=run.coordinated
+        )
+    profile = run.cfg.profile
+    prior = None
+    if profile:
+        calibration = run.dir / "calibration.json"
+        if not calibration.exists():
+            if (run.dir / "screen.json").exists():
+                raise Pause("Missing original calibration")
+            write(calibration, outcomes.calibration(run.store, run.cfg.area))
+        prior = discovery.read(calibration)
+        scout_input.update(
+            profile=profile,
+            area=run.cfg.area,
+            difficulty_range=profiles.BANDS[profile],
+            weights=profiles.WEIGHTS,
+            specific_request="topic" in run.novelty,
+        )
+    return scout_input, prior
+
+
+def select(run, scout_input, prior):
+    """Choose one target and retain the original ranking on replay."""
+    profile = run.cfg.profile
+    report = (
+        discovery.shortlist(run, scout_input)
+        if run.staged
+        else run.ask("screen", "scout", **scout_input)
+    )
+    if profile:
+        run.selection, target = profiles.choose(
+            report, profile, prior, "topic" in run.novelty
+        )
+        if run.staged:
+            discovery.ranked(run, report, target)
+        path = run.dir / "selection.json"
+        if path.exists() and discovery.read(path) != run.selection:
+            raise ValueError("Selection changed. Inspect the original ranking.")
+        write(path, run.selection)
+        if not target:
+            return (
+                None,
+                profiles.describe(run.selection) + ". " + report["comparison"],
+            )
+        print(run.name, profiles.describe(run.selection).splitlines()[0], flush=True)
+        tier = run.selection["selected"]["band"]
+        if tier != profile:
+            print(
+                f"Specific target retained. Estimated difficulty fits {tier}. Using requested {profile} limits."
+            )
+    else:
+        target = report
+        if target["decision"] != "select":
+            return None, target["comparison"]
+    return target, None
 
 
 def pursue(run, inputs, prior):

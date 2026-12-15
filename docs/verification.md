@@ -83,6 +83,34 @@ The [API cost tests](../tests/test_costs.py) use recorded token totals and simul
 
 The dispatch audit measures worker launches and prompt sizes. The offline replay checks the packaged resource hashes, verifies the Brown–Mol example against its saved output, runs the strong six-cycle calculations and reapplies the screening rules. The snapshot contains 181 candidates. Eight conflict with recorded claims, leaving 173 for further review. This count says nothing about their current status. Compare [replay results](../evidence/replay.json) and [resource hashes](../evidence/inventory.json).
 
+## Phase 9 comparison
+
+Run `python3 -B -m tests.compare_phases` from a Git checkout containing [the frozen Phase 9 commit](https://github.com/aggie7375/math-harness/commit/34c5db0acbe7afe9913b7bacb1ca8d7fa34391f4). The [comparison](../tests/compare_phases.py) reads historical blobs as data and runs today's offline benchmarks and scripted dispatch audit. It exits with an error for any changed benchmark result, scenario, status, step set, launch or cache count, or an increase in any scenario's prompt bytes. Review any differences before updating a baseline. The regular suite works without Git history.
+
+### Phase 18 results
+
+The [recorded comparison](../evidence/simplification.json) shows fewer direct dependencies and smaller individual modules. Total source size grew by 1,707 lines. The proposed 13,000–14,500 line target remains unmet. The package has 61 modules, up from 45. These figures measure structure and size separately.
+
+| Measure | Phase 9 | Phase 18 |
+|---|---:|---:|
+| Core Python lines | 16,159 | 17,866 |
+| Largest core file | 1,641 | 878 |
+| Director lines | 1,641 | 401 |
+| Direct package dependencies of the director | 28 | 16 |
+| Mutual import pairs | 4 | 0 |
+| Regression tests | 301 | 359 |
+| Scripted launches across eight cases | 54 | 54 |
+| Cache hits | 12 | 12 |
+| New prompt bytes | 165,921 | 153,965 |
+
+Core counts cover the top-level Python modules in `math_harness/` plus `harness.py` and `replay.py`, including comments and blank lines. Import counts include local imports inside functions. Mutual pairs measure direct two-way imports only.
+
+The eight cases cover prior work, clean review, repair, full venue context, cached replay, duplicate detection, wide search and guided search. The 7.2% reduction in prompt bytes does not measure token charges or live credits. All 64 labeled novelty decisions, 18 routing cases, eight exact answers and 10 offline retrieval cases retained their recorded results. These fixtures cannot establish live recall or solve rates.
+
+For a private replay, use the [evaluation guide](evaluation.md#capture-a-baseline) to evaluate the same read-only history with both revisions. Check archive identities and exclusions before comparing decisions. Replaying a saved job cannot supply a fresh matched pair or independent verdict.
+
+[Knowledge tests](../tests/test_knowledge.py) exercise the Merta follow-up using a sanitized prior result. [Series tests](../tests/test_research.py) cover exact inversion. [Literature tests](../tests/test_literature.py) and [subpart tests](../tests/test_novelty.py) distinguish a neighboring solution from a comparison error. [Pause and cache tests](../tests/test_harness.py) exercise recovery and rejection of changed receipts.
+
 ## Verify a Lean proof
 
 Use a Lean 4 toolchain containing `lean`, `leanchecker`, `leanexport` and `lean4lean`. The recorded run used Lean 4.35.0 on macOS. The harness requires sandbox-exec on macOS or bubblewrap with working namespaces on Linux. Verification pauses if isolation is unavailable.
@@ -119,6 +147,8 @@ The [persistence tests](../tests/test_persistence.py) cover single-manifest repl
 | `candidate_review` | Bind the draft and two passing opinions to the same review. Repairs require fresh approvals and room for downstream checks. Recheck the evidence, refresh the literature and require the integrator to return `ready`. |
 | `formal_verification` | When requested, enforce the Lean budget and verification checks above. A failed proof or statement comparison stops the handoff. |
 | `human_review` | Record the approved handoff for inspection. The demo retains the outcome `demo_complete`. |
+
+[Target selection](../math_harness/pursuit.py) freezes calibration for fixed and automatic requests. [Routing](../math_harness/routing.py) builds new search plans and checks blind independence before launch and again against the loaded plan. [Review](../math_harness/reviews.py) checks original and repaired drafts for inconsistencies and coordinates both opinions. The director still checks the approved digest before handoff.
 
 [Prompt construction](../math_harness/prompts.py) produces the message, schema, route and cache key without launching a worker. [Dispatch](../math_harness/dispatch.py) validates cached evidence before reuse. Fresh work passes the stop, renewal and telemetry checks and reserves a ticket through [Budget](../math_harness/budget.py). Accounting closes the ticket even if the worker fails validation. Discovery retains its repair path, and the literature gate still examines saved assessments before search.
 

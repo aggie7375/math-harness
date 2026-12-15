@@ -1,0 +1,54 @@
+{
+  "baseline": "34c5db0acbe7afe9913b7bacb1ca8d7fa34391f4",
+  "before": {
+    "core_lines": 16159,
+    "package_modules": 45,
+    "largest": 1641,
+    "director_lines": 1641,
+    "director_dependencies": 28,
+    "mutual_pairs": [
+      [
+        "director",
+        "outcomes"
+      ],
+      [
+        "integrity",
+        "runtime"
+      ],
+      [
+        "meter",
+        "runtime"
+      ],
+      [
+        "prooftrace",
+        "search"
+      ]
+    ]
+  },
+  "after": {
+    "core_lines": 17866,
+    "package_modules": 61,
+    "largest": 878,
+    "director_lines": 401,
+    "director_dependencies": 16,
+    "mutual_pairs": []
+  },
+  "identical_benchmarks": [
+    "domains",
+    "novelty",
+    "retrieval"
+  ],
+  "dispatch": {
+    "cases": 8,
+    "before": {
+      "launches": 54,
+      "cache_hits": 12,
+      "new_prompt_bytes": 165921
+    },
+    "after": {
+      "launches": 54,
+      "cache_hits": 12,
+      "new_prompt_bytes": 153965
+    }
+  }
+}

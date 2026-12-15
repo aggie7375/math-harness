@@ -5,27 +5,19 @@ import threading
 
 from math_harness import (
     completion,
-    deductions,
-    discovery,
     dispatch,
     endurance,
-    lab,
     literature,
     novelty,
-    outcomes,
     persistence,
-    profiles,
-    progress,
     pursuit,
     reviews,
-    structures,
+    routing,
     targets,
 )
-from math_harness.common import compact
 from math_harness.config import Config as Config
 from math_harness.config import compatible_settings, new_budget, valid_name
 from math_harness.formal import Lean, formalize
-from math_harness.routing import policy
 from math_harness.runtime import (
     BudgetExhausted,
     Pause,
@@ -48,12 +40,8 @@ class Run:
         self.cfg = cfg
         self.name = valid_name(name)
         if cfg.blind and not cfg.demo and not provider:
-            routes = policy(Store(cfg.home), cfg.area, cfg.strategies)
-            a, b = self.route("worker", routes[0][0]), self.route("worker", "blind")
-            if all(a.get(k) == b.get(k) for k in ["model", "command"]):
-                raise ValueError(
-                    "Blind route must have a different model or executable"
-                )
+            routes = routing.policy(Store(cfg.home), cfg.area, cfg.strategies)
+            routing.check_blind(self, routes)
         self.dir = cfg.home / name
         self.dir.mkdir(parents=True, exist_ok=True)
         self.budget = budget or new_budget(cfg, name)
@@ -176,60 +164,12 @@ class Run:
                 if early["decision"] != "review":
                     self.stage = "novelty_screening"
                     return self.finish("uncertain", novelty.reason(early))
-        scout_input = {"request": self.topic}
-        if "topic" in self.novelty:
-            scout_input["public_search"] = novelty.summary(
-                self.novelty["topic"], scout=True, deduplicate=self.coordinated
-            )
-        profile = self.cfg.profile
-        if profile:
-            calibration = self.dir / "calibration.json"
-            if not calibration.exists():
-                if (self.dir / "screen.json").exists():
-                    raise Pause("Missing original calibration")
-                write(calibration, outcomes.calibration(self.store, self.cfg.area))
-            prior = json.loads(calibration.read_text())
-            scout_input.update(
-                profile=profile,
-                area=self.cfg.area,
-                difficulty_range=profiles.BANDS[profile],
-                weights=profiles.WEIGHTS,
-                specific_request="topic" in self.novelty,
-            )
+        inputs, prior = pursuit.prepare(self)
         if self.cfg.automatic:
-            return pursuit.pursue(self, scout_input, prior)
-        report = (
-            discovery.shortlist(self, scout_input)
-            if self.staged
-            else self.ask("screen", "scout", **scout_input)
-        )
-        if profile:
-            self.selection, target = profiles.choose(
-                report, profile, prior, "topic" in self.novelty
-            )
-            if self.staged:
-                discovery.ranked(self, report, target)
-            path = self.dir / "selection.json"
-            if path.exists() and json.loads(path.read_text()) != self.selection:
-                raise ValueError("Selection changed. Inspect the original ranking.")
-            write(path, self.selection)
-            if not target:
-                return self.finish(
-                    "skipped",
-                    profiles.describe(self.selection) + ". " + report["comparison"],
-                )
-            print(
-                self.name, profiles.describe(self.selection).splitlines()[0], flush=True
-            )
-            tier = self.selection["selected"]["band"]
-            if tier != profile:
-                print(
-                    f"Specific target retained. Estimated difficulty fits {tier}. Using requested {profile} limits."
-                )
-        else:
-            target = report
-            if target["decision"] != "select":
-                return self.finish("skipped", target["comparison"])
+            return pursuit.pursue(self, inputs, prior)
+        target, reason = pursuit.select(self, inputs, prior)
+        if not target:
+            return self.finish("skipped", reason)
         self.target = target
         frozen = self.select_candidate(target)
         identity = targets.identity(target["identity"])
@@ -284,8 +224,7 @@ class Run:
             if first is None:
                 first = self.screen_candidate(self.initial_review, frozen)
                 if self.staged and first["decision"] == "clear":
-                    self.discovery["cleared"] = True
-                    discovery.remember(self, self.target, "attempted")
+                    pursuit.cleared(self)
             if first["decision"] == "clear":
                 status = self.investigate(frozen, first)
             else:
@@ -309,24 +248,7 @@ class Run:
         cfg = self.cfg
         f = self.dir / "plan.json"
         if not f.exists():
-            routes = policy(self.store, cfg.area, cfg.strategies)
-            memory = self.store.recall(frozen["statement"], self.name)
-            tools = lab.available()
-            plan = dict(
-                routes=routes,
-                memory=memory,
-                tools=tools,
-                recipe_policy=self.policies["recipe_policy"],
-            )
-            if cfg.lean_modules:
-                plan["helper_redesign"] = True
-            if self.coordinated:
-                plan["search_policy"] = self.policies["search_policy"]
-                plan["structure"] = structures.recognize(frozen["statement"], tools)
-            if self.versioned:
-                plan["target"] = frozen
-                plan["sha256"] = digest(encode(plan))
-            write(f, plan)
+            write(f, routing.build_plan(self, frozen))
         self.plan = json.loads(f.read_text())
         if self.versioned:
             persistence.check_plan(self.plan, frozen)
@@ -344,12 +266,7 @@ class Run:
         if self.novelty and first["closest"].strip().lower() != "none":
             self.plan["literature"] = novelty.excerpt(first["closest"], 1000)
         if cfg.blind and not cfg.demo and not self.provider:
-            primary = self.route("worker", self.plan["routes"][0][0])
-            second = self.route("worker", "blind")
-            if all(primary.get(k) == second.get(k) for k in ["model", "command"]):
-                raise ValueError(
-                    "Blind route must have a different model or executable"
-                )
+            routing.check_blind(self, self.plan["routes"])
         if cfg.automatic and (self.dir / "proof-search.json").exists():
             self.discovery["phase"] = "proof_search_started"
         self.tree = Search(self, frozen, self.plan)
@@ -374,8 +291,7 @@ class Run:
             draft = self.tree.run()
             if self.cfg.blind and not self.tree.nodes["blind"]["history"]:
                 raise Pause("Blind attempt not completed")
-            if self.tree.active and draft and (flags := deductions.issues(draft)):
-                self.tree.register.quarantine[self.tree.draft_step] = flags
+            if draft and reviews.quarantine(self.tree, self.tree.draft_step, draft):
                 draft = None
             candidate = bool(draft and draft["decision"] == "candidate")
             if candidate:
@@ -404,76 +320,17 @@ class Run:
                 )
 
     def review_draft(self, frozen, draft):
-        from itertools import count
-
         if self.stage != "proof_search" or draft["decision"] != "candidate":
             raise Pause("Review requires a candidate from proof search")
         self.approved = None
         self.stage = "candidate_review"
 
-        cfg = self.cfg
-        campaign = self.open_search
-        seen = campaign.seen if campaign else set()
-        objections = []
-        for n in count(campaign.review_index if campaign else 0):
-            h = digest(encode(draft))
-            # A corrected statement or boundary can change what the same argument proves.
-            key = tuple(
-                " ".join(draft[field].split())
-                for field in ("claim", "boundary", "proof")
+        result, feedback = reviews.evaluate(self, frozen, draft)
+        if result == "pass":
+            self.approved = digest(
+                encode([feedback["context"], feedback["ref"], feedback["check"]])
             )
-            if key in seen:
-                return "blocked", "Repair repeated the prior proof."
-            if campaign:
-                campaign.review_index = n + 1
-            seen.add(key)
-            context = dict(target=frozen, draft=draft, draft_sha256=h)
-            ref, check = reviews.dispatch(self, n, context)
-            if check and check["decision"] == "pass":
-                break
-            self.event(
-                "review", "director", "objection", dict(referee=ref, checker=check)
-            )
-            if campaign:
-                gap = check["limitations"] if check else ref["objections"]
-                campaign.feedback.append(gap)
-                objections.append(gap)
-                if len(objections) >= 3 and all(
-                    progress.similar(gap, old) or gap == old
-                    for old in objections[-3:-1]
-                ):
-                    return "blocked", "Repeated review objection"
-            elif n == cfg.repairs:
-                return "blocked", "Repair allowance exhausted."
-            receipt = self.dir / f"repair-{n}.json"
-            if not receipt.exists() and not self.budget.authorize("solve"):
-                raise BudgetExhausted(
-                    "Preserving incomplete draft. Insufficient room for repair and independent checks."
-                )
-            alternates = compact(
-                [
-                    node["answer"]
-                    for node in self.tree.nodes.values()
-                    if node["status"] == "candidate"
-                    and node["answer"]["proof"] != draft["proof"]
-                ],
-                2400,
-            )
-            draft = self.ask(
-                f"repair-{n}",
-                "solve",
-                **context,
-                referee=ref,
-                checker=check,
-                alternative_lemmas=alternates,
-            )
-            if self.tree.active and (flags := deductions.issues(draft)):
-                self.tree.register.quarantine[f"repair-{n}"] = flags
-                return "blocked", "Inconsistent repair withheld before review."
-            if draft["decision"] != "candidate":
-                return draft["decision"], draft["next_step"]
-        self.approved = digest(encode([context, ref, check]))
-        return "pass", dict(context=context, ref=ref, check=check)
+        return result, feedback
 
     def handoff(self, frozen, first, context, ref, check):
         cfg = self.cfg

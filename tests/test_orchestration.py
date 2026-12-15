@@ -1,6 +1,5 @@
 """Lifecycle and replay contracts shared by fixed, automatic and resumed runs."""
 
-import ast
 import contextlib
 import io
 import json
@@ -11,6 +10,7 @@ from unittest.mock import patch
 
 from math_harness import config, director, fixture, prompts
 from math_harness.common import Pause, digest, encode, write
+from tests import compare_phases
 
 
 class Orchestration(unittest.TestCase):
@@ -119,22 +119,45 @@ class Orchestration(unittest.TestCase):
         self.assertEqual(job.stage, "human_review")
 
     def test_no_mutual_package_imports(self):
-        edges = set()
-        for path in Path(director.__file__).parent.glob("*.py"):
-            for node in ast.walk(ast.parse(path.read_text())):
-                if isinstance(node, ast.ImportFrom):
-                    if node.module == "math_harness" or (
-                        node.level == 1 and not node.module
-                    ):
-                        edges.update((path.stem, a.name) for a in node.names)
-                    elif node.level == 1 or (node.module or "").startswith(
-                        "math_harness."
-                    ):
-                        edges.add((path.stem, node.module.split(".")[-1]))
-                elif isinstance(node, ast.Import):
-                    edges.update(
-                        (path.stem, a.name.split(".")[1])
-                        for a in node.names
-                        if a.name.startswith("math_harness.")
-                    )
-        self.assertFalse(edges.intersection((b, a) for a, b in edges))
+        metrics = compare_phases.current()
+        self.assertEqual(metrics["mutual_pairs"], [])
+        self.assertLessEqual(metrics["director_dependencies"], 16)
+        self.assertLess(metrics["largest"], 900)
+
+    def test_dispatch_comparison_checks_each_scenario(self):
+        row = dict(
+            status="prior",
+            steps=["screen", "before"],
+            launches=2,
+            cache_hits=0,
+            new_prompt_bytes=80,
+        )
+        before = dict(one=row, two=row)
+        self.assertEqual(
+            compare_phases.dispatch(before, before)["after"]["launches"], 4
+        )
+        for key, value in (
+            ("status", "clear"),
+            ("steps", ["screen", "branch0"]),
+            ("cache_hits", 1),
+            ("launches", 3),
+            ("new_prompt_bytes", 81),
+        ):
+            after = dict(
+                one=dict(row, **{key: value}), two=dict(row, new_prompt_bytes=50)
+            )
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "one"):
+                compare_phases.dispatch(before, after)
+
+    def test_matching_compatibility(self):
+        from math_harness import matching, novelty
+
+        for name in (
+            "plan",
+            "target_plan",
+            "classify",
+            "hit",
+            "scoped",
+            "discovery_plan",
+        ):
+            self.assertIs(getattr(matching, name), getattr(novelty, name))

@@ -104,6 +104,8 @@ Replace `--plan` with `--live` to run it. After five attempts, a search limit of
 
 ## Research workflow
 
+The [Phase 9 comparison](docs/verification.md#phase-9-comparison) measures the effect of simplifying the harness on scripted launches, prompt sizes, classification and routing. It includes an offline command for repeating the checks.
+
 When a job stops, read the [stop diagnosis](docs/supervision.md#stop-diagnosis) in its performance report. It identifies the stage, reason, spend and evidence available for inspection. You can regenerate it offline for older jobs with `python3 -B harness.py --root "$ROOT" --report "$NAME"`.
 
 The [investigation lifecycle](docs/verification.md#investigation-lifecycle) links each decision to the evidence required for the next stage. Fixed requests, automatic discovery and pinned resumes share the same proof search and handoff checks. See [saved investigation state](docs/running.md#saved-investigation-state) for the capability manifest, original evidence and restart rules.

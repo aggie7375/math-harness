@@ -214,8 +214,10 @@ test_skip_and_solve_request_comparison (tests.test_optimization.Optimization.tes
 test_strategy_abstention (tests.test_optimization.Optimization.test_strategy_abstention) ... ok
 test_changed_approval_blocks_handoff (tests.test_orchestration.Orchestration.test_changed_approval_blocks_handoff) ... ok
 test_changed_target_stops_before_search (tests.test_orchestration.Orchestration.test_changed_target_stops_before_search) ... ok
+test_dispatch_comparison_checks_each_scenario (tests.test_orchestration.Orchestration.test_dispatch_comparison_checks_each_scenario) ... ok
 test_legacy_prompt_and_replay (tests.test_orchestration.Orchestration.test_legacy_prompt_and_replay) ... ok
 test_lifecycle (tests.test_orchestration.Orchestration.test_lifecycle) ... ok
+test_matching_compatibility (tests.test_orchestration.Orchestration.test_matching_compatibility) ... ok
 test_no_mutual_package_imports (tests.test_orchestration.Orchestration.test_no_mutual_package_imports) ... ok
 test_reject_invalid_fresh_and_cached_response (tests.test_orchestration.Orchestration.test_reject_invalid_fresh_and_cached_response) ... ok
 test_changed_plan_and_receipt_identity (tests.test_persistence.Persistence.test_changed_plan_and_receipt_identity) ... ok
@@ -358,6 +360,6 @@ test_reviewer_uncertainty_is_not_a_format_error (tests.test_verification.Verific
 test_source_must_address_same_question_before_review (tests.test_verification.Verification.test_source_must_address_same_question_before_review) ... ok
 
 ----------------------------------------------------------------------
-Ran 357 tests in 34.804s
+Ran 359 tests in 35.350s
 
 OK

@@ -45,7 +45,7 @@ python3 -B harness.py --preflight --topic "Erdős Problem #1082(i), distinct dis
 
 ## Clearance and replay
 
-1. The [query planner](../math_harness/novelty.py) identifies the target and generates bounded public searches. [Source references](../math_harness/sources.py) keep publication, version, locator, question number, subpart and statement distinct. The exact statement stays local to the harness and its workers.
+1. The [query planner and classifier](../math_harness/matching.py) identify the target, construct bounded queries and assess individual hits locally. The [retrieval code](../math_harness/novelty.py) runs the searches and ranks the evidence. [Source references](../math_harness/sources.py) keep publication, version, locator, question number, subpart and statement distinct. The exact statement stays local to the harness and its workers.
 2. The registry screen classifies claims, groups aliases and ranks leads. A Zenodo record and its DOI can share a key. Different DOIs with identical titles stay separate. A matching citation can prompt a comparison but cannot establish mathematical equivalence.
 3. A reviewer receives public evidence and applicable local knowledge. New screens list targeted fallback queries for unresolved domains. On a refresh the reviewer checks the primary source and the actual draft independently.
 4. [The clearance decision](../math_harness/literature.py) combines the public screen, independent verdict, supplied evidence, scope comparisons and required domain searches. An automatic veto prevents a review launch. A missing fallback blocks a proposed clearance. A successful review allows the investigation to proceed without certifying novelty.

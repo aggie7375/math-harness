@@ -6,7 +6,7 @@ from itertools import combinations
 from pathlib import Path
 from statistics import mean
 
-from math_harness import novelty, outcomes, profiles
+from math_harness import matching, outcomes, profiles
 from math_harness.runtime import digest, encode
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -74,9 +74,11 @@ def challenge(path=None):
             raise ValueError("Duplicate novelty benchmark case")
         ids.add(c["id"])
         inputs.add(key)
-        spec = novelty.scoped(novelty.plan(c["topic"]), c.get("statement", c["topic"]))
-        hit = novelty.classify(
-            novelty.hit(c["title"], url, c.get("text", ""), ""), spec
+        spec = matching.scoped(
+            matching.plan(c["topic"]), c.get("statement", c["topic"])
+        )
+        hit = matching.classify(
+            matching.hit(c["title"], url, c.get("text", ""), ""), spec
         )
         result = ("t" if hit["flagged"] == c["flag"] else "f") + (
             "p" if hit["flagged"] else "n"

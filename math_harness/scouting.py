@@ -3,7 +3,7 @@
 import re
 from urllib.parse import urlsplit
 
-from math_harness import novelty, profiles
+from math_harness import matching, profiles
 from math_harness.roles import schema
 from math_harness.targets import identity as identity
 
@@ -332,13 +332,13 @@ def diagnose(role, data, inputs):
     if fixed and report["accepted"] and data["candidates"]:
         wanted = inputs.get("locator", {})
         c = data["candidates"][0]
-        found = novelty.plan(c["identity"] + " " + c["primary"])
+        found = matching.plan(c["identity"] + " " + c["primary"])
         expected = wanted.get("identifier", "").casefold()
         actual = found["identifier"].casefold()
         part = wanted.get("part")
         wrong_part = part and (
             found.get("part") != part
-            or novelty.plan(c["statement"]).get("part", part) != part
+            or matching.plan(c["statement"]).get("part", part) != part
         )
         if (
             wrong_part

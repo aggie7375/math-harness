@@ -1,5 +1,7 @@
 """Live strategy selection from recorded ratings."""
 
+from math_harness import lab, structures
+from math_harness.common import digest, encode
 from math_harness.roles import STRATEGIES
 
 
@@ -38,3 +40,33 @@ def order(rows, count):
     return (result + [x for x in baseline if x[0] not in [s for s, v in result]])[
         :count
     ]
+
+
+def check_blind(run, routes):
+    """Check both proposed and restored routes before any blind work."""
+    primary = run.route("worker", routes[0][0])
+    blind = run.route("worker", "blind")
+    if all(primary.get(k) == blind.get(k) for k in ("model", "command")):
+        raise ValueError("Blind route must have a different model or executable")
+
+
+def build_plan(run, frozen):
+    cfg = run.cfg
+    routes = policy(run.store, cfg.area, cfg.strategies)
+    memory = run.store.recall(frozen["statement"], run.name)
+    tools = lab.available()
+    plan = dict(
+        routes=routes,
+        memory=memory,
+        tools=tools,
+        recipe_policy=run.policies["recipe_policy"],
+    )
+    if cfg.lean_modules:
+        plan["helper_redesign"] = True
+    if run.coordinated:
+        plan["search_policy"] = run.policies["search_policy"]
+        plan["structure"] = structures.recognize(frozen["statement"], tools)
+    if run.versioned:
+        plan["target"] = frozen
+        plan["sha256"] = digest(encode(plan))
+    return plan
