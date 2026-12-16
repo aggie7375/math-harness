@@ -22,7 +22,7 @@ from math_harness import (
 from math_harness.director import Config, Run
 from math_harness.runtime import BudgetExhausted, Pause, Store, write
 from tests.test_discovery import assessment, lead
-from tests.test_profiles import MODEL, answer, candidate, scout
+from tests.test_profiles import MODEL, answer, candidate, priority, scout
 
 
 class Automatic(unittest.TestCase):
@@ -73,7 +73,7 @@ class Automatic(unittest.TestCase):
             )
         if role == "priority":
             return dict(
-                fixture.respond(role, role),
+                priority(),
                 decision=self.verdicts.pop(0) if self.verdicts else "clear",
             )
         if role == "worker":

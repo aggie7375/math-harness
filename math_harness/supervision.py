@@ -143,6 +143,11 @@ def describe(folder, parent, export, prior):
                 reviewer=item["reviewer_decision"],
                 decision=item["decision"],
                 blocker=item.get("blocker"),
+                **(
+                    {"classification": item["classification"]}
+                    if "classification" in item
+                    else {}
+                ),
             )
             for step, item in report["retrieval"]["clearance"].items()
         },

@@ -48,7 +48,9 @@ The distinction between a proof and a plausible idea matters. A brief that deriv
 
 ## Keep attempts independent
 
-One initial root receives the attack brief. Other roots start from the frozen target and their own assignments. They may receive formal or independently assessed prerequisite statements and local test results. Their first prompts omit the proposed proof, historical notes, previous objections and other branches' deductions. Later attempts can use screened evidence. Inspect `proofs.json` for actual brief recipients. Workers using different prompts can still share assumptions or use the same model.
+In new profiled investigations, one or more opening solvers work from the frozen target, assigned approach and target-derived tools or experiments. Their prompts exclude the candidate lead, historical notes, proposed proofs, reviewer findings and other branches’ deductions. A guided solver can receive the attack brief when another solver opens independently. If only one worker fits, its opening is independent. Later attempts may use screened evidence. Inspect `obligations.json` for the assignments and `proofs.json` for brief recipients, including the initial reviewer.
+
+Independence here concerns the first prompt. A shared model can still produce similar reasoning. The explicit `--blind` option retains its separate route requirement and isolation across attempts. The scheduler never adds a worker or changes the model to meet the opening rule.
 
 An explicit `--blind` route stays isolated through follow-ups. Its mathematical content is excluded from the shared obligation graph. The original packets remain available for audit. The referee and checker still evaluate the same draft independently.
 

@@ -8,6 +8,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Candidate and source review | Erey Question 4.1, implicit versus explicit prior answers, missing evidence, replay, candidate isolation and single-worker openings | [Source review tests](../tests/test_implications.py) |
 | Public passages | Late Problem 58 disclosure, duplicate aliases, version conflicts, missing comparisons, sibling subparts and unchanged review limits | [Passage tests](../tests/test_passages.py) and [bounded renewals](../tests/test_continuation.py) |
 | Reporting | Shared costs and stop reasons, missing ledgers, stale diagnoses, damaged receipt fallback, evaluation redaction and live import boundaries | [Reporting tests](../tests/test_reporting.py) |
 | Literature pipeline | Version and subpart identity, identical titles, equivalent queries, conflicting cache hits, historical policies, fallback enforcement and tamper detection | [Clearance tests](../tests/test_clearance.py) |

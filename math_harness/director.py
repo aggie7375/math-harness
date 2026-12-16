@@ -199,6 +199,8 @@ class Run:
         self.stage = "selected"
         self.clearance = None
         self.selected = targets.freeze(target)
+        if self.source_review:
+            self.candidate_lead = targets.candidate_lead(target, self.selection)
         return self.selected.copy()
 
     def screen_candidate(self, step, frozen, *, restored=False):

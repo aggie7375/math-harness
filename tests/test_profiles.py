@@ -41,6 +41,28 @@ def scout(*items, scope="discovery"):
     )
 
 
+def priority():
+    return dict(
+        fixture.respond("before", "priority"),
+        source_review=dict(
+            classification="no_match",
+            primary_status="checked",
+            primary_locator="Training exercise, section 1",
+            source_check="The fictional source only poses the question.",
+            candidate_check="No supplied result implies the proposed construction.",
+            missing_step="none",
+        ),
+        assessment=dict(
+            coverage="none",
+            covered="none",
+            remaining="Full question",
+            conflicts="none",
+            comparisons=[],
+            additional=[],
+        ),
+    )
+
+
 def answer(
     state="partial", deduction="none", obstacle="factorization", label="blocked"
 ):
@@ -80,6 +102,8 @@ class ProfileTests(unittest.TestCase):
         if role == "worker":
             self.assertIn("deduction", schema["required"])
             return self.worker(data)
+        if role == "priority" and "source_review" in schema["properties"]:
+            return priority()
         return fixture.respond(role, role)
 
     def cli(self, *args):

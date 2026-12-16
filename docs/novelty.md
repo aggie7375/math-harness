@@ -4,6 +4,28 @@
 
 Run [the labeled novelty benchmark](evaluation.md#check-novelty-classification) offline to inspect false positives and missed prior claims.
 
+## Checking a proposed solution
+
+New profiled investigations include the assessor’s attack, rationale and impact for the specific candidate in `prior_evidence.candidate_lead`. An automatic round can review several candidates. Each reviewer sees only the matching proposal, kept separate from the exact target and the list of public results. The lead is unverified and cannot establish priority. The registry query planner uses public question metadata. Reviewers must keep private drafts and leads out of search queries.
+
+The initial reviewer checks earlier sections of the original source, including definitions, formulas, examples and cited results. The reviewer records a locator, the scope of the results and how the proposed construction fits or fails their hypotheses. A missing or incomplete check blocks clearance. Renewals and final review repeat the source check independently. The final reviewer receives the draft claim and scope without the assessment lead.
+
+| Classification | Meaning and effect |
+|---|---|
+| `explicit_resolution` | A public source directly answers the question. Report `prior`. |
+| `immediate_consequence` | A direct substitution or combination of existing results settles the whole question. Report `prior` even when nobody explicitly names the question. |
+| `possible_new_application` | A substantive mathematical step remains. Describe that step before clearance can be considered. This label makes no priority claim. |
+| `no_match` | The reviewer found no applicable resolution. The usual checks still apply. |
+| `unresolved` | Material uncertainty blocks clearance. |
+
+A conflicting recommendation of `clear` becomes `uncertain`. The extra check can veto clearance and cannot overturn a prior claim, conflict, missing comparison, failed fallback or duplicate. The reviewer supplies the mathematical judgment. The software validates required fields and consistency but cannot certify that the literature search was exhaustive.
+
+### Erey Question 4.1
+
+[Erey’s question on page 8](https://arxiv.org/pdf/2104.00600v1#page=8) asks about a strict increase in average domination order after deleting a non-pendant edge. The proposed witness is the four-vertex path. [Page 3](https://arxiv.org/pdf/2104.00600v1#page=3) gives a formula for graphs constructed by attaching leaves. Attach one leaf to each vertex of a single edge to get the path. Start instead from two isolated vertices to get the graph after deletion. Both averages are 8/3. The formula implies the counterexample even though it uses different terminology. The [scripted regression](../tests/test_implications.py) checks that this comparison can stop the candidate before any proof worker starts.
+
+Check `--summary` under `sections.literature` for each classification and effective decision. Inspect `performance.md` and the reviewer’s `source_review` for the reasoning. The job manifest records `capabilities.source_review=1`. Older investigations keep their saved review contracts and decisions. The new check uses the existing reviewer call and can increase prompt and response length. All context and spending guards still apply.
+
 ## Check a public question before using a model
 
 ```sh
@@ -93,7 +115,7 @@ The goal is to decide whether a target merits solver time. The scout checks the 
 | A result covers a particular family, assumes an extra hypothesis or holds only beyond a cutoff | Identify the remaining cases. Check whether multiple results cover the whole target together. If a meaningful gap remains and no other blocker exists, `clear` allows the investigation to continue. |
 | The scope is ambiguous or a potentially decisive reference is missing | Use available local text or look up the relevant theorem statement. If the ambiguity still matters, return `uncertain`. |
 
-The automated `scope_hint` field helps prioritize comparisons. It cannot decide mathematical implication. A counterexample within a small range can refute a universal claim even though a proof for that same range leaves other cases open. After clearance, each non-blind root solver receives a short account of prior claims and remaining cases. Solvers must justify any result they use and cover the full target.
+The automated `scope_hint` field helps prioritize comparisons. It cannot decide mathematical implication. A counterexample within a small range can refute a universal claim even though a proof for that same range leaves other cases open. After clearance, guided solvers can receive prior claims and remaining cases. [Independent opening attempts](proof-search.md) omit the reviewer’s findings. Solvers must justify any result they use and cover the full target.
 
 ## When the checks run
 

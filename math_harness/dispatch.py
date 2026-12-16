@@ -49,6 +49,15 @@ def validate_response(run, request: Request, data):
         assessment = data.pop("assessment")
         if not request.revised:
             literature.validate(assessment)
+    if (
+        request.structured
+        and inputs["prior_evidence"].get("source_review") == 1
+        and isinstance(data, dict)
+    ):
+        data = dict(data)
+        data.pop(
+            "source_review", None
+        )  # Validate in the gate and retain failed checks.
     if request.extras and isinstance(data, dict):
         if any(
             k in data and (not isinstance(data[k], str) or not data[k].strip())

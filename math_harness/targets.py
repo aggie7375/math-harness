@@ -11,6 +11,19 @@ def freeze(target):
     return {k: target[k] for k in ("identity", "statement", "primary")}
 
 
+def candidate_lead(target, selection):
+    """Only the candidate being screened, even before automatic selection commits."""
+    rationale = next(
+        (
+            row["rationale"]
+            for row in (selection or {}).get("ranking", [])
+            if row["identity"] == target["identity"]
+        ),
+        "",
+    )
+    return dict(attack=target["attack"], rationale=rationale, impact=target["impact"])
+
+
 def ledger_path(run, key):
     from math_harness.runtime import digest
 

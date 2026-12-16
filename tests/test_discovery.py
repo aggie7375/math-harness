@@ -12,7 +12,7 @@ from unittest.mock import patch
 from math_harness import costs, discovery, fixture, meter, novelty, scouting
 from math_harness.director import Config, Run
 from math_harness.runtime import Pause, write
-from tests.test_profiles import MODEL, answer, candidate, scout
+from tests.test_profiles import MODEL, answer, candidate, priority, scout
 
 
 def lead(key="training#1"):
@@ -70,7 +70,7 @@ class Discovery(unittest.TestCase):
             (prior,) = data["prior_evidence"]["results"]
             self.assertEqual(prior["statement"], "Part (ii) was disproved.")
             return dict(
-                fixture.respond(role, role),
+                priority(),
                 assessment=dict(
                     coverage="none",
                     covered="none",
@@ -86,6 +86,8 @@ class Discovery(unittest.TestCase):
                     additional=[],
                 ),
             )
+        if role == "priority":
+            return priority()
         return fixture.respond(role, role)
 
     def job(self, name="a", topic="open questions", **kwargs):

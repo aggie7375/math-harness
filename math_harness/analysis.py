@@ -212,6 +212,8 @@ def retrieval(folder, packets, rows, *, observed=None):
             packet["output"], evidence, inputs.get("public_search"), result
         )
         decisions[step]["reviewer_decision"] = packet["output"]["decision"]
+        if review := audit.get("source_review"):
+            decisions[step]["classification"] = review["classification"]
         if audit.get("blocker"):
             decisions[step]["blocker"] = audit["blocker"]
         elif result["decision"] == "uncertain":

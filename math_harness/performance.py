@@ -136,6 +136,13 @@ def render(folder, report, parts, trace, config, *, archive=None):
                 f"- {step} · {item['decision']} · result IDs {', '.join(item['ids']) or 'none'} · {item['omitted']} omitted · {item['changes']} new or changed hits since intake"
             )
             if audit := item.get("comparison_audit"):
+                if review := audit.get("source_review"):
+                    lines += [
+                        f"  - Classification — {review['classification']}",
+                        f"  - Primary source ({review['primary_status']}) — {review['primary_locator']} · {review['source_check']}",
+                        f"  - Candidate check — {review['candidate_check']}",
+                        f"  - Missing step — {review['missing_step']}",
+                    ]
                 if audit.get("grounded_public") or audit.get("recovered_public"):
                     lines.append(
                         f"  - Public passages addressed {len(audit.get('grounded_public', []))} · comparisons recovered locally {len(audit.get('recovered_public', []))}"

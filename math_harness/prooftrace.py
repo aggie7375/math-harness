@@ -170,7 +170,8 @@ def build(folder, rows, *, pending=None):
                             recipients=[],
                         ),
                     )
-        if brief := context.get("attack_brief"):
+        lead = context.get("prior_evidence", {}).get("candidate_lead", {})
+        if brief := context.get("attack_brief") or lead.get("attack"):
             key = digest(brief)
             entry["brief_hash"] = key
             if key in briefs:

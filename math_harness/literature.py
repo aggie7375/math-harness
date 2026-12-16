@@ -5,6 +5,7 @@ import re
 from collections import Counter
 
 from math_harness import (
+    implications,
     knowledge,
     novelty,
     passages,
@@ -209,6 +210,12 @@ def normalize(assessment, required, audit):
 
 
 def gate(result, evidence, *, audit=None):
+    if "source_review" in evidence and (
+        type(evidence["source_review"]) is not int
+        or evidence["source_review"] != 1
+        or evidence.get("comparison_policy") not in (2, 3)
+    ):
+        raise ValueError("Unknown source review policy")
     if "comparison_policy" not in evidence:
         return scope_gate(result, evidence, audit=audit)
     if evidence["comparison_policy"] not in (2, 3):
@@ -237,6 +244,8 @@ def gate(result, evidence, *, audit=None):
             assessment = normalize(supplied, required, audit)
             result = dict(result, assessment=assessment)
         checked = scope_gate(result, evidence, audit=audit)
+        if evidence.get("source_review") == 1:
+            checked = implications.check(checked, audit)
     except ValueError as exc:
         audit.update(error=str(exc), blocker="format")
         checked = {k: v for k, v in result.items() if k != "assessment"}
@@ -422,12 +431,29 @@ def bounded_renewal(run, frozen):
         run.renewals[stage["search"]] = scope
 
 
+def review_binding(step, target, report, lead):
+    fields = [step, target, report]
+    if lead is not None:
+        fields.append(lead)
+    return digest(encode(fields))
+
+
 def prepare(run, step, target, report):
     path = run.dir / f"literature-{step}.json"
-    binding = digest(encode([step, target, report]))
+    lead = None
+    if getattr(run, "source_review", False) and step.startswith("before"):
+        if target != run.selected:
+            raise Pause("Mismatched source review target")
+        lead = run.candidate_lead
+    binding = review_binding(step, target, report, lead)
     if path.exists():
         body = read(run.dir, step)
-        if body["binding"] != binding:
+        if (
+            body["binding"] != binding
+            or body["evidence"].get("candidate_lead") != lead
+            or body["evidence"].get("source_review", 0)
+            != int(getattr(run, "source_review", False))
+        ):
             raise Pause("Changed literature inputs")
         return body["evidence"]
     if (run.dir / (step + ".json")).exists():
@@ -445,6 +471,10 @@ def prepare(run, step, target, report):
     if step.startswith("before") and target["identity"] in run.partial_results:
         evidence["scout_claims"] = run.partial_results[target["identity"]]
     evidence["comparison_policy"] = 3 if modern else 2
+    if getattr(run, "source_review", False):
+        evidence["source_review"] = 1
+        if lead is not None:
+            evidence["candidate_lead"] = lead
     for url in supplemental(run, step):
         evidence["results"].append(
             dict(
@@ -677,12 +707,20 @@ def replay(folder, step, packet, data, *, audit=None):
             or public["decision"] != report["decision"]
         ):
             raise ValueError("Changed public evidence for " + step)
+    policy = prooftrace.read(folder, "run").get("capabilities", {}).get("source_review")
+    if policy != (evidence or {}).get("source_review"):
+        raise ValueError("Changed source review policy for " + step)
+    if policy and step.startswith("before") and not evidence.get("candidate_lead"):
+        raise ValueError("Missing candidate lead for " + step)
     if evidence is not None or (folder / f"literature-{step}.json").exists():
         body = read(folder, step)
         if (
             body["evidence"] != evidence
             or body["target"] != data.get("target")
-            or body["binding"] != digest(encode([step, data["target"], report]))
+            or body["binding"]
+            != review_binding(
+                step, data["target"], report, body["evidence"].get("candidate_lead")
+            )
         ):
             raise ValueError("Changed prior evidence for " + step)
     return decide(

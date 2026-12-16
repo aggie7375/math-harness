@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from math_harness import (
     deductions,
     discovery,
+    implications,
     literature,
     novelty,
     planning,
@@ -149,6 +150,11 @@ def prepare(run, step, role, route, inputs):
                 contract["properties"],
                 assessment=literature.SCHEMA_V2 if revised else literature.SCHEMA,
             )
+        )
+    if structured and inputs["prior_evidence"].get("source_review") == 1:
+        instructions += "\n" + implications.GUIDE
+        contract = profiles.obj(
+            dict(contract["properties"], source_review=implications.SCHEMA)
         )
     if role in (
         "synthesis",

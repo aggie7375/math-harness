@@ -144,6 +144,10 @@ class Planner:
         }
 
     def allocate(self, batch):
+        # Admission can reduce even a multi-route plan to one opening worker.
+        # Keep that attempt independent without changing its route or budget.
+        if self.tree.r.source_review and not self.tree.total and len(batch) == 1:
+            self.guided = None
         supported = self.supported()
         for n in batch:
             key = n["id"]
@@ -194,6 +198,26 @@ class Planner:
         if n["strategy"] in ("counter", "experiment"):
             context["method"] = FALSIFY
         if key.startswith("blind"):
+            return
+        if self.independent(n) and self.tree.r.source_review:
+            # Start from the statement and target-derived tools only. Future
+            # optional context fields must opt in to this independent opening.
+            keep = {
+                "target",
+                "assignment",
+                "approach",
+                "dependencies",
+                "previous",
+                "experiments",
+                "remaining",
+                "recipes",
+                "avoid",
+                "method",
+                "preferred_recipe",
+            }
+            for field in context.keys() - keep:
+                del context[field]
+            context["approach"] += " Derive a route independently from the target."
             return
         if self.independent(n):
             for field in (
