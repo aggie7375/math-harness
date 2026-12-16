@@ -127,6 +127,13 @@ def validate_job(folder, config, report, trace, packets, pause, status, draft, g
             not isinstance(status.get("lean"), dict) or not status["lean"]
         ):
             raise ValueError("Missing Lean handoff receipt")
+        for step in status["evidence"]:
+            if (
+                step.startswith("renew-")
+                and report["retrieval"]["clearance"].get(step, {}).get("decision")
+                != "clear"
+            ):
+                raise ValueError("Literature renewal did not clear")
         for name in ("before", "refresh"):
             review = report["retrieval"]["clearance"].get(
                 selected["reviews"][name]["step"]

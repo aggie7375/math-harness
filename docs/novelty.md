@@ -50,7 +50,7 @@ python3 -B harness.py --preflight --topic "Erdős Problem #1082(i), distinct dis
 3. A reviewer receives public evidence and applicable local knowledge. New screens list targeted fallback queries for unresolved domains. On a refresh the reviewer checks the primary source and the actual draft independently.
 4. [The clearance decision](../math_harness/literature.py) combines the public screen, independent verdict, supplied evidence, scope comparisons and required domain searches. An automatic veto prevents a review launch. A missing fallback blocks a proposed clearance. A successful review allows the investigation to proceed without certifying novelty.
 
-Initial review, final refresh and open-ended renewal use this decision. Continuation, restored checkpoints, handoff validation and reporting replay the saved evidence. Replay checks the original prompt and receipt bindings where available. It leaves the historical policy in force. See [historical comparisons](evaluation.md#historical-literature-decisions) for the separate newer-policy result.
+Initial review, final refresh and both forms of renewal use this decision. Continuation, restored checkpoints, handoff validation and reporting replay the saved evidence. Replay checks the original prompt and receipt bindings where available. It leaves the historical policy in force. See [historical comparisons](evaluation.md#historical-literature-decisions) for the separate newer-policy result.
 
 ## Interpret the decision
 
@@ -75,6 +75,14 @@ When the reviewer proposes clearance, inspect the [comparison audit](knowledge.m
 
 A claim can be wrong, withdrawn, partial or about a different version. The automated screen cannot certify an open problem. It does not assign `prior` from a keyword match. Verify the original question in its dated source. Check for later corrections.
 
+## Targeted passages
+
+New screens use `inline_policy=4`. The [passage selector](../math_harness/passages.py) looks for the requested locator and subpart in the returned text before shortening it. It favors nearby source identifiers and statements of results over index entries. Neighboring numbered questions bound the local context. A failed argument, withdrawal, correction or vacuous counterexample warrants careful comparison. Publication, public disclosure, proof correctness and formal verification are separate questions.
+
+The receipt records a body hash, offset and excerpts for focused hits. A close public match with a disclosure, explicit source ID or missing body can require a `public:<digest>` comparison. The digest uses the publication including version and fragment, target locator and subpart. Registry aliases can share an ID. Inspect `public_search.leads[].evidence_id` and [the comparison audit](knowledge.md#literature-comparisons). Required passages take the first available lead slots. A material omission beyond the prompt or ranking limit blocks clearance.
+
+A fresh review receives changes, source links and persistent gaps without the previous reviewer's scope conclusions. It must address the target passage again. The controller checks for overlapping phrases or terms after excluding bibliographic identifiers. This heuristic can reject a paraphrase or miss a misleading interpretation. The reviewer must check dates, retrieval gaps, mathematical scope, exceptions and joint coverage. Unresolved material evidence requires `uncertain`. No additional reviewer or search allowance is enabled by default.
+
 ## Review by abstract
 
 The goal is to decide whether a target merits solver time. The scout checks the original problem statement. For later work, the reviewer compares abstracts and repository claims with that exact statement.
@@ -95,7 +103,7 @@ The automated `scope_hint` field helps prioritize comparisons. It cannot decide 
 4. If the initial reviewer finds prior work, insufficient evidence or a duplicate, automatic discovery tries the next eligible candidate. A specific request stays fixed.
 5. A candidate that passes mathematical review receives a fresh check before handoff. A new conflict stops the handoff.
 
-The run folder contains `novelty-topic.json`, `novelty-before.json` and `novelty-refresh.json` for the stages that performed searches. Each includes dated queries, response counts or errors, available abstracts, ranked leads and source links. Resuming the campaign checks the stored report digest and reuses the report for up to four hours. For bounded investigations start a new campaign after a coverage failure, expiry or change of screening format. In `--until-solved` mode, a pinned target keeps its selection history. Before new proof work with expired clearance, the director repeats the public screen and literature review on that target. Numbered `renew-N.json` reports record reviewer decisions. Renewals bypass the shared public cache, consume investigation resources and retain fallback requirements. A conflict or unresolved gap stops the search. Final refresh remains independent. The standalone command always performs a new search.
+The run folder contains `novelty-topic.json`, `novelty-before.json` and `novelty-refresh.json` for the stages that performed searches. Each includes dated queries, response counts or errors, available abstracts, ranked leads and source links. Resuming the campaign checks the stored report digest and reuses the report for up to four hours. For an expired bounded partial search with a sealed plan, [renew clearance](running.md) with `--continue NAME --renew-clearance`. A terminal coverage failure requires a new authorized investigation. In `--until-solved` mode, a pinned target keeps its selection history. Before new proof work with expired clearance, the director repeats the public screen and literature review on that target. Numbered `renew-N.json` reports record reviewer decisions. Renewals bypass the shared public cache, consume investigation resources and retain fallback requirements. A conflict or unresolved gap stops the search. Final refresh remains independent. The standalone command always performs a new search.
 
 ## Query reuse and freshness
 
@@ -120,11 +128,11 @@ Query receipts include the service, normalized query hash, result count, size of
 | [DataCite](https://commons.datacite.org/) | Up to 15 DOI registrations and descriptions |
 | [GitHub](https://docs.github.com/en/rest/search/search) | Up to 10 public repository matches including README search and 10 issues or pull requests |
 
-Scholarly services get up to three queries per pass. GitHub gets up to two per endpoint. The report retains the top 20 leads and groups repeated scholarly titles. Up to five relevant leads go to the scout or reviewer. The scout receives up to 500 characters per abstract and the reviewer receives up to 1,800, retaining both ends of longer abstracts. Truncated abstracts are marked. The searches can miss recent, private or unindexed results.
+Scholarly services get up to three queries per pass. GitHub gets up to two per endpoint. The report retains the top 20 leads and groups publication aliases. Up to five relevant leads go to the scout or reviewer. The scout receives up to 500 characters per abstract and the reviewer receives up to 1,800, centering focused excerpts near the match and otherwise retaining both ends of longer abstracts. Truncated abstracts are marked. The searches can miss recent, private or unindexed results.
 
 ### Zenodo papers
 
-The detector follows DataCite version links and uses Zenodo’s own version history when needed. It tries the record API, JSON export and DataCite DOI metadata in sequence. When an abstract gives enough information, the receipt records `pdf_skipped`. When the abstract is missing or vague, the detector can retrieve a public PDF. It tries the file API and then the public file URL, checks the file size, PDF markers and any listed checksum, and records a SHA-256 digest. The harness accepts one PDF per deposit up to 4 MB. It constructs download URLs on Zenodo and ignores arbitrary links in metadata.
+The detector follows DataCite version links and uses Zenodo’s own version history when needed. It tries the record API, JSON export and DataCite DOI metadata in sequence. When an abstract gives enough information, the receipt records `pdf_skipped`. When the abstract is missing or vague, the detector can retrieve a public PDF. It tries the file API and then the public file URL, checks the file size, PDF markers and any listed checksum, and records a SHA-256 digest. The harness accepts one document per deposit. It prefers a public UTF-8 research log named `ATTEMPTS.md`, `RESULTS.md` or `RESEARCH.md` up to 64,000 bytes when available. Otherwise it can use a PDF up to 4 MB. It constructs download URLs on Zenodo and ignores arbitrary links in metadata.
 
 Install the optional reader in the environment used for the harness to include short excerpts from the opening pages.
 

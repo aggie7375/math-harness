@@ -169,13 +169,22 @@ def read_deposit(number, fetch, deadline=None, metadata_only=None):
     if not isinstance(files, list):
         log["error"] = "file list unavailable"
         return log, data
+    # Only plain text attached to this exact deposit, never arbitrary outbound links.
+    logs = {"attempts.md", "results.md", "research.md"}
+    files.sort(
+        key=lambda file: (
+            str(file.get("key") or file.get("filename")).lower() not in logs
+            if isinstance(file, dict)
+            else True
+        )
+    )
     for file in files:
         if not isinstance(file, dict):
             continue
         name = file.get("key") or file.get("filename")
         if (
             not isinstance(name, str)
-            or not name.lower().endswith(".pdf")
+            or (not name.lower().endswith(".pdf") and name.lower() not in logs)
             or len(name) > 250
         ):
             continue
@@ -189,13 +198,15 @@ def read_deposit(number, fetch, deadline=None, metadata_only=None):
             continue
         if type(file.get("size")) is not int or not 0 < file["size"] <= 4_000_000:
             continue
+        plain = name.lower() in logs
+        if plain and file["size"] > 64000:
+            continue
         key = quote(name, safe="")
 
         def verify(raw):
-            if (
-                len(raw) != file["size"]
-                or not raw.startswith(b"%PDF-")
-                or b"%%EOF" not in raw[-2048:]
+            if len(raw) != file["size"] or (
+                not plain
+                and (not raw.startswith(b"%PDF-") or b"%%EOF" not in raw[-2048:])
             ):
                 raise ValueError("invalid PDF")
             if checksum := file.get("checksum"):
@@ -216,6 +227,11 @@ def read_deposit(number, fetch, deadline=None, metadata_only=None):
             if raw is None:
                 continue
             pdf = dict(url=url, bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+            if plain:
+                log["document"] = dict(
+                    pdf, name=name, excerpt=raw.decode("utf-8", "replace")
+                )
+                return log, data
             log["pdf"] = pdf
             excerpt = (
                 read_excerpt(raw)

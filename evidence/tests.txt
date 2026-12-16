@@ -19,12 +19,15 @@ test_reordered_conjunctions_and_revision_change (tests.test_clearance.Clearance.
 test_same_title_different_doi_and_versions (tests.test_clearance.Clearance.test_same_title_different_doi_and_versions) ... ok
 test_version_change_prevents_topic_reuse (tests.test_clearance.Clearance.test_version_change_prevents_topic_reuse) ... ok
 test_candidate_still_requires_fresh_final_review (tests.test_continuation.ContinuationTests.test_candidate_still_requires_fresh_final_review) ... ok
+test_expired_renewal (tests.test_continuation.ContinuationTests.test_expired_renewal) ... ok
 test_meter_persists_on_interruption (tests.test_continuation.ContinuationTests.test_meter_persists_on_interruption) ... ok
 test_missing_historical_batch_never_redispatched (tests.test_continuation.ContinuationTests.test_missing_historical_batch_never_redispatched) ... ok
 test_refuse_changed_configuration_and_invalid_limits (tests.test_continuation.ContinuationTests.test_refuse_changed_configuration_and_invalid_limits) ... ok
 test_replay_extension_and_repeated_limits (tests.test_continuation.ContinuationTests.test_replay_extension_and_repeated_limits) ... ok
 test_require_fresh_intact_review (tests.test_continuation.ContinuationTests.test_require_fresh_intact_review) ... ok
 test_resume_interrupted_search_preserves_charges (tests.test_continuation.ContinuationTests.test_resume_interrupted_search_preserves_charges) ... ok
+test_second_renewal_and_final_refresh (tests.test_continuation.ContinuationTests.test_second_renewal_and_final_refresh) ... ok
+test_uncertain_renewal_stops_before_solver (tests.test_continuation.ContinuationTests.test_uncertain_renewal_stops_before_solver) ... ok
 test_exact_polynomials (tests.test_coordination.Checks.test_exact_polynomials) ... ok
 test_method_checks (tests.test_coordination.Checks.test_method_checks) ... ok
 test_repeated_web_actions_preserve_purpose (tests.test_coordination.Checks.test_repeated_web_actions_preserve_purpose) ... ok
@@ -220,6 +223,13 @@ test_lifecycle (tests.test_orchestration.Orchestration.test_lifecycle) ... ok
 test_matching_compatibility (tests.test_orchestration.Orchestration.test_matching_compatibility) ... ok
 test_no_mutual_package_imports (tests.test_orchestration.Orchestration.test_no_mutual_package_imports) ... ok
 test_reject_invalid_fresh_and_cached_response (tests.test_orchestration.Orchestration.test_reject_invalid_fresh_and_cached_response) ... ok
+test_deposit_log (tests.test_passages.Passages.test_deposit_log) ... ok
+test_late_passage_and_doi_alias (tests.test_passages.Passages.test_late_passage_and_doi_alias) ... ok
+test_missing_superficial_conflicting_or_unresolved (tests.test_passages.Passages.test_missing_superficial_conflicting_or_unresolved) ... ok
+test_only_unique_same_publication_recovered (tests.test_passages.Passages.test_only_unique_same_publication_recovered) ... ok
+test_overflow_and_distinct_versions (tests.test_passages.Passages.test_overflow_and_distinct_versions) ... ok
+test_sibling_and_uncertain_date (tests.test_passages.Passages.test_sibling_and_uncertain_date) ... ok
+test_withdrawal_and_neighbor (tests.test_passages.Passages.test_withdrawal_and_neighbor) ... ok
 test_changed_plan_and_receipt_identity (tests.test_persistence.Persistence.test_changed_plan_and_receipt_identity) ... ok
 test_invalid_manifest_never_falls_back_to_markers (tests.test_persistence.Persistence.test_invalid_manifest_never_falls_back_to_markers) ... ok
 test_legacy_markers_and_plan_are_read_only (tests.test_persistence.Persistence.test_legacy_markers_and_plan_are_read_only) ... ok
@@ -360,6 +370,6 @@ test_reviewer_uncertainty_is_not_a_format_error (tests.test_verification.Verific
 test_source_must_address_same_question_before_review (tests.test_verification.Verification.test_source_must_address_same_question_before_review) ... ok
 
 ----------------------------------------------------------------------
-Ran 359 tests in 35.350s
+Ran 369 tests in 34.658s
 
 OK

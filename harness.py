@@ -350,7 +350,14 @@ def main():
         action="store_true",
         help="Authorize one new five-hour window after the previous one expired, retaining the same cap on a paused --until-solved job.",
     )
+    p.add_argument(
+        "--renew-clearance",
+        action="store_true",
+        help="Authorize a fresh literature review for an expired bounded continuation, within the same caps.",
+    )
     args = p.parse_args()
+    if args.renew_clearance and not args.continue_name:
+        p.error("--renew-clearance requires --continue")
     if args.lean_use and not args.lean_modules:
         p.error("--lean-use requires --lean-modules")
     if args.lean_modules:

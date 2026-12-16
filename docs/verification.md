@@ -8,6 +8,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 
 | Capability | Verified behavior | Regression test |
 |---|---|---|
+| Public passages | Late Problem 58 disclosure, duplicate aliases, version conflicts, missing comparisons, sibling subparts and unchanged review limits | [Passage tests](../tests/test_passages.py) and [bounded renewals](../tests/test_continuation.py) |
 | Reporting | Shared costs and stop reasons, missing ledgers, stale diagnoses, damaged receipt fallback, evaluation redaction and live import boundaries | [Reporting tests](../tests/test_reporting.py) |
 | Literature pipeline | Version and subpart identity, identical titles, equivalent queries, conflicting cache hits, historical policies, fallback enforcement and tamper detection | [Clearance tests](../tests/test_clearance.py) |
 | Orchestration | Phase 10 prompt identity, zero-launch replay, invalid fresh and cached outputs, changed targets and approvals, pause accounting and direct import cycles | [Lifecycle tests](../tests/test_orchestration.py) |
@@ -25,6 +26,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 | Numbered subparts | A sibling Lean claim reaches review, a matching claim blocks, and a scout cannot change or drop the requested part. | `test_exact_sibling_reaches_review_but_same_part_stops`, `test_exact_subpart_cannot_be_dropped_or_switched`, `test_subpart_scope_does_not_transfer` |
 | Proof history | Shared briefs, credited inputs and unreviewed alternatives retain ticket links. Altered output fails offline replay. | `test_proof_history` |
 | Review scheduling | A barrier verifies real overlap. A veto prevents integration. Resource guards select serial review. | `test_rank_and_parallel`, `test_veto_and_guards` |
+| Public passages | Late Problem 58 disclosure, duplicate aliases, version conflicts, missing comparisons, sibling subparts and unchanged review limits | [Passage tests](../tests/test_passages.py) and [bounded renewals](../tests/test_continuation.py) |
 | Reporting | Mixed jobs, unknown prices, overlapping intervals and pauses retain separate scopes. | `test_accounting_and_active_time`, `test_pause_report` |
 | Literature | Two graph-power claims, restricted and ambiguous variants, metadata reuse and format errors exercise local screening. | `test_graph_deposit_scope`, `test_reuse_and_failures` |
 | Series inversion | Exact small inverses, invalid primes and automatic digit-sum checks use finite coefficients. | `test_formal_series_and_recipe_selection` |

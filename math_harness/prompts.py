@@ -128,9 +128,13 @@ def prepare(run, step, role, route, inputs):
     if run.intelligent and role == "synthesis":
         instructions += " Check the ranked arguments for missing dependencies and favor formalizable routes only among complete, correct arguments."
     structured = role == "priority" and "prior_evidence" in inputs
-    revised = structured and inputs["prior_evidence"].get("comparison_policy") == 2
+    revised = structured and inputs["prior_evidence"].get("comparison_policy") in (2, 3)
     if structured:
         instructions += "\n" + (literature.GUIDE_V2 if revised else literature.GUIDE)
+        if inputs["prior_evidence"].get(
+            "comparison_policy"
+        ) == 3 and literature.passages.references(inputs.get("public_search", {})):
+            instructions += "\n" + literature.passages.GUIDE
         contract = profiles.obj(
             dict(
                 contract["properties"],

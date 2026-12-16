@@ -7,6 +7,7 @@ from collections import Counter
 from math_harness import (
     knowledge,
     novelty,
+    passages,
     persistence,
     profiles,
     prooftrace,
@@ -210,7 +211,7 @@ def normalize(assessment, required, audit):
 def gate(result, evidence, *, audit=None):
     if "comparison_policy" not in evidence:
         return scope_gate(result, evidence, audit=audit)
-    if evidence["comparison_policy"] != 2:
+    if evidence["comparison_policy"] not in (2, 3):
         raise ValueError("Unknown literature comparison policy")
     required = {row["id"] for row in evidence["results"]}
     if audit is None:
@@ -228,7 +229,12 @@ def gate(result, evidence, *, audit=None):
         if len(required) != len(evidence["results"]):
             raise ValueError("Duplicate supplied evidence IDs")
         if "assessment" in result:
-            assessment = normalize(result["assessment"], required, audit)
+            supplied = result["assessment"]
+            if evidence["comparison_policy"] == 3:
+                supplied = passages.reconcile(
+                    supplied, evidence, audit, scouting.plain_url
+                )
+            assessment = normalize(supplied, required, audit)
             result = dict(result, assessment=assessment)
         checked = scope_gate(result, evidence, audit=audit)
     except ValueError as exc:
@@ -320,6 +326,52 @@ def read(folder, step):
     return data["body"]
 
 
+def last_snapshot(run):
+    for key in reversed(run.records):
+        if key.startswith("renew-") and (run.dir / f"literature-{key}.json").exists():
+            return key
+    return run.initial_review
+
+
+def bounded_renewal(run, frozen):
+    """Replay prior renewals, then obtain any authorized new one before search."""
+    for stage in run.stages:
+        if not stage.get("renew_target"):
+            continue
+        if frozen != stage["renew_target"]:
+            raise Pause("Different target on clearance renewal")
+        key = "renew-bounded-" + str(stage["search"])
+        if stage is run.stages[-1]:
+            run.replaying_selection = False
+            run.stage = "literature_refresh"
+            result = review(
+                run, key, frozen, phase="renew for the same target before continuation"
+            )
+            if result["decision"] != "clear":
+                return result
+            run.stage = "cleared"
+        else:
+            run.records[key] = persistence.receipt(run.dir, key, role="priority")
+            result = restore(run, key, frozen)
+            if result["decision"] != "clear":
+                raise Pause("Previous renewal did not clear")
+            run.novelty[key] = json.loads(
+                (run.dir / ("novelty-" + key + ".json")).read_text()
+            )["result"]
+            run.cache_hits += 1
+        # Apply new evidence only at the batch boundary, after old prompts replay.
+        scope = dict(literature=novelty.excerpt(result["closest"], 1000))
+        if assessment := result.get("assessment"):
+            scope.update(
+                remaining=assessment["remaining"],
+                prior_results=dict(
+                    results=read(run.dir, key)["evidence"]["results"],
+                    assessment=assessment,
+                ),
+            )
+        run.renewals[stage["search"]] = scope
+
+
 def prepare(run, step, target, report):
     path = run.dir / f"literature-{step}.json"
     binding = digest(encode([step, target, report]))
@@ -330,11 +382,20 @@ def prepare(run, step, target, report):
         return body["evidence"]
     if (run.dir / (step + ".json")).exists():
         raise Pause("Missing literature record")
-    evidence = knowledge.relevant(run, target)
+    evidence = (
+        knowledge.relevant(run, target, compact=report.get("inline_policy") == 4)
+        if run.knowledge
+        else dict(results=[], omitted=0, exact_matches=[])
+    )
+    modern = report.get("inline_policy") == 4
+    if modern:
+        public = novelty.summary(report, deduplicate=run.coordinated)
+        evidence["results"].extend(passages.references(public))
+        evidence["omitted"] += public.get("omitted_public", 0)
     if step.startswith("before") and target["identity"] in run.partial_results:
         evidence["scout_claims"] = run.partial_results[target["identity"]]
-    evidence["comparison_policy"] = 2
-    if isinstance(run.topic, str) and not run.cfg.automatic:
+    evidence["comparison_policy"] = 3 if modern else 2
+    if run.knowledge and isinstance(run.topic, str) and not run.cfg.automatic:
         used = 0
         for text in request_leads(run.topic, target):
             used += len(text)
@@ -349,8 +410,13 @@ def prepare(run, step, target, report):
                 )
             )
     if not step.startswith("before"):
-        initial = run.initial_review
-        old = read(run.dir, initial)
+        # A disclosure first seen on renewal remains accountable at handoff.
+        initial = last_snapshot(run) if modern else run.initial_review
+        old = (
+            read(run.dir, initial)
+            if run.knowledge or (run.dir / f"literature-{initial}.json").exists()
+            else dict(evidence=dict(results=[]), index={}, gaps=[], sources=[])
+        )
         previous = run.records[initial]["output"]
         if "scout_claims" in old["evidence"]:
             evidence["scout_claims"] = old["evidence"]["scout_claims"]
@@ -365,7 +431,7 @@ def prepare(run, step, target, report):
             missing_count=len(then.keys() - now.keys()),
             initial_gaps=old["gaps"],
             current_gaps=report.get("gaps", []),
-            initial_limits=previous["limits"][:500],
+            initial_limits=previous.get("limits", "")[:500],
             initial_sources=[
                 dict(url=s["url"], scope=s.get("scope_hint", "compare"))
                 for s in old["sources"][:5]
@@ -384,6 +450,16 @@ def prepare(run, step, target, report):
                 - {r["id"] for r in evidence["results"]}
             ),
         )
+        if modern:
+            changes = evidence["changes"]
+            # Fresh reviewers see source identities and unresolved obligations,
+            # never the previous reviewer's classification or conclusion.
+            changes.pop("earlier_comparison")
+            changes.pop("initial_limits")
+            changes["persistent_gaps"] = sorted(set(old["gaps"]) & set(report["gaps"]))
+            changes["initial_sources"] = [
+                dict(url=r["url"]) for r in changes["initial_sources"]
+            ]
         if report.get("inline_policy") == 3 and "reference" in old:
             changes = evidence["changes"]
             changes["persistent_gaps"] = sorted(set(old["gaps"]) & set(report["gaps"]))
@@ -443,7 +519,7 @@ def review(run, step, frozen, **context):
             if (
                 requested
                 and requested != selected
-                and previous.get("inline_policy") == 3
+                and previous.get("inline_policy") in (3, 4)
             ):
                 spec = dict(spec, revision=selected or "unversioned")
             else:
@@ -453,7 +529,12 @@ def review(run, step, frozen, **context):
         if report["decision"] != "review":
             return decide(None, public=report)
         context["public_search"] = novelty.summary(report, deduplicate=run.coordinated)
-    if run.knowledge:
+    if (
+        run.knowledge
+        or passages.references(context.get("public_search", {}))
+        or (run.dir / f"literature-{last_snapshot(run)}.json").exists()
+        or (run.dir / f"literature-{step}.json").exists()
+    ):
         context["prior_evidence"] = prepare(run, step, frozen, report or {})
     result = run.ask(step, "priority", target=frozen, **context)
     return decide(result, context.get("prior_evidence"), report)
@@ -469,6 +550,18 @@ def decide(result, evidence=None, public=None, *, audit=None):
         raise ValueError("Missing independent literature review")
     checked = gate(result, evidence, audit=audit) if evidence is not None else result
     if public is not None and checked["decision"] == "clear":
+        if public.get("inline_policy") == 4:
+            problem = passages.check(
+                novelty.summary(public, deduplicate=True),
+                evidence,
+                checked,
+                audit,
+                public,
+            )
+            if problem:
+                if audit is not None:
+                    audit.update(blocker="evidence", error=problem)
+                return dict(checked, decision="uncertain", closest=problem)
         missing = novelty.missing_fallbacks(public, checked["search_log"])
         if missing:
             if audit is not None:
@@ -501,7 +594,7 @@ def replay(folder, step, packet, data, *, audit=None):
         if (
             receipt["digest"] != digest(encode(report))
             or (
-                report.get("inline_policy") == 3
+                report.get("inline_policy") in (3, 4)
                 and public
                 != novelty.summary(report, deduplicate="checked_sources" in public)
             )

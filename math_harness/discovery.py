@@ -93,7 +93,7 @@ def load_attempt(run, step, key, role):
         persistence.validate(p, step, role=role, key=key, ticket=ref["ticket"])
     except ValueError as exc:
         raise Pause("Changed discovery attempt. Inspect saved evidence.") from exc
-    if not 0 <= time.time() - p["epoch"] <= TTL:
+    if not run.replaying_selection and not 0 <= time.time() - p["epoch"] <= TTL:
         raise Pause("Discovery evidence expired. Start a new investigation.")
     if not record["measured"]:
         raise Pause("Attempt lacks usage telemetry. Inspect the adapter.")
@@ -303,7 +303,11 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
             if (run.cfg.home / (run.budget.name + ".stop")).exists():
                 raise Pause("Campaign stopped")
             run.lead_reports[report_key] = novelty.screen(
-                path, spec, run.budget.deadline, store=None if pooled else run.store
+                path,
+                spec,
+                run.budget.deadline,
+                store=None if pooled else run.store,
+                historical=run.replaying_selection,
             )
         evidence = run.lead_reports[report_key]
         if evidence["decision"] != "review":

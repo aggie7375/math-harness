@@ -141,7 +141,7 @@ def reviewed(run):
         )
 
 
-def relevant(run, target):
+def relevant(run, target, *, compact=False):
     text = " ".join(target.values())
     records = [
         r["result"] for r in read(run.cfg.home.parent).values() if not r["retired"]
@@ -166,11 +166,34 @@ def relevant(run, target):
                 ((exact, same, len(shared), item["status"] != "published_claim"), item)
             )
     ranked.sort(key=lambda pair: pair[0], reverse=True)
+    if compact and (
+        len(ranked) > 6 or sum(len(encode(item)) for _, item in ranked) > 5400
+    ):
+        # Keep each immutable ID, assertion, scope and limitation. Omit ancillary
+        # method notes first, never silently drop a claim to permit clearance.
+        ranked = [
+            (
+                rank,
+                {
+                    k: v
+                    for k, v in item.items()
+                    if k
+                    not in (
+                        "methods",
+                        "proof",
+                        "evidence",
+                        "verification_sha256",
+                        "lean_theorem",
+                    )
+                },
+            )
+            for rank, item in ranked
+        ]
     results = []
     used = 0
     for _, item in ranked:
         size = len(encode(item))
-        if used + size <= 5400 and len(results) < 6:
+        if used + size <= 5400 and (compact or len(results) < 6):
             results.append(item)
             used += size
     return dict(

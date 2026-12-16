@@ -35,6 +35,7 @@ from math_harness.search import Search
 class Run:
     def __init__(self, cfg, name, topic, budget=None, provider=None, *, stages=()):
         self.stages = stages
+        self.replaying_selection = bool(stages and stages[-1].get("renew_target"))
         self.stage = "discovery"
         self.approved = None
         self.cfg = cfg
@@ -269,6 +270,11 @@ class Run:
             routing.check_blind(self, self.plan["routes"])
         if cfg.automatic and (self.dir / "proof-search.json").exists():
             self.discovery["phase"] = "proof_search_started"
+        self.renewals = {}
+        if self.stages:
+            stop = literature.bounded_renewal(self, frozen)
+            if stop:
+                return self.finish(stop["decision"], stop["closest"])
         self.tree = Search(self, frozen, self.plan)
         if cfg.until_solved:
             endurance.pin(self, frozen)

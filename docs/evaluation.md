@@ -14,7 +14,7 @@ Live routing reads existing ratings and uses the same selector as offline holdou
 
 ## Historical literature decisions
 
-Each job in `data.history` has a `clearance` entry per saved priority review. The same decisions appear in regenerated usage data under `retrieval.clearance`. Policy 0 denotes a review without structured prior evidence. Policy 1 uses the original exact comparison list. Policy 2 separates supplementary findings from required comparisons. The saved screen controls the applicable fallback checks.
+Each job in `data.history` has a `clearance` entry per saved priority review. The same decisions appear in regenerated usage data under `retrieval.clearance`. Policy 0 denotes a review without structured prior evidence. Policy 1 uses the original exact comparison list. Policy 2 separates supplementary findings from required comparisons. Policy 3 also requires comparison of designated public passages. The saved screen controls the applicable fallback checks.
 
 For policy 1, `reevaluation` records what policy 2 would decide on the same evidence. It never replaces the historical decision, clears a stopped job or counts as a fresh investigation. Replaying the same sources cannot establish current novelty. A screen that stopped before a worker ran has no independent review entry.
 

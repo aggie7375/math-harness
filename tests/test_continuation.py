@@ -80,7 +80,10 @@ class ContinuationTests(unittest.TestCase):
             args += ["--usage-cap", str(guard)]
         with (
             patch.object(sys, "argv", args + list(extra)),
-            patch("math_harness.novelty.scan", side_effect=AssertionError("Unexpected source scan")),
+            patch(
+                "math_harness.novelty.scan",
+                side_effect=AssertionError("Unexpected source scan"),
+            ),
         ):
             harness.main()
 
@@ -152,7 +155,10 @@ class ContinuationTests(unittest.TestCase):
                 raise Pause("offline interruption")
             return self.agent(prompt, *args, **kwargs)
 
-        with patch("math_harness.director.agent", side_effect=interrupt), self.assertRaises(Pause):
+        with (
+            patch("math_harness.director.agent", side_effect=interrupt),
+            self.assertRaises(Pause),
+        ):
             self.extend()
         original = self.read("usage.json")["calls"]
         self.assertGreater(original, 6)
@@ -180,6 +186,80 @@ class ContinuationTests(unittest.TestCase):
             self.extend()
         self.assertEqual(self.read("continuations/6/window.json")["baseline"], 99)
         self.assertFalse(self.requests)
+
+    def renew(self, limit=6):
+        args = [
+            "harness.py",
+            "--live",
+            "--continue",
+            "graphs",
+            "--search",
+            str(limit),
+            "--cap",
+            "24",
+            "--tokens",
+            "200000",
+            "--usage-cap",
+            "15",
+            "--renew-clearance",
+            "--root",
+            str(self.root),
+        ]
+        with patch.object(sys, "argv", args):
+            harness.main()
+
+    def test_expired_renewal(self):
+        for name in ("before.json", "novelty-before.json"):
+            receipt = self.read(name)
+            receipt["epoch"] -= 15000
+            (self.job / name).write_text(json.dumps(receipt))
+        original = (self.job / "before.json").read_bytes()
+        self.renew()
+        self.assertEqual(
+            [r for r, _, _ in self.requests], ["priority"] + ["worker"] * 4
+        )
+        self.assertEqual((self.job / "before.json").read_bytes(), original)
+        self.assertEqual(
+            self.requests[0][1]["target"], self.read("plan.json")["target"]
+        )
+        self.requests.clear()
+        self.renew()
+        self.assertFalse(self.requests)
+
+    def test_second_renewal_and_final_refresh(self):
+        self.renew()
+        self.requests.clear()
+        self.candidate = True
+        self.renew(8)
+        self.assertEqual(
+            [r for r, _, _ in self.requests],
+            [
+                "priority",
+                "worker",
+                "worker",
+                "referee",
+                "check",
+                "priority",
+                "integrate",
+            ],
+        )
+        status = self.read("status.json")
+        self.assertEqual(status["status"], "human_review")
+        for key in ("renew-bounded-6", "renew-bounded-8", "refresh"):
+            self.assertIn(key, status["evidence"])
+
+    def test_uncertain_renewal_stops_before_solver(self):
+        def unresolved(*args, **kwargs):
+            return dict(
+                self.agent(*args, **kwargs),
+                decision="uncertain",
+                closest="Unresolved date",
+            )
+
+        with patch("math_harness.director.agent", side_effect=unresolved):
+            self.renew()
+        self.assertEqual(self.read("status.json")["status"], "uncertain")
+        self.assertEqual([r for r, _, _ in self.requests], ["priority"])
 
     def test_require_fresh_intact_review(self):
         path = self.job / "before.json"

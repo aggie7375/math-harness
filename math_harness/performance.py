@@ -136,6 +136,10 @@ def render(folder, report, parts, trace, config, *, archive=None):
                 f"- {step} · {item['decision']} · result IDs {', '.join(item['ids']) or 'none'} · {item['omitted']} omitted · {item['changes']} new or changed hits since intake"
             )
             if audit := item.get("comparison_audit"):
+                if audit.get("grounded_public") or audit.get("recovered_public"):
+                    lines.append(
+                        f"  - Public passages addressed {len(audit.get('grounded_public', []))} · comparisons recovered locally {len(audit.get('recovered_public', []))}"
+                    )
                 lines.append(
                     f"  - Required {audit['required']} · addressed {audit['addressed']} · missing {len(audit['missing'])} · duplicate {len(audit['duplicate'])} · additional {audit['additional']} · reclassified {len(audit['moves'])}"
                 )

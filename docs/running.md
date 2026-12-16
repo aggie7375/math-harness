@@ -172,7 +172,7 @@ For historical jobs, keep any `proof-v2.json`, `research-v3.json`, `knowledge-v1
 
 **Interrupted runs** reuse validated responses under the original settings. A missing or changed checkpointed solver response stops a new-format restart before dispatch. Preserve the directory for inspection.
 
-**Bounded continuation** requires the original partial investigation, intact history, current source clearance and explicit cumulative limits. **Open-ended renewal** retains the pinned target and existing campaign limits while refreshing expired clearance. **Offline replay** checks historical evidence without renewing it or authorizing new launches.
+**Bounded continuation** requires the original partial investigation, intact history, current or explicitly renewed source clearance and explicit cumulative limits. **Open-ended renewal** retains the pinned target and existing campaign limits while refreshing expired clearance. **Offline replay** checks historical evidence without renewing it or authorizing new launches.
 
 ## Coordinate proof search
 
@@ -206,7 +206,11 @@ The director records stop reasons and any `recommended_profile` in `status.json`
 
 This section applies to bounded campaigns. For `--until-solved`, follow [stop and resume](#stop-and-resume).
 
-Use `--continue NAME` for one live investigation that finished proof search with status `partial` before candidate review. Use the same storage root. The saved scout, initial literature review and public search receipts must still be valid within their four-hour lifetime. Expired evidence requires a fresh investigation.
+Use `--continue NAME` for one live investigation that finished proof search with status `partial` before candidate review. Use the same storage root. By default the saved scout, initial literature review and public search receipts expire after four hours.
+
+To renew clearance, append `--renew-clearance` to both commands below. This option requests a fresh check even if the previous review is still current. It requires an intact plan bound to the exact original target. The director verifies the archived selection and repeats the public search without the shared query cache. A clear screen leads to one independent literature review within the authorized cumulative limits and review reserves. The original receipts remain intact. Look for `novelty-renew-bounded-<limit>.json` and, if reviewed, `renew-bounded-<limit>.json`.
+
+A conflicting or uncertain result stops before new solver work. Renewal cannot reopen a terminal investigation or change the question. New batches receive updated scope after the historical batches replay. Repeat the same limits and option on an interrupted continuation. Final handoff still requires a separate refresh.
 
 ```sh
 python3 harness.py --plan --continue graph01 --search 15 --cap 24 --tokens 200000 --usage-cap 15

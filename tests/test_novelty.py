@@ -94,8 +94,12 @@ class NoveltyTests(unittest.TestCase):
                 },
             )
         )
-        stack.enter_context(patch("math_harness.deposits.read_excerpt", return_value="Opening text"))
-        self.fetch = stack.enter_context(patch("math_harness.novelty.fetch", side_effect=response))
+        stack.enter_context(
+            patch("math_harness.deposits.read_excerpt", return_value="Opening text")
+        )
+        self.fetch = stack.enter_context(
+            patch("math_harness.novelty.fetch", side_effect=response)
+        )
         self.spec = novelty.plan(TOPIC)
 
     def test_discovery_and_doi_followup(self):
@@ -232,7 +236,10 @@ class NoveltyTests(unittest.TestCase):
 
     def test_live_target_stops_before_any_model_or_meter(self):
         job = Run(Config(root=self.root, usage_cap=15), "test", TOPIC)
-        with patch("math_harness.director.agent") as agent, patch("math_harness.meter.read_window") as read:
+        with (
+            patch("math_harness.director.agent") as agent,
+            patch("math_harness.meter.read_window") as read,
+        ):
             self.assertEqual(job.run(), "uncertain")
             agent.assert_not_called()
             read.assert_not_called()
@@ -418,7 +425,8 @@ class NoveltyTests(unittest.TestCase):
             )
         ]
         with patch(
-            "math_harness.deposits.read_deposit", side_effect=lambda n, *a: ({"record": n}, None)
+            "math_harness.deposits.read_deposit",
+            side_effect=lambda n, *a: ({"record": n}, None),
         ):
             results = list(novelty.follow_deposits(self.spec, rows, None))
         self.assertEqual([r["record"] for r, h in results], versions)
@@ -666,7 +674,26 @@ class NoveltyTests(unittest.TestCase):
                 self.assertNotIn("Unrelated supplement", message)
                 seen.append(step)
             if role == "priority":
-                return dict(fixture.respond(step, role), closest=limited)
+                refs = data["prior_evidence"]["results"]
+                self.assertEqual(len(refs), 1)
+                return dict(
+                    fixture.respond(step, role),
+                    closest=limited,
+                    assessment=dict(
+                        coverage="partial",
+                        covered="orders through 60",
+                        remaining="orders above 60",
+                        conflicts="none",
+                        comparisons=[
+                            dict(
+                                id=refs[0]["id"],
+                                effect="partial",
+                                implication="Only for n ≤ 60. This leaves all larger orders open.",
+                            )
+                        ],
+                        additional=[],
+                    ),
+                )
             if role == "worker" and step == "branch0-1":
                 self.assertIn("prior_claims_to_verify", message)
                 self.assertIn(limited, message)

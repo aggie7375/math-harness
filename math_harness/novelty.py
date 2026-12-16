@@ -197,7 +197,15 @@ LOOKUP_ERRORS = (
 def abstract_suffices(result):
     """Avoid fetching proof files for clear claims or explicit restricted results."""
     body = result.get("abstract", "")
+    if result.get("passage", {}).get("required") and not body:
+        return False
     if result.get("flagged"):
+        return True
+    if (
+        result.get("passage", {}).get("material")
+        and result["passage"].get("required")
+        and len(result["passage"]["review"]) >= 120
+    ):
         return True
     if not body or result.get("abstract_truncated"):
         return False
@@ -305,6 +313,25 @@ def follow_deposits(spec, responses, deadline):
                         receipt["error"] = "version history unavailable"
             evidence = classify(zenodo_hit(data), spec)
             hits.append(evidence)
+            document = receipt.get("document") or receipt.get("pdf")
+            if document and document.get("excerpt"):
+                candidate = classify(
+                    dict(
+                        title=evidence["title"],
+                        url=evidence["url"],
+                        text=document["excerpt"],
+                        date=evidence["date"],
+                        scholarly=True,
+                    ),
+                    spec,
+                )
+                if "document" in receipt:
+                    document["excerpt"] = candidate.get("passage", {}).get(
+                        "review", document["excerpt"][:1800]
+                    )
+                if candidate.get("passage", {}).get("required"):
+                    candidate["document_url"] = document["url"]
+                    hits.append(candidate)
             stop = stop or evidence["flagged"]
             receipt["title"] = evidence["title"]
         yield receipt, hits
@@ -313,6 +340,10 @@ def follow_deposits(spec, responses, deadline):
 def evidence_rank(hit):
     return (
         hit["flagged"],
+        hit.get("passage", {}).get("required", False),
+        bool(hit.get("document_url")),
+        bool(hit.get("passage", {}).get("review")),
+        hit.get("passage", {}).get("material", False),
         bool(hit.get("abstract")),
         hit["url"].startswith("https://zenodo.org/records/"),
         not hit.get("versions"),
@@ -484,7 +515,7 @@ def rank(spec, responses):
                     flagged=False, scope_hint="compare", claim_qualifier="withdrawn"
                 )
             if not h["url"].startswith("https://"):
-                if not h["flagged"]:
+                if not h["flagged"] and not h.get("passage", {}).get("required"):
                     continue
                 # Preserve a collision even if its link is missing or malformed.
                 h["url"] = "https://" + DOMAINS[source] + "/"
@@ -526,7 +557,9 @@ def rank(spec, responses):
         if "relations" in spec
         else []
     )
+    overflow = sum(h.get("passage", {}).get("required", False) for h in ranked[20:])
     return dict(
+        **({"omitted_public": overflow} if overflow else {}),
         **({"joint_checks": joins} if joins else {}),
         utc=stamp(),
         spec=spec,
@@ -534,11 +567,11 @@ def rank(spec, responses):
         queries=logs,
         gaps=gaps,
         hits=ranked[:20],
-        inline_policy=3,
+        inline_policy=4,
     )
 
 
-def screen(path, spec, deadline=None, *, store=None, revision=None):
+def screen(path, spec, deadline=None, *, store=None, revision=None, historical=False):
     """Keep the evidence stable across replay. Use a separate file for the final refresh."""
     key = digest(encode(["abstract-review-v1", spec]))
     if path.exists():
@@ -547,9 +580,11 @@ def screen(path, spec, deadline=None, *, store=None, revision=None):
             encode(receipt["result"])
         ):
             raise ValueError("Novelty evidence changed. Use a new campaign name.")
-        if not 0 <= time.time() - receipt["epoch"] <= sources.TTL:
+        if not historical and not 0 <= time.time() - receipt["epoch"] <= sources.TTL:
             raise ValueError("Novelty search expired. Use a new campaign name.")
         return receipt["result"]
+    if historical:
+        raise Pause("Missing historical public evidence")
     options = {"store": store} if store else {}
     if revision:
         options["revision"] = revision
@@ -574,7 +609,12 @@ def screen_stage(run, stage, spec):
     if (run.cfg.home / (run.budget.name + ".stop")).exists():
         raise Pause("Campaign stopped")
     path = run.dir / ("novelty-" + stage + ".json")
-    if run.stages and stage != "refresh" and not path.exists():
+    if (
+        run.stages
+        and stage != "refresh"
+        and not stage.startswith("renew-bounded-")
+        and not path.exists()
+    ):
         raise Pause("Missing initial literature receipt")
     if run.staged and not stage.startswith(("refresh", "renew-")):
         key = digest(encode(spec))
@@ -586,10 +626,17 @@ def screen_stage(run, stage, spec):
             else None
         )
         report = screen(
-            path, spec, run.budget.deadline, store=run.store, revision=revision
+            path,
+            spec,
+            run.budget.deadline,
+            store=run.store,
+            revision=revision,
+            historical=run.replaying_selection,
         )
     else:
-        report = screen(path, spec, run.budget.deadline)
+        report = screen(
+            path, spec, run.budget.deadline, historical=run.replaying_selection
+        )
     return report
 
 
@@ -610,7 +657,7 @@ def summary(report, *, scout=False, deduplicate=False):
     # A sibling stays in the full receipt. Avoid repeating its abstract when
     # the exact part is represented and no joint-coverage check needs it.
     focus = (
-        report.get("inline_policy") in (2, 3)
+        report.get("inline_policy") in (2, 3, 4)
         and not report.get("joint_checks")
         and any(
             row.get("part_comparison", {}).get("status") == "same" and row["score"]
@@ -619,7 +666,11 @@ def summary(report, *, scout=False, deduplicate=False):
     )
     # Spend the five inline lead slots on potentially relevant claims first.
     for row in sorted(
-        report["hits"], key=lambda h: h.get("scope_hint") == "other_part"
+        report["hits"],
+        key=lambda h: (
+            not h.get("passage", {}).get("required"),
+            h.get("scope_hint") == "other_part",
+        ),
     ):
         if not row["score"] or (focus and row.get("scope_hint") == "other_part"):
             continue
@@ -632,12 +683,21 @@ def summary(report, *, scout=False, deduplicate=False):
                 "sources",
                 "scope_hint",
                 "claim_qualifier",
+                "document_url",
                 "scope_comparison",
                 "part_comparison",
             )
             if k in row
         }
-        if body := row.get("abstract"):
+        passage = row.get("passage") if report.get("inline_policy") == 4 else None
+        if passage:
+            body = passage["scout" if scout else "review"]
+            lead["abstract" if "abstract" in row else "excerpt"] = body or row["title"]
+            if passage["required"]:
+                lead["evidence_id"] = passage["id"]
+            if digest(body) != passage["body_hash"]:
+                lead["truncated"] = True
+        elif body := row.get("abstract"):
             limit = 500 if scout else 1800
             lead["abstract"] = excerpt(body, limit)
             if len(body) > limit or row.get("abstract_truncated"):
@@ -677,6 +737,18 @@ def summary(report, *, scout=False, deduplicate=False):
             if not deduplicate or paper not in papers:
                 papers.append(paper)
     coverage = {}
+    if report.get("inline_policy") == 4:
+        required = [
+            h["passage"]["id"]
+            for h in report["hits"]
+            if h.get("passage", {}).get("required")
+        ]
+        delivered = {lead.get("evidence_id") for lead in leads}
+        missing = report.get("omitted_public", 0) + sum(
+            k not in delivered for k in required
+        )
+        if missing:
+            coverage["omitted_public"] = missing
     if focus:
         omitted = sum(row.get("scope_hint") == "other_part" for row in report["hits"])
         if omitted:
@@ -694,7 +766,7 @@ def summary(report, *, scout=False, deduplicate=False):
         coverage["scope_instruction"] = (
             "Match this exact subpart. A sibling alone does not settle it. Check unspecified, mixed and whole-problem claims for actual coverage."
         )
-    if report.get("inline_policy") == 3 and not scout and report["gaps"]:
+    if report.get("inline_policy") in (3, 4) and not scout and report["gaps"]:
         coverage["required_fallbacks"] = fallback_queries(report)
         coverage["priority"] = (
             "Resolve these domain gaps first. Record the targeted queries and results in search_log."
@@ -731,7 +803,7 @@ def fallback_queries(report):
 def missing_fallbacks(report, log):
     prefix = (
         r"(?<![\w-])"
-        if report.get("inline_policy") == 3 or "required_fallbacks" in report
+        if report.get("inline_policy") in (3, 4) or "required_fallbacks" in report
         else ""
     )
     return [

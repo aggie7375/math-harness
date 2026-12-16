@@ -107,14 +107,14 @@ For a literature validation stop inspect `retrieval.literature` in `usage.json`,
 ## Resume or continue
 
 - **Interrupted or paused** — Check `pause.json`, the latest ledger and the original command. Resolve the cause and retry the same invocation within authorized limits. For a paused continuation use its saved continuation command. Preserve the original guard baseline. Inspect any failed launch before spending again.
-- **Completed bounded partial search** — Use `--continue NAME` for a single live investigation that ended `partial` before candidate review. The initial source evidence must still be valid within four hours. The harness inherits the target, profile and model. Supply the original routes and project if applicable. Preview first.
+- **Completed bounded partial search** — Use `--continue NAME` for a single live investigation that ended `partial` before candidate review. The initial source evidence expires after four hours by default. The harness inherits the target, profile and model. Supply the original routes and project if applicable. Preview first.
 
 ```sh
 python3 -B harness.py --plan --root "$ROOT" --continue "$NAME" \
   --search 15 --cap 24 --tokens 200000 --usage-cap 15
 ```
 
-These are example limits. Search attempts, launches, tokens and dollar spending are cumulative. After five attempts, `--search 15` allows up to ten more. A previously usage-capped investigation requires an explicit usage cap. Measurement alone leaves the cap optional. A new extension takes a fresh baseline at its first new launch, while a retry retains it. Replace `--plan` with `--live` only for an authorized extension. Expired evidence in bounded mode requires fresh screening under a new name. Open-ended jobs renew expired literature clearance for their fixed target. Do not automatically escalate difficulty or launch a replacement investigation.
+These are example limits. Search attempts, launches, tokens and dollar spending are cumulative. After five attempts, `--search 15` allows up to ten more. A previously usage-capped investigation requires an explicit usage cap. Measurement alone leaves the cap optional. A new extension takes a fresh baseline at its first new launch, while a retry retains it. Replace `--plan` with `--live` only for an authorized extension. For a partial job with a sealed plan, add `--renew-clearance` to both preview and authorized continuation to repeat the public search and independent review on the same target. This can consume one launch. An uncertain or prior verdict remains terminal. Open-ended jobs renew expired literature clearance for their fixed target. Do not automatically escalate difficulty or launch a replacement investigation.
 
 ## Report the result
 

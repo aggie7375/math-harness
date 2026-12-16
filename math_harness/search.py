@@ -411,6 +411,8 @@ class Search:
         # Keep old limits until the previous batches have replayed. They were
         # part of each worker prompt, and changing them invalidates its hash.
         self.limit = self.stages[self.total]
+        # Only new batches may see renewed scope. Earlier prompts must replay exactly.
+        self.plan.update(self.r.renewals.get(self.limit, {}))
         self.extension = True
         self.eligible = None
         if not self.active and any(

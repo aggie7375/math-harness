@@ -4,7 +4,7 @@ import html
 import re
 import unicodedata
 
-from math_harness import scope, sources, subparts
+from math_harness import passages, scope, sources, subparts
 
 NUMBER = re.compile(
     r"\b(conjecture|problem|question|hypothesis)[\s_–—-]*(?:no\.?\s*)?#?\s*(\d+(?:\.\d+)*)"
@@ -312,7 +312,7 @@ FRAMING = {
 FRAMING = {name: re.compile(pattern, re.I) for name, pattern in FRAMING.items()}
 
 
-def framing(row, ref, clause):
+def framing(row, ref, clause, local):
     if not ref:
         return None
     title = row["title"]
@@ -323,15 +323,13 @@ def framing(row, ref, clause):
         r"\b(?:can|could|will|shall)\s+(?:we|one|anyone|you)\b", clause, re.I
     ):
         return "question"
-    context = clause + (" " + row["text"] if in_title else "")
-    if in_title and re.search(
-        r"\b(?:only under|remains? unknown|additional hypothesis)\b", row["text"], re.I
-    ):
+    context = clause + " " + local
+    if in_title and re.search(r"\b(?:only under|additional hypothesis)\b", local, re.I):
         return "conditional"
     for name, pattern in FRAMING.items():
         if pattern.search(context if name in ("withdrawn", "failed") else clause):
             return name
-    if NEGATED.search(clause) or (in_title and NEGATED.search(row["text"])):
+    if NEGATED.search(clause) or (in_title and NEGATED.search(local)):
         return "negated"
     return None
 
@@ -378,6 +376,9 @@ def classify(row, spec):
         authors = bool(
             name and fold(name[1]) == fold(terms[0]) and fold(name[1]) not in FILLER
         )
+    local = ""
+    if ref:
+        ref, local = passages.locate(text, spec, ref)
     near = text[max(0, ref.start() - 95) : ref.end() + 95] if ref else text
     if ref:
         # Do not attribute a neighboring numbered statement's proof to this one.
@@ -394,7 +395,29 @@ def classify(row, spec):
     else:
         clause = ""
 
-    qualifier = framing(row, ref, clause)
+    # Keep the original clause for automatic vetoes. Broader context is a
+    # review lead only. Unrelated entries must not qualify the target.
+    scoped_text = (
+        local if ref and (len(text) > 1800 or len(NUMBER.findall(text)) > 1) else text
+    )
+    qualifier = framing(row, ref, clause, local)
+    if (
+        local
+        and not qualifier
+        and re.search(
+            r"\b(?:vacuous\w*|set aside|not published|superseded|erratum|correction)\b",
+            local,
+            re.I,
+        )
+    ):
+        qualifier = "compare"
+    if scoped_text != text and not spec["named"] and (names or identifier):
+        anchor = fold(row["title"] + " " + local)
+        if not (
+            (identifier and identifier.lower() in local.lower())
+            or (names and all(fold(name) in anchor.split() for name in names))
+        ):
+            qualifier = qualifier or "compare"
     # An interrogative headline can introduce an explicit resolution. Require
     # the abstract itself to identify the target and pass all scope tests.
     if (
@@ -419,7 +442,17 @@ def classify(row, spec):
     )
     # A restricted positive theorem may leave cases open. A single explicit
     # counterexample can still refute a universal claim.
-    comparison = scope.compare(spec["domain"], text, ref) if "domain" in spec else {}
+    comparison = (
+        scope.compare(
+            spec["domain"],
+            scoped_text,
+            re.search(re.escape(ref.group()), scoped_text)
+            if ref and scoped_text != text
+            else ref,
+        )
+        if "domain" in spec
+        else {}
+    )
     if "relations" in spec and ref:
         comparison = scope.logical(spec["relations"], clause, comparison)
         if "existential" in spec["relations"] and REFUTATION.search(clause):
@@ -431,7 +464,7 @@ def classify(row, spec):
     limited = (
         comparison.get("status") in ("limited", "ambiguous")
         if comparison
-        else bool(LIMITED.search(text))
+        else bool(LIMITED.search(scoped_text))
     )
     claim = bool(
         CLAIM.search(clause)
@@ -456,11 +489,11 @@ def classify(row, spec):
                 left,
                 re.I,
             )
-            and not LIMITED.search(text)
+            and not LIMITED.search(scoped_text)
         )
     )
     # An explicit cross-reference can give two numbers for the same statement.
-    if ref and cited and comparison.get("status") == "compatible":
+    if ref and cited and identifier and "domain" in spec:
         alias = re.search(
             r"\(\s*(?:arxiv:)?"
             + re.escape(identifier)
@@ -479,7 +512,13 @@ def classify(row, spec):
             )
             and not NEGATED.search(text[: alias.end()])
         ):
-            claim = True
+            alias_scope = scope.compare(spec["domain"], text, ref)
+            if "relations" in spec:
+                alias_scope = scope.logical(spec["relations"], clause, alias_scope)
+            if alias_scope.get("status") == "compatible":
+                claim = True
+                comparison = alias_scope
+                limited = False
     part = subparts.compare(spec.get("part"), text, ref, clause, row["url"])
     strong = bool(
         (not part or part["status"] in ("same", "whole"))
@@ -557,6 +596,14 @@ def classify(row, spec):
             }
             if row.get("scholarly") and row["text"]
             else {}
+        ),
+        **passages.focus(
+            row,
+            spec,
+            ref,
+            local,
+            authors or cited or spec["named"] or focused,
+            part.get("status") == "other",
         ),
         excerpt=snippet[:380],
         **{k: row[k] for k in ("title", "url", "date")},

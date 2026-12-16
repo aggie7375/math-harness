@@ -106,6 +106,7 @@ def reuse(run, request, path):
         packet = persistence.receipt(run.dir, step, role=role, key=key)
         if (
             not run.cfg.demo
+            and not run.replaying_selection
             and role in (*discovery.ROLES, "priority")
             and not 0 <= time.time() - packet["epoch"] <= discovery.TTL
         ):
@@ -128,7 +129,9 @@ def reuse(run, request, path):
 def preflight(run, request):
     step, role = request.step, request.role
     cfg = run.cfg
-    if request.special and any(
+    if run.replaying_selection:
+        raise Pause("Cannot repurchase selection during renewal")
+    if (request.special or step.startswith("renew-bounded-")) and any(
         r["job"] == run.name and r["step"] == step
         for r in run.store.cost_rows(run.budget.name)
     ):

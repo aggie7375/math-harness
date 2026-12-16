@@ -45,6 +45,8 @@ def proof_path(cfg):
 def tail(cfg, role, step=""):
     """Remaining mandatory route holds, shared by slot and dollar calculations."""
     lean = formal(cfg)
+    if role == "priority" and step.startswith("renew-bounded-"):
+        return (("worker", None),) + tail(cfg, "worker")
     if cfg.automatic and discovery_call(role, step):
         return (() if role == "priority" else (("priority", None),)) + proof_path(cfg)
     if role in ("worker", "synthesis", "solve"):

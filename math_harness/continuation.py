@@ -13,7 +13,7 @@ def read(path):
     return json.loads(path.read_text())
 
 
-def verify_history(folder, status, attempts):
+def verify_history(folder, status, attempts, *, renew=False):
     """Check the original packets before archiving or admitting any new work."""
     review = valid_name(status.get("initial_review", "before"))
     required = {review}
@@ -24,12 +24,13 @@ def verify_history(folder, status, attempts):
         raise ValueError("Continuation needs the original scout and literature review")
     if "referee-0" in evidence:
         raise ValueError("Continuation applies to partial proof searches before review")
+    expired = False
     workers = 0
     for step, expected in evidence.items():
         packet = persistence.receipt(folder, step, expected=expected)
         workers += packet["role"] == "worker"
         if step in required and not 0 <= time.time() - packet["epoch"] <= sources.TTL:
-            raise Pause("Source audit expired. Start a new investigation.")
+            expired = True
         if step == review:
             data = prooftrace.inputs(folder, step, packet.get("prompt_hash"))
             if (
@@ -47,7 +48,18 @@ def verify_history(folder, status, attempts):
         ):
             raise ValueError("Invalid novelty evidence")
         if not 0 <= time.time() - receipt["epoch"] <= sources.TTL:
-            raise Pause("Novelty search expired. Start a new investigation.")
+            expired = True
+    if expired and not renew:
+        raise Pause(
+            "Source audit expired. Use --renew-clearance for a fresh review of the same target."
+        )
+    if renew:
+        # Only a previously bound target may bypass expired discovery during replay.
+        plan = read(folder / "plan.json")
+        frozen = persistence.check_plan(plan)
+        if data["target"] != frozen:
+            raise Pause("Renewal target differs from the original review")
+        return frozen
 
 
 def extend(args):
@@ -148,7 +160,12 @@ def extend(args):
                 persistence.verify(folder, status["evidence"])
                 print("Already completed", status["status"], folder / "dossier.md")
                 return
-            verify_history(folder, status, last["start"])
+            if bool(last.get("renew_target")) != args.renew_clearance:
+                raise Pause("Resume with the original clearance renewal setting")
+            if verify_history(
+                folder, status, last["start"], renew=args.renew_clearance
+            ) != last.get("renew_target"):
+                raise Pause("Changed renewal target")
             if increased:
                 last["cost_cap"] = cfg.cost_cap
         else:
@@ -170,7 +187,11 @@ def extend(args):
             tree = read(folder / "tree.json")
             if args.search <= tree["attempts"]:
                 raise ValueError("Increase --search beyond all consumed attempts")
-            verify_history(folder, status, tree["attempts"])
+            frozen = verify_history(
+                folder, status, tree["attempts"], renew=args.renew_clearance
+            )
+            if frozen:
+                limits["renew_target"] = frozen
             if not any(
                 not n["parent"] and n["status"] in ("partial", "pruned")
                 for n in tree["nodes"].values()
