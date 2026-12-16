@@ -11,6 +11,7 @@ from math_harness import (
     persistence,
     profiles,
     scouting,
+    stops,
 )
 from math_harness.prompts import Request, prepare
 from math_harness.roles import validate
@@ -80,6 +81,44 @@ def validate_response(run, request: Request, data):
         )
 
 
+def normalize_worker(data):
+    """Repair representation only. A malformed delegation confers no lemma credit."""
+    if not isinstance(data, dict):
+        return data
+    out = dict(data)
+    if out.get("decision") != "delegate" and out.get("lemmas") in (None, "[]"):
+        out["lemmas"] = []
+    if out.get("decision") != "experiment":
+        for k, v in (("experiment", "none"), ("arguments", "[]")):
+            if out.get(k) in (None, "", []):
+                out[k] = v
+    elif isinstance(out.get("arguments"), list):
+        out["arguments"] = encode(out["arguments"])
+    if out.get("decision") == "delegate":
+        tasks = out.get("lemmas")
+        if (
+            not isinstance(tasks, list)
+            or not 1 <= len(tasks) <= 3
+            or any(
+                not isinstance(t, dict)
+                or set(t) != {"task", "needs"}
+                or not isinstance(t["task"], str)
+                or not t["task"].strip()
+                or not isinstance(t["needs"], list)
+                or any(type(j) is not int or not 0 <= j < i for j in t["needs"])
+                for i, t in enumerate(tasks)
+            )
+        ):
+            out.update(
+                decision="partial",
+                lemmas=[],
+                next_step="Rebuild without the invalid delegation. Derive the missing step directly.",
+            )
+            if "progress" in out:
+                out.update(progress="blocked", deduction="none")
+    return out
+
+
 def dispatch(run, step, role, route, inputs, agent):
     request = prepare(run, step, role, route, inputs)
     path = run.dir / (step + ".json")
@@ -89,6 +128,12 @@ def dispatch(run, step, role, route, inputs, agent):
         write(path, packet)
         if run.budget.window and run.budget.window.error:
             raise Pause(run.budget.window.error)
+    if "original_worker" in packet:
+        if normalize_worker(packet["original_worker"]) != packet["output"] or packet[
+            "original_hash"
+        ] != digest(encode(packet["original_worker"])):
+            raise Pause("Changed original worker response")
+        stops.record(run, step, "worker format", "normalize locally", "validated")
     extras = request.extras
     with run.guard:
         run.records[step] = packet
@@ -107,6 +152,7 @@ def reuse(run, request, path):
         if (
             not run.cfg.demo
             and not run.replaying_selection
+            and not (run.archived_refresh and step.startswith("refresh"))
             and role in (*discovery.ROLES, "priority")
             and not 0 <= time.time() - packet["epoch"] <= discovery.TTL
         ):
@@ -129,15 +175,29 @@ def reuse(run, request, path):
 def preflight(run, request):
     step, role = request.step, request.role
     cfg = run.cfg
-    if run.replaying_selection:
-        raise Pause("Cannot repurchase selection during renewal")
-    if (request.special or step.startswith("renew-bounded-")) and any(
-        r["job"] == run.name and r["step"] == step
-        for r in run.store.cost_rows(run.budget.name)
+    if run.replaying_selection or (
+        run.archived_refresh and step.startswith(("refresh", "root"))
     ):
-        raise Pause(
-            "Discovery launch already recorded without a reusable response. Inspect costs before restarting."
-        )
+        raise Pause("Cannot repurchase selection or historical approval during renewal")
+    strict = request.special or step.startswith("renew-bounded-")
+    if strict or ((run.recovery or run.stages) and not (run.cfg.demo or run.provider)):
+        prior = run.store.prior_launches(run.budget.name, run.name, step)
+        if prior:
+            # Keep the charge even for an explicitly interrupted empty call.
+            if strict or any(
+                state != "unknown" or failure not in ("Pause", "KeyboardInterrupt")
+                for state, failure in prior
+            ):
+                raise Pause(
+                    "Launch already recorded without reusable evidence: " + step
+                )
+            stops.record(
+                run,
+                step,
+                "interrupted dispatch",
+                "retained ledger reservation",
+                "resume requested",
+            )
     if (run.cfg.home / (run.budget.name + ".stop")).exists():
         raise Pause("Campaign stopped")
     if run.open_search and role != "priority":
@@ -203,8 +263,19 @@ def launch(run, request, agent):
                 usage,
                 monitor=run.budget.window.poll if run.budget.window else None,
             )
+        original = result
+        if role == "worker" and run.recovery:
+            result = normalize_worker(result)
         if not request.special:
-            validate_response(run, request, result)
+            try:
+                validate_response(run, request, result)
+            except (TypeError, ValueError, KeyError):
+                if run.recovery:
+                    write(
+                        run.dir / f"invalid-{ticket}.json",
+                        dict(step=step, input_hash=request.key, output=original),
+                    )
+                raise
     except BaseException as exc:
         failure = type(exc).__name__
         raise
@@ -226,7 +297,10 @@ def launch(run, request, agent):
         )
         if not measured:
             run.unmetered = True
-    return receipt(run, request, result, ticket, usage, measured, reserve)
+    packet = receipt(run, request, result, ticket, usage, measured, reserve)
+    if original != result and role == "worker":
+        packet.update(original_worker=original, original_hash=digest(encode(original)))
+    return packet
 
 
 def receipt(run, request, result, ticket, usage, measured, reserve):

@@ -170,9 +170,11 @@ class Allocation(unittest.TestCase):
         c.responses["branch1-1"] = cases.advance("x=9", method_check="Tested a witness")
         r = c.run_case(search=2)
         self.assertIn(
-            "missing_falsification_detail", r.tree.register.quarantine["branch1-1"]
+            "missing_falsification_detail",
+            r.tree.nodes["branch1"]["history"][-1]["advisories"],
         )
-        self.assertEqual(replay.audit_proof(c.folder)["flagged"], 1)
+        self.assertNotIn("branch1-1", r.tree.register.quarantine)
+        self.assertEqual(replay.audit_proof(c.folder)["flagged"], 0)
         self.assertFalse(
             deductions.inspect_packet(
                 c.responses["branch1-1"], "counter", True, strict=True

@@ -286,6 +286,26 @@ test_split_and_combined_limits (tests.test_pursuit.Automatic.test_split_and_comb
 test_stagnation_even_without_round_limit (tests.test_pursuit.Automatic.test_stagnation_even_without_round_limit) ... ok
 test_topic_phrases_replace_notation (tests.test_pursuit.Automatic.test_topic_phrases_replace_notation) ... ok
 test_until_selected_crosses_default_without_new_target_after_success (tests.test_pursuit.Automatic.test_until_selected_crosses_default_without_new_target_after_success) ... ok
+test_continue_frozen_lean (tests.test_recovery.Boundaries.test_continue_frozen_lean) ... ok
+test_expired_formal_continuation (tests.test_recovery.Boundaries.test_expired_formal_continuation) ... ok
+test_interrupted_final_review (tests.test_recovery.Boundaries.test_interrupted_final_review) ... ok
+test_lost_charged_result (tests.test_recovery.Boundaries.test_lost_charged_result) ... ok
+test_new_draft_gets_its_own_approvals (tests.test_recovery.Boundaries.test_new_draft_gets_its_own_approvals) ... ok
+test_rejected_extension (tests.test_recovery.Boundaries.test_rejected_extension) ... ok
+test_survivor_after_rejection (tests.test_recovery.Boundaries.test_survivor_after_rejection) ... ok
+test_uncertain_intake (tests.test_recovery.Boundaries.test_uncertain_intake) ... ok
+test_uncertain_refresh (tests.test_recovery.Boundaries.test_uncertain_refresh) ... ok
+test_admission_tries_affordable_sibling (tests.test_recovery.Recovery.test_admission_tries_affordable_sibling) ... ok
+test_advisory_and_retraction (tests.test_recovery.Recovery.test_advisory_and_retraction) ... ok
+test_bad_dependency_retains_raw_packet (tests.test_recovery.Recovery.test_bad_dependency_retains_raw_packet) ... ok
+test_failed_test_is_context_only (tests.test_recovery.Recovery.test_failed_test_is_context_only) ... ok
+test_history_cooldown_respects_explicit_and_prior (tests.test_recovery.Recovery.test_history_cooldown_respects_explicit_and_prior) ... ok
+test_partial_envelope (tests.test_recovery.Recovery.test_partial_envelope) ... ok
+test_productive_route_can_use_remaining_attempt (tests.test_recovery.Recovery.test_productive_route_can_use_remaining_attempt) ... ok
+test_prompt_overflow_keeps_proof (tests.test_recovery.Recovery.test_prompt_overflow_keeps_proof) ... ok
+test_reassess_borderline_with_fresh_partial (tests.test_recovery.Recovery.test_reassess_borderline_with_fresh_partial) ... ok
+test_safe_worker_defaults (tests.test_recovery.Recovery.test_safe_worker_defaults) ... ok
+test_shared_obstacle_one_distinct_probe (tests.test_recovery.Recovery.test_shared_obstacle_one_distinct_probe) ... ok
 test_atomic_shared_review_allowance (tests.test_reliability.Reliability.test_atomic_shared_review_allowance) ... ok
 test_clearance_is_not_reranking (tests.test_reliability.Reliability.test_clearance_is_not_reranking) ... ok
 test_cost_mismatch_with_consistent_arithmetic (tests.test_reliability.Reliability.test_cost_mismatch_with_consistent_arithmetic) ... ok
@@ -370,6 +390,6 @@ test_reviewer_uncertainty_is_not_a_format_error (tests.test_verification.Verific
 test_source_must_address_same_question_before_review (tests.test_verification.Verification.test_source_must_address_same_question_before_review) ... ok
 
 ----------------------------------------------------------------------
-Ran 369 tests in 34.658s
+Ran 389 tests in 43.248s
 
 OK

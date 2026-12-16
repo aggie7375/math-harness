@@ -612,11 +612,13 @@ def screen_stage(run, stage, spec):
     if (
         run.stages
         and stage != "refresh"
-        and not stage.startswith("renew-bounded-")
+        and not stage.startswith(
+            ("renew-bounded-", "before-evidence-", "refresh-evidence-")
+        )
         and not path.exists()
     ):
         raise Pause("Missing initial literature receipt")
-    if run.staged and not stage.startswith(("refresh", "renew-")):
+    if run.staged and not stage.startswith(("refresh", "renew-", "before-evidence-")):
         key = digest(encode(spec))
         if stage.startswith("before") and key in run.lead_reports and not path.exists():
             write(path, json.loads((run.dir / ("lead-" + key + ".json")).read_text()))
@@ -635,7 +637,11 @@ def screen_stage(run, stage, spec):
         )
     else:
         report = screen(
-            path, spec, run.budget.deadline, historical=run.replaying_selection
+            path,
+            spec,
+            run.budget.deadline,
+            historical=run.replaying_selection
+            or (run.archived_refresh and stage.startswith("refresh")),
         )
     return report
 

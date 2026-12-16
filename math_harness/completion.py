@@ -40,6 +40,15 @@ def finish(run, status, note):
         external_review="not established",
         evidence={k: p["output_hash"] for k, p in run.records.items()},
     )
+    recovery = [
+        dict(scope=e["recipient"], **e["body"])
+        for e in run.events
+        if e["event"] == "recovery"
+    ]
+    if recovery:
+        summary["recoveries"] = recovery
+    if run.formal_retry:
+        summary["formal_retry"] = run.formal_retry
     if status not in stops.SUCCESS:
         summary["stage"] = run.stage
     if run.open_search:
@@ -54,6 +63,8 @@ def finish(run, status, note):
         summary["obligations_sha256"] = digest(
             (run.dir / "obligations.json").read_text()
         )
+    if run.intake:
+        summary["initial_review"] = run.initial_review
     if run.cfg.automatic:
         summary["discovery"] = dict(
             rounds=run.discovery["fresh_rounds"],
@@ -289,6 +300,11 @@ def session(run):
                 status=state,
                 reason=str(exc),
                 stage=run.stage,
+                recoveries=[
+                    dict(scope=e["recipient"], **e["body"])
+                    for e in run.events
+                    if e["event"] == "recovery"
+                ],
                 category="budget-related"
                 if isinstance(exc, BudgetExhausted)
                 else "structural"

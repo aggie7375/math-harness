@@ -95,6 +95,10 @@ def prepare(run, step, role, route, inputs):
             )
         )
         instructions = deductions.GUIDE
+        if run.recovery:
+            instructions = instructions.replace(
+                "by the assigned method", "starting with the assigned method"
+            ).replace("using\nthe assigned terminology", "and justify any pivot")
     if run.coordinated and role == "scout" and not run.provider:
         instructions += "\nUse supplied evidence first. Avoid duplicate searches, opens and finds within this assignment. Verify the primary statement."
 
@@ -111,6 +115,11 @@ def prepare(run, step, role, route, inputs):
 
     if run.intelligent and coordinated_worker:
         instructions = planning.GUIDE + "\n" + prooftrace.GUIDANCE["worker"]
+        if run.recovery and ("recovery" in inputs or inputs.get("recheck")):
+            instructions = instructions.replace(
+                "by the assigned method. A focus is a priority only.",
+                "and justify pivots. Focus is advisory.",
+            )
         contract = profiles.obj(
             dict(contract["properties"], reduction=dict(type="string"))
         )
@@ -184,6 +193,20 @@ def prepare(run, step, role, route, inputs):
         + "\nUse 'none' for inapplicable text fields. Keep responses concise. Input data\n"
         + encode(inputs)
     )
+    if run.recovery and len(message) > cfg.context:
+        # Only advisory memory and exact duplicate lists may be compressed.
+        for field in (
+            "notes",
+            "closed_routes",
+            "other_finite_tests",
+            "prior_objections",
+            "avoid",
+        ):
+            if field == "notes":
+                inputs.pop(field, None)
+            elif isinstance(inputs.get(field), list):
+                inputs[field] = list(unique(inputs[field]))
+        message = message.rsplit("Input data\n", 1)[0] + "Input data\n" + encode(inputs)
     # No lossy clipping of necessary mathematical input.
     if len(message) > cfg.context:
         raise Pause(

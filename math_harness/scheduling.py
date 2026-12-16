@@ -121,6 +121,15 @@ def factors(tree, n):
             detail["open_obligation"] = 2
     if automatic and "automatic_lemma" not in detail:
         detail["automatic_lemma"] = 5
+    if tree.r.recovery:
+        if (
+            last.get("score")
+            and not last.get("duplicate_of")
+            and not last.get("overlap")
+        ):
+            detail["supported_progress"] = 2
+        if last.get("advisories"):
+            detail["method_uncertainty"] = -1
     tests = len(n["experiments"])
     if tree.current_policy:
         tests = sum(progress.usable(tree.experiments[k]) for k in n["experiments"])
@@ -194,9 +203,46 @@ def maybe_extra(tree):
 
 def after_batch(tree, batch):
     if tree.r.cfg.profile:
-        for n in progress.shared_roots(tree):
+        shared = progress.shared_roots(tree)
+        for n in shared:
             if n["status"] == "ready":
                 tree.settle(n, "partial", "shared obstacle")
+        if (
+            tree.r.recovery
+            and not tree.campaign
+            and shared
+            and tree.total < tree.limit
+            and not any(
+                n["status"] in ("ready", "waiting", "candidate")
+                for n in tree.nodes.values()
+            )
+        ):
+            candidates = [
+                n
+                for n in shared
+                if n.get("reason") == "shared obstacle"
+                and not n["id"].startswith("blind")
+            ]
+            # Identical reports do not justify buying the same analysis again.
+            observations = {
+                tuple(
+                    tree.r.records[n["history"][-1]["step"]]["output"].get(k)
+                    for k in ("proof", "method_check", "reduction", "checks")
+                )
+                for n in candidates
+            }
+            if len(observations) > 1 and not any(n.get("shared_probe") for n in shared):
+                n = max(candidates, key=tree.priority)
+                n["shared_probe"] = True
+                n.pop("reason")
+                n.update(
+                    status="ready",
+                    redirect=dict(
+                        reason="shared obstacle",
+                        action="Isolate the shared obstruction as a precise necessary lemma. Test its weakest hypothesis or construct a counterexample.",
+                        obstacle=n["history"][-1]["obstacle"],
+                    ),
+                )
     if tree.current_policy:
         for n in batch:
             progress.summarize(tree, n)
@@ -269,6 +315,17 @@ def batch(tree):
                 "Reserve capacity for a draft and its mandatory review steps"
             )
         width = admission(tree, batch, spare)
+        if (
+            not width
+            and tree.r.recovery
+            and not any(n["id"] == "blind" and not n["history"] for n in batch)
+        ):
+            # Choose another configured branch, never substitute a model or route.
+            for alternative in ready[1:]:
+                if admission(tree, [alternative], spare):
+                    batch = [alternative]
+                    width = 1
+                    break
         if not width:
             if (
                 tree.current_policy

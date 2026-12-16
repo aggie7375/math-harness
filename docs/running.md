@@ -121,7 +121,7 @@ The validator unwraps unambiguous Markdown links, requires plain HTTP(S) URLs wi
 
 The pool stores assessed statements, primary sources, field, ratings, recommended profile, partial results when supplied, proposed attacks, screening receipt references, expiry and history. `--candidate-pool` can also import intact eligible and out-of-band leads from earlier staged responses. An expired entry remains a suggestion. New jobs always repeat the public screen for pooled questions. Resumes verify the original evidence within its four-hour lifetime. Missing or inconsistent historical pairs cannot supply a reusable candidate.
 
-Previous attempts and prior determinations remain excluded from broad discovery. Temporary rejections cool down for four hours. An out-of-band result affects only the same profile. Exclusions do not establish a mathematical result. Keep the run directory private, including rejected outputs and public-source extracts.
+Broad discovery keeps explicit exclusions, prior results and review reservations. Incomplete attempts (`partial`, `stalled`, `attempted`, `blocked`, `hold`, `uncertain`) can return after four hours. New runs retain individually valid candidates and exclusions from malformed batches and steer the next scout according to the reason for rejection. An assessor may reconsider a sparsely supported rating one point outside the requested band. The selected rating must still qualify. An out-of-band result affects only the same profile. Exclusions do not establish a mathematical result. Keep the run directory private, including rejected outputs and public-source extracts.
 
 ## Open-ended proof search
 
@@ -172,7 +172,7 @@ For historical jobs, keep any `proof-v2.json`, `research-v3.json`, `knowledge-v1
 
 **Interrupted runs** reuse validated responses under the original settings. A missing or changed checkpointed solver response stops a new-format restart before dispatch. Preserve the directory for inspection.
 
-**Bounded continuation** requires the original partial investigation, intact history, current or explicitly renewed source clearance and explicit cumulative limits. **Open-ended renewal** retains the pinned target and existing campaign limits while refreshing expired clearance. **Offline replay** checks historical evidence without renewing it or authorizing new launches.
+**Bounded continuation** requires an eligible original investigation, intact history, current or explicitly renewed source clearance and explicit cumulative limits. **Open-ended renewal** retains the pinned target and existing campaign limits while refreshing expired clearance. **Offline replay** checks historical evidence without renewing it or authorizing new launches.
 
 ## Coordinate proof search
 
@@ -202,13 +202,28 @@ A pending experiment or lemma request can lead to further work. Failed dependenc
 
 The director records stop reasons and any `recommended_profile` in `status.json`. A harder initial estimate, repeated hard attempts or persistent obstacles can suggest escalation on an incomplete search. The director never increases the profile automatically. For a new profile, use a new investigation name and the exact statement. A continuation retains the existing profile.
 
+### Recovery options
+
+For interrupted work, including final review, resolve the cause in `pause.json` and repeat the original invocation with unchanged limits. Inspect the launch ledger first. A recorded charge without a usable receipt requires reconciliation before repeating that step. Never delete a checkpoint to force a retry.
+
+For a completed bounded job use the [continuation preview](#continue-a-partial-search) below. Even for review or formal work, specify a higher cumulative `--search` limit. Keep the original target, routes, project and spending restrictions. Use `--live` only with explicit authorization. Recovery may spend additional credits within those limits.
+
+| Saved boundary | Eligible action |
+|---|---|
+| Partial search or rejected draft | Continue a surviving nonblind approach. A rejected draft can also qualify after `blocked` or `stalled`. A new candidate faces fresh independent review. |
+| Expired clearance | Add `--renew-clearance`. A conflicting result stops work. |
+| Uncertain intake or final independent review | For a selected fixed target with its original review receipt, add `--renew-clearance --review-source https://example.org/new-edition`. Substitute a new public source. Supply one to five distinct plain URLs, each at most 400 characters, repeating the flag for each. This is available once per review stage. A fresh screen and independent comparison must clear the evidence. Automatic discovery, screen-only stops and `prior` do not qualify. |
+| Incomplete Lean repair | For an eligible `lean_blocked` job, raise cumulative `--lean-repairs` up to five. Renew expired clearance if needed. The harness checks the integrated draft and earlier compilation evidence before targeted repair. Statement mismatches remain blocking. |
+
+Keep `continuations/<limit>/` and the old receipts. Evidence reviews use distinct `before-evidence-<limit>` or `refresh-evidence-<limit>` steps. Inspect `status.json` and `messages.json` for recovery decisions. Existing runs retain their saved policy. New runs record `capabilities.recovery` in `run.json`.
+
 ## Continue a partial search
 
 This section applies to bounded campaigns. For `--until-solved`, follow [stop and resume](#stop-and-resume).
 
-Use `--continue NAME` for one live investigation that finished proof search with status `partial` before candidate review. Use the same storage root. By default the saved scout, initial literature review and public search receipts expire after four hours.
+Use `--continue NAME` for one live investigation that finished proof search with status `partial` or meets the [recovery conditions](#recovery-options). Use the same storage root. By default the saved scout, initial literature review and public search receipts expire after four hours.
 
-To renew clearance, append `--renew-clearance` to both commands below. This option requests a fresh check even if the previous review is still current. It requires an intact plan bound to the exact original target. The director verifies the archived selection and repeats the public search without the shared query cache. A clear screen leads to one independent literature review within the authorized cumulative limits and review reserves. The original receipts remain intact. Look for `novelty-renew-bounded-<limit>.json` and, if reviewed, `renew-bounded-<limit>.json`.
+To renew clearance, append `--renew-clearance` to both commands below. This option requests a fresh check even if the previous review is still current. It requires the original selection and intact proof plan when one exists. Intake recovery can precede planning. The director verifies the archived selection and repeats the public search without the shared query cache. A clear screen leads to one independent literature review within the authorized cumulative limits and review reserves. The original receipts remain intact. Look for `novelty-renew-bounded-<limit>.json` and, if reviewed, `renew-bounded-<limit>.json`.
 
 A conflicting or uncertain result stops before new solver work. Renewal cannot reopen a terminal investigation or change the question. New batches receive updated scope after the historical batches replay. Repeat the same limits and option on an interrupted continuation. Final handoff still requires a separate refresh.
 

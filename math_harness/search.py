@@ -12,6 +12,7 @@ from math_harness import (
     planning,
     progress,
     scheduling,
+    stops,
     structures,
 )
 from math_harness.common import compact as compact
@@ -56,9 +57,19 @@ class Search:
         self.allocations = []
         self.recipe_policy = run.policies["recipe_policy"]
         self.current_policy = run.policies["search_policy"] == 1
-        self.stages = {s["start"]: s["search"] for s in run.stages}
+        self.stages = {
+            s["start"]: s["search"]
+            for s in run.stages
+            if s.get("kind", "search") in ("search", "rejected", "intake")
+        }
         self.replay_until = max(self.stages, default=0)
         self.extension = False
+        self.seen_drafts = set()
+        self.objections = []
+        self.review_index = 0
+        self.repairs = 0
+        self.repair_lead = None
+        self.rejected = 0
         self.prior_steps = {}
         self.per_node = (
             max(4, self.limit) if self.active and run.cfg.adaptive_extra else 4
@@ -245,6 +256,15 @@ class Search:
                 ][:4],
                 800,
             )
+        if n["history"] and n["history"][-1].get("advisories"):
+            context["recovery"] = dict(
+                reason="method changed",
+                action="Justify the new approach and give concrete checks of its implications.",
+            )
+        if n.get("redirect"):
+            context["recovery"] = n["redirect"]
+            if self.repair_lead and not key.startswith("blind"):
+                context["unverified_repair_lead"] = self.repair_lead
         if self.planner:
             self.planner.prompt(n, context)
         response = self.r.ask(
@@ -293,6 +313,9 @@ class Search:
         flags = deductions.inspect_packet(
             a, n["strategy"], tested, strict=bool(self.planner)
         )
+        flags, hints = stops.classify(flags, self.r.recovery)
+        if hints:
+            n["history"][index]["advisories"] = hints
         detail = (
             self.planner.compare(n, a, step)
             if self.planner and not flags and index == -1
@@ -326,6 +349,14 @@ class Search:
 
     def handle(self, n, step, a):
         self.total += 1
+        if redirect := n.pop("redirect", None):
+            stops.record(
+                self.r,
+                n["id"],
+                redirect["reason"],
+                redirect["action"],
+                step + " " + a["decision"],
+            )
         n["history"].append(
             dict(
                 step=step,
@@ -354,7 +385,9 @@ class Search:
             return
         if len(n["history"]) - self.prior_steps.get(
             n["id"], 0
-        ) >= self.per_node and not (self.campaign and n["history"][-1].get("score")):
+        ) >= self.per_node and not (
+            (self.campaign or self.r.recovery) and n["history"][-1].get("score")
+        ):
             self.settle(n, "partial", "per-node iteration limit")
             return
         if self.active and state == "partial" and self.decompose(n, a):
@@ -364,7 +397,15 @@ class Search:
                 args = json.loads(a["arguments"])
                 self.test_recipe(n, a["experiment"], args)
             except (ValueError, RecursionError):
-                self.settle(n, "partial", "invalid experiment arguments")
+                self.redirect(n, "invalid experiment arguments")
+            else:
+                if (
+                    self.r.recovery
+                    and n["experiments"]
+                    and "error" in self.experiments[n["experiments"][-1]]
+                    and n["status"] == "ready"
+                ):
+                    self.redirect(n, "experiment failed")
         elif state == "delegate":
             if (
                 n["depth"] >= self.depth
@@ -372,7 +413,7 @@ class Search:
                 or len(a["lemmas"]) + 1
                 > self.limit - self.total - (self.pending if self.active else 0)
             ):
-                self.settle(n, "partial", "depth or redelegation limit")
+                self.redirect(n, "depth or redelegation limit", "partial")
                 return
             seen = set()
             ancestor = n
@@ -382,7 +423,7 @@ class Search:
             for item in a["lemmas"]:
                 key = identity(item["task"])
                 if key in seen:
-                    self.settle(n, "stalled", "cyclic or duplicate task")
+                    self.redirect(n, "cyclic or duplicate task", "stalled")
                     return
                 seen.add(key)
             n["status"] = "waiting"
@@ -406,6 +447,24 @@ class Search:
                 self.settle(n, "partial", "no further progress")
                 return
             n["obstacles"].append(marker)
+
+    def redirect(self, n, reason, status="partial"):
+        """One distinct fallback per obstacle and branch, within existing limits."""
+        if (
+            not self.r.recovery
+            or self.total + self.pending >= self.limit
+            or reason in n.get("redirected", [])
+            or n["id"].startswith("blind")
+            or n["history"][-1].get("flags")
+        ):
+            self.settle(n, status, reason)
+            return
+        n.setdefault("redirected", []).append(reason)
+        n["redirect"] = dict(
+            reason=reason,
+            action="Derive the missing implication directly, or refute it. Do not repeat this request. A failed test supplies no mathematical conclusion.",
+        )
+        n["status"] = "ready"
 
     def extend(self):
         # Keep old limits until the previous batches have replayed. They were
@@ -446,7 +505,19 @@ class Search:
         )
         for key in self.roots:
             n = self.nodes[key]
-            if n["status"] == "partial":
+            if n["status"] in ("partial", "pruned") and not (
+                self.rejected
+                and (
+                    key.startswith("blind")
+                    or (n["history"] and n["history"][-1].get("flags"))
+                )
+            ):
+                if self.objections and not key.startswith("blind"):
+                    n["redirect"] = dict(
+                        reason="review objection",
+                        action="Resolve the objection independently with a distinct argument.",
+                        objection=self.objections[-1],
+                    )
                 n["status"] = "ready"
                 n.pop("reason", None)
         self.r.event(
@@ -488,7 +559,10 @@ class Search:
         if self.campaign:
             self.campaign.start()
         self.checkpoint()
-        while (
+        while not (
+            self.rejected
+            and any(self.nodes[k]["status"] == "candidate" for k in self.current)
+        ) and (
             self.total < self.limit
             or self.total in self.stages
             or scheduling.maybe_extra(self)
@@ -556,6 +630,8 @@ class Search:
                 not in ("shared obstacle", "two attempts without a new deduction")
                 and any(h["progress"] == "advance" for h in n["history"])
             ]
+        if candidates and self.rejected:
+            return candidates[0]["answer"]
         if not candidates and len(partials) < 2:
             return None
         if len(candidates) == 1 and not partials:
@@ -565,6 +641,8 @@ class Search:
         if candidates and len({digest(a["proof"]) for a in evidence}) == 1:
             return candidates[0]["answer"]
         suffix = f"-{self.limit}" if self.extension else ""
+        if self.rejected:
+            suffix += f"-alternative-{self.rejected}"
         if self.campaign:
             suffix = f"-wave-{len(self.campaign.waves)}"
         gate = self.r.dir / ("synthesis-plan" + suffix + ".json")

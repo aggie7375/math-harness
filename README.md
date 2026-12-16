@@ -94,7 +94,7 @@ To investigate one specific conjecture, include a primary source, version, state
 
 ## Continue a partial search
 
-For a standard bounded run, if `graph01` finished with a partial proof search, [continue the investigation](docs/running.md#continue-a-partial-search) within four hours of the source checks. Preview the extension first.
+For a standard bounded run, if `graph01` finished with a partial proof search, [continue the investigation](docs/running.md#continue-a-partial-search) with current or renewed source checks. Preview the extension first. [Recovery options](docs/running.md#recovery-options) also cover rejected drafts, new literature evidence and unfinished Lean repairs.
 
 ```sh
 python3 harness.py --plan --continue graph01 --search 15 --cap 24 --tokens 200000 --usage-cap 15
@@ -167,7 +167,7 @@ Use `--report` with a **job** name for an offline report from the saved receipts
 
 New profiled jobs compare integer bounds in prior claims and select experiments based on the question, including formal series over finite fields. Solvers credit shared ideas. The director orders complete candidates by estimated simplicity before synthesis. A checker’s alternative needs its own review. [Review scheduling](docs/running.md#schedule-reviews) is serial by default. Choose `--review-schedule adaptive` or `parallel` to allow concurrent reviews when resources permit.
 
-Use the same `--root` across investigations so discovery can avoid prior attempts, including partial searches. For a question tracked elsewhere, add `--exclude-id 'arXiv:1234.56789#Conjecture-2'` to a new plan and run. [Inspect a rejected scout](docs/running.md#inspect-discovery) before spending more credits.
+Use the same `--root` across investigations so discovery can recognize earlier attempts. Incomplete attempts can return after a four-hour cooldown. For a question tracked elsewhere, add `--exclude-id 'arXiv:1234.56789#Conjecture-2'` to a new plan and run. [Inspect a rejected scout](docs/running.md#inspect-discovery) before spending more credits.
 
 ```sh
 python3 harness.py --candidate-pool

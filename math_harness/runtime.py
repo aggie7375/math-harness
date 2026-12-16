@@ -119,6 +119,17 @@ class Store:
                     limit -= n
         return found
 
+    def prior_launches(self, campaign, job, step):
+        """Read only this assignment's ledger rows before a possible retry."""
+        with self.db() as db:
+            return [
+                (state, json.loads(data or "{}").get("failure"))
+                for state, data in db.execute(
+                    "SELECT calls.state,telemetry.details FROM calls LEFT JOIN telemetry ON ticket=calls.id WHERE campaign=? AND job=? AND step=?",
+                    (campaign, job, step),
+                )
+            ]
+
     def cost_rows(self, campaign=None):
         query = """SELECT calls.*, telemetry.details, api_costs.snapshot FROM calls
                    LEFT JOIN telemetry ON calls.id=telemetry.ticket

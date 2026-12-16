@@ -3,7 +3,7 @@
 import json
 import time
 
-from math_harness import literature, persistence, prooftrace, sources
+from math_harness import literature, persistence, prooftrace, scouting, sources, stops
 from math_harness.config import Config, new_budget, valid_name
 from math_harness.director import Run
 from math_harness.runtime import Pause, digest, encode, lock, stamp, write
@@ -13,7 +13,7 @@ def read(path):
     return json.loads(path.read_text())
 
 
-def verify_history(folder, status, attempts, *, renew=False):
+def verify_history(folder, status, attempts, *, renew=False, kind="search"):
     """Check the original packets before archiving or admitting any new work."""
     review = valid_name(status.get("initial_review", "before"))
     required = {review}
@@ -22,7 +22,7 @@ def verify_history(folder, status, attempts, *, renew=False):
     evidence = status["evidence"]
     if not required.issubset(evidence):
         raise ValueError("Continuation needs the original scout and literature review")
-    if "referee-0" in evidence:
+    if kind == "search" and "referee-0" in evidence:
         raise ValueError("Continuation applies to partial proof searches before review")
     expired = False
     workers = 0
@@ -33,11 +33,14 @@ def verify_history(folder, status, attempts, *, renew=False):
             expired = True
         if step == review:
             data = prooftrace.inputs(folder, step, packet.get("prompt_hash"))
-            if (
-                "public_search" not in data
-                or literature.replay(folder, step, packet, data)["decision"] != "clear"
-            ):
+            if "public_search" not in data or literature.replay(
+                folder, step, packet, data
+            )["decision"] != ("uncertain" if kind == "intake" else "clear"):
                 raise Pause("Literature review did not clear the target")
+    if kind == "intake":
+        if workers:
+            raise Pause("Unexpected search history before clearance")
+        return data["target"]
     if workers != attempts or not attempts or not (folder / "plan.json").is_file():
         raise ValueError("Incomplete proof history")
     for stage in status["novelty"]:
@@ -49,6 +52,30 @@ def verify_history(folder, status, attempts, *, renew=False):
             raise ValueError("Invalid novelty evidence")
         if not 0 <= time.time() - receipt["epoch"] <= sources.TTL:
             expired = True
+    if kind == "formal":
+        draft = read(folder / "draft.json")
+        if not any(
+            k.startswith("root")
+            and prooftrace.inputs(
+                folder,
+                k,
+                persistence.receipt(folder, k, role="integrate", expected=v).get(
+                    "prompt_hash"
+                ),
+            ).get("draft")
+            == draft
+            for k, v in evidence.items()
+        ):
+            raise Pause("Formal extension requires the original integrated draft")
+    if kind == "refresh":
+        packet = persistence.receipt(folder, "refresh", expected=evidence["refresh"])
+        inputs = prooftrace.inputs(folder, "refresh", packet.get("prompt_hash"))
+        if (
+            inputs["target"] != data["target"]
+            or literature.replay(folder, "refresh", packet, inputs)["decision"]
+            != "uncertain"
+        ):
+            raise Pause("Expected an uncertain review of this draft")
     if expired and not renew:
         raise Pause(
             "Source audit expired. Use --renew-clearance for a fresh review of the same target."
@@ -60,6 +87,84 @@ def verify_history(folder, status, attempts, *, renew=False):
         if data["target"] != frozen:
             raise Pause("Renewal target differs from the original review")
         return frozen
+
+
+def extension_kind(status, args, cfg, folder, stages):
+    """Choose one recovery boundary. Existing authorization and checks still apply."""
+    state = status["status"]
+    if stops.disposition(state) != "recoverable":
+        raise ValueError("Extend a completed partial search or recoverable review only")
+    if state == "uncertain":
+        if args.lean_repairs is not None:
+            raise ValueError("Keep the original formal limits during evidence recovery")
+        if not args.review_source or not args.renew_clearance or cfg.automatic:
+            raise ValueError(
+                "A selected fixed target requires --renew-clearance and new --review-source evidence"
+            )
+        if len(args.review_source) > 5 or any(
+            len(url) > 400 or scouting.plain_url(url) != url
+            for url in args.review_source
+        ):
+            raise ValueError("Use up to five plain public source URLs")
+        if len({sources.publication(u) for u in args.review_source}) != len(
+            args.review_source
+        ):
+            raise ValueError("Repeated recovery source")
+        step = "refresh" if status.get("stage") == "literature_refresh" else "before"
+        if step not in status["evidence"] or any(
+            s.get("kind") == ("intake" if step == "before" else "refresh")
+            for s in stages
+        ):
+            raise Pause("No independent review available for another evidence recovery")
+        packet = persistence.receipt(folder, step, expected=status["evidence"][step])
+        old = encode(
+            [
+                packet["output"],
+                prooftrace.inputs(folder, step, packet.get("prompt_hash")),
+            ]
+        )
+        if any(url in old for url in args.review_source):
+            raise ValueError("Supply additional evidence, not a repeated URL")
+        return "refresh" if step == "refresh" else "intake"
+    if args.review_source:
+        raise ValueError(
+            "Additional sources apply only to uncertain literature reviews"
+        )
+    if state == "lean_blocked":
+        if (
+            not cfg.lean
+            or args.lean_repairs is None
+            or not max(
+                [cfg.lean_repairs]
+                + [s["lean_repairs"] for s in stages if "lean_repairs" in s]
+            )
+            < args.lean_repairs
+            <= 5
+        ):
+            raise ValueError("Raise the cumulative --lean-repairs allowance up to five")
+        if not cfg.lean_modules:
+            attempt = next(
+                (
+                    k
+                    for k in reversed(status["evidence"])
+                    if k.startswith("lean-") and k[5:].isdecimal()
+                ),
+                None,
+            )
+            if not attempt or not (folder / f"lean-error-{attempt[5:]}.txt").exists():
+                raise Pause("No failed elaboration to repair")
+        elif not status.get("formal_retry"):
+            raise Pause("No pending Lean specification or helper repair")
+        return "formal"
+    if args.lean_repairs is not None:
+        raise ValueError("Only an incomplete formalization can extend --lean-repairs")
+    if state in ("blocked", "partial", "stalled") and "referee-0" in status["evidence"]:
+        return "rejected"
+    if state != "partial":
+        raise ValueError(
+            "Extend a completed partial search. Resume interruptions with their original command."
+        )
+    return "search"
 
 
 def extend(args):
@@ -75,6 +180,8 @@ def extend(args):
         persistence.load(folder, original)
         if original.pop("capabilities", None) is not None:
             persistence.verify_checkpoint(folder)
+        if original.get("synthetic"):
+            raise ValueError("Cannot continue a simulation as live research")
         if original.get("until_solved"):
             raise ValueError("Resume with the original --until-solved command")
         manifest = read(home / (name + ".campaign.json"))
@@ -160,10 +267,19 @@ def extend(args):
                 persistence.verify(folder, status["evidence"])
                 print("Already completed", status["status"], folder / "dossier.md")
                 return
+            if (
+                last.get("sources", []) != args.review_source
+                or last.get("lean_repairs") != args.lean_repairs
+            ):
+                raise Pause("Resume with the saved evidence and repair limits")
             if bool(last.get("renew_target")) != args.renew_clearance:
                 raise Pause("Resume with the original clearance renewal setting")
             if verify_history(
-                folder, status, last["start"], renew=args.renew_clearance
+                folder,
+                status,
+                last["start"],
+                renew=args.renew_clearance,
+                kind=last.get("kind", "search"),
             ) != last.get("renew_target"):
                 raise Pause("Changed renewal target")
             if increased:
@@ -171,11 +287,9 @@ def extend(args):
         else:
             if args.search <= (last["search"] if last else cfg.search):
                 raise ValueError("Increase the cumulative --search limit")
-            if (
-                status["status"] != "partial"
-                or (last and status.get("continuation") != last["search"])
-                or (folder / "pause.json").exists()
-            ):
+            if (last and status.get("continuation") != last["search"]) or (
+                folder / "pause.json"
+            ).exists():
                 raise ValueError(
                     "Extend a completed partial search. Resume paused work with its existing limits."
                 )
@@ -184,16 +298,31 @@ def extend(args):
                 and tokens < usage["token_allowance"]
             ):
                 raise ValueError("Continuation cannot reduce campaign limits")
-            tree = read(folder / "tree.json")
+            kind = extension_kind(status, args, cfg, folder, stages)
+            limits["kind"] = kind
+            if args.review_source:
+                limits["sources"] = args.review_source
+            if args.lean_repairs is not None:
+                limits["lean_repairs"] = args.lean_repairs
+            tree = (
+                read(folder / "tree.json")
+                if kind != "intake"
+                else dict(attempts=0, nodes={})
+            )
             if args.search <= tree["attempts"]:
                 raise ValueError("Increase --search beyond all consumed attempts")
             frozen = verify_history(
-                folder, status, tree["attempts"], renew=args.renew_clearance
+                folder, status, tree["attempts"], renew=args.renew_clearance, kind=kind
             )
             if frozen:
                 limits["renew_target"] = frozen
-            if not any(
-                not n["parent"] and n["status"] in ("partial", "pruned")
+            if kind == "intake" and (folder / "plan.json").exists():
+                raise Pause("Unexpected proof plan before clearance")
+            if kind in ("search", "rejected") and not any(
+                not n["parent"]
+                and n["status"] in ("partial", "pruned")
+                and not n["id"].startswith("blind")
+                and not (n["history"] and n["history"][-1].get("flags"))
                 for n in tree["nodes"].values()
             ):
                 raise Pause("No resumable branch remains")
@@ -255,13 +384,16 @@ def extend(args):
                 or report["tokens_charged"] != usage["tokens_charged"]
             ):
                 raise ValueError("Ledger and checkpoint disagree")
-            if budget.slots() < 1:
+            reserve_role = {"formal": "formal", "refresh": "priority"}.get(
+                kind, "worker"
+            )
+            if budget.slots(reserve_role, "refresh" if kind == "refresh" else "") < 1:
                 raise Pause(
                     "Raise cumulative --cap or --tokens to reserve review capacity"
                 )
             saved.mkdir(parents=True, exist_ok=True)
             for filename in (
-                "tree.json",
+                "run.json",
                 "usage.json",
                 "status.json",
                 "dossier.md",
@@ -269,7 +401,15 @@ def extend(args):
                 "messages.json",
             ):
                 write(saved / filename, (folder / filename).read_text())
-            for filename in ("proofs.json", "performance.md"):
+            for filename in (
+                "tree.json",
+                "proofs.json",
+                "performance.md",
+                "register.json",
+                "obligations.json",
+                "draft.json",
+                "progress.json",
+            ):
                 if (folder / filename).is_file():
                     write(saved / filename, (folder / filename).read_text())
         write(history, stages)

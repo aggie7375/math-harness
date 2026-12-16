@@ -136,7 +136,8 @@ def develop(run, build, target, draft):
         except project.CompileError as exc:
             if exc.module != ns + "Specification":
                 return "lean_blocked", "Dependency compilation failed: " + str(exc)
-            if not cfg.until_solved and len(errors) >= cfg.lean_repairs:
+            if not cfg.until_solved and len(errors) >= run.formal_limit:
+                run.formal_retry = "specification"
                 return "lean_blocked", str(exc)
             errors.append(digest(str(exc)))
             if len(errors) >= 3 and len(set(errors[-3:])) == 1:
@@ -186,9 +187,10 @@ def develop(run, build, target, draft):
             ns + "Main": dev,
             **{ns + f"L{i}": v for i, v in enumerate(lemmas, 1)},
         }
-        if failed not in choices or (
-            not cfg.until_solved and len(patches) + len(errors) >= cfg.lean_repairs
-        ):
+        if failed not in choices:
+            return "lean_blocked", diagnostics
+        if not cfg.until_solved and len(patches) + len(errors) >= run.formal_limit:
+            run.formal_retry = failed
             return "lean_blocked", diagnostics
         item = choices[failed]
         key = (failed, digest(encode(layout(dev))), item["body"])

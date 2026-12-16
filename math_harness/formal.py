@@ -216,7 +216,7 @@ def formalize(run, target, draft):
     from itertools import count
 
     failures = []
-    for i in count() if run.cfg.until_solved else range(run.cfg.lean_repairs + 1):
+    for i in count() if run.cfg.until_solved else range(run.formal_limit + 1):
         if (
             i
             and not (run.dir / f"lean-{i}.json").exists()
@@ -274,4 +274,5 @@ def formalize(run, target, draft):
             "human_review",
             "Lean compiled, axiom audit and kernel replay passed. Inspect the internal statement comparison.",
         )
+    run.formal_retry = "proof"
     return "lean_blocked", feedback

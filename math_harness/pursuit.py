@@ -1,5 +1,6 @@
 """Target selection and discovery checkpoints for fixed and automatic investigations."""
 
+import time
 from collections import Counter
 from contextlib import ExitStack
 
@@ -10,6 +11,7 @@ from math_harness import (
     outcomes,
     profiles,
     scouting,
+    stops,
     targets,
 )
 from math_harness.runtime import (
@@ -87,6 +89,19 @@ def snapshot(run, prior):
     return packet["data"]
 
 
+def reserved(run, entry):
+    status = entry["status"]
+    if entry["job"] == run.name or status in ("skipped", "uncertain", "duplicate"):
+        return False
+    # The frozen history already enforces the cooldown. Do not overrule a new
+    # reservation made after discovery began.
+    if run.recovery and status in stops.REVISIT:
+        path = targets.ledger_path(run, scouting.identity(entry["target"]["identity"]))
+        if path.exists() and time.time() - path.stat().st_mtime >= discovery.TTL:
+            return False
+    return True
+
+
 def review(run, chosen, target, step, complete):
     """Hold the identity lock continuously from review through the investigation."""
     frozen = run.select_candidate(target)
@@ -116,16 +131,7 @@ def review(run, chosen, target, step, complete):
             )
             return "duplicate", None
         for earlier in targets.reservations(run, key):
-            if (
-                not path.exists()
-                and earlier["job"] != run.name
-                and earlier["status"]
-                not in (
-                    "skipped",
-                    "uncertain",
-                    "duplicate",
-                )
-            ):
+            if not path.exists() and reserved(run, earlier):
                 checkpoint(
                     decision_path, dict(identity=key, decision="duplicate", local=True)
                 )
@@ -144,11 +150,7 @@ def review(run, chosen, target, step, complete):
         if decision != "clear":
             discovery.remember(run, target, decision, chosen["score"])
             return decision, None
-        if any(
-            old["job"] != run.name
-            and old["status"] not in ("uncertain", "skipped", "duplicate")
-            for old in targets.reservations(run, key)
-        ):
+        if any(reserved(run, old) for old in targets.reservations(run, key)):
             raise Pause("Target reserved by another investigation")
         run.discovery["rounds"][-1]["reviews"][-1]["decision"] = "clear"
         run.target = target
@@ -305,6 +307,19 @@ def pursue(run, inputs, prior):
                 steer["adjustment"] = (
                     "Seek deeper structural obstacles in the requested band."
                 )
+            if run.recovery and previous:
+                if previous.get("reviews"):
+                    steer["adjustment"] = (
+                        "Change source family. Prefer current primary statements with explicit unresolved scope."
+                    )
+                elif previous.get("outcome") == "filtered":
+                    steer["adjustment"] = (
+                        "Change source and locator. Avoid previous identities and require a concrete attack."
+                    )
+                elif not previous.get("submitted"):
+                    steer["adjustment"] = (
+                        "Switch venue and search explicit open questions with verifiable statements."
+                    )
             run.search_phase = dict(
                 purpose="candidate_discovery", round=i, strategy=policy
             )

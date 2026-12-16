@@ -98,11 +98,13 @@ if __name__ == "__main__":
 
 def audit_proof(folder):
     """Read only the supplied job. Re-evaluate saved outputs without dispatch."""
-    from math_harness import deductions, persistence
+    from math_harness import deductions, persistence, stops
     from math_harness.director import valid_name
     from math_harness.runtime import digest
 
-    flags, _ = persistence.load(folder, json.loads((folder / "run.json").read_text()))
+    config = json.loads((folder / "run.json").read_text())
+    flags, _ = persistence.load(folder, config)
+    recovery = config.get("capabilities", {}).get("recovery") == 1
     tree = json.loads((folder / "tree.json").read_text())
     status = json.loads((folder / "status.json").read_text())
     if status.get("obligations_sha256"):
@@ -126,17 +128,19 @@ def audit_proof(folder):
             prompt = (folder / (step + ".prompt.txt")).read_text()
             context = json.loads(prompt.rsplit("Input data\n", 1)[-1])
             tested = any("output" in x for x in context.get("experiments", []))
+            issues, hints = stops.classify(
+                deductions.inspect_packet(
+                    a, n["strategy"], tested, strict=flags["intelligent"]
+                ),
+                recovery,
+            )
             rows.append(
                 dict(
                     ticket=packet["ticket"],
                     step=step,
                     branch=key,
-                    flags=deductions.inspect_packet(
-                        a,
-                        n["strategy"],
-                        tested,
-                        strict=flags["intelligent"],
-                    ),
+                    flags=issues,
+                    **({"advisories": hints} if hints else {}),
                     legacy_method="method_check" not in a,
                     output_hash=sha,
                 )

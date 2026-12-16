@@ -5,6 +5,38 @@ from math_harness.common import digest
 SUCCESS = {"human_review", "demo_complete", "evaluated"}
 
 
+# A disposition never grants a launch. The existing admission path owns all holds.
+ADVISORY = {"strategy_drift", "missing_falsification_detail", "missing_test"}
+REVISIT = {"attempted", "partial", "stalled", "blocked", "hold", "uncertain"}
+
+
+def disposition(state):
+    if state in ADVISORY:
+        return "advisory"
+    if state in REVISIT or state in {
+        "lean_blocked",
+        "paused",
+        "budget_exhausted",
+        "unfinished",
+    }:
+        return "recoverable"
+    return "terminal"
+
+
+def classify(flags, recovery):
+    hints = [f for f in flags if recovery and disposition(f) == "advisory"]
+    return [f for f in flags if f not in hints], hints
+
+
+def record(run, scope, reason, action, outcome):
+    run.event(
+        "director",
+        scope,
+        "recovery",
+        dict(reason=reason, action=action, outcome=outcome),
+    )
+
+
 def diagnose(archive):
     if archive.state in SUCCESS:
         return None
@@ -64,6 +96,8 @@ def diagnose(archive):
         category = "budget-related"
     elif blocker == "format":
         category = "structural"
+    elif state == "lean_blocked" and archive.status.get("formal_retry"):
+        category = "mathematical"
     elif blocker == "evidence" or state in ("lean_blocked", "duplicate", "unfinished"):
         category = "operational"
     elif archive.paused and "category" not in archive.status:
@@ -88,6 +122,19 @@ def diagnose(archive):
         action = "Inspect open obligations locally. Further worker search requires authorization."
     elif state == "lean_blocked":
         action = "Check the local Lean environment and replay the saved verification inputs if available."
+    if (
+        state == "uncertain"
+        and step
+        and usage["reconciled"]
+        and not config.get("automatic")
+    ):
+        action = "Inspect the unresolved evidence. For a fixed target with a new public source, preview --continue with --renew-clearance and --review-source."
+    if (
+        state == "lean_blocked"
+        and usage["reconciled"]
+        and not config.get("until_solved")
+    ):
+        action = "Inspect Lean diagnostics locally. A repair beyond the saved limit requires an explicit cumulative --lean-repairs extension."
     if archive.synthetic:
         paid = False
     # prooftrace excludes quarantined packets before constructing lineage.
@@ -97,6 +144,8 @@ def diagnose(archive):
         inferred=not bool(archive.status.get("stage")),
         reason=archive.reason or "No reason recorded",
         category=category,
+        disposition=disposition("paused" if archive.paused else state),
+        recoveries=archive.status.get("recoveries", []),
         solver_limit=limit if at_limit else None,
         step=step,
         blocker=blocker,
@@ -149,6 +198,8 @@ def markdown(failure):
         f["reason"],
         "",
     ]
+    if f.get("recoveries"):
+        lines.append(f"Recovery events recorded · {len(f['recoveries'])}")
     if f["solver_limit"]:
         lines.append(
             f"Reached the configured limit of {f['solver_limit']} solver attempts."

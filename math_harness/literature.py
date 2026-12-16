@@ -333,20 +333,70 @@ def last_snapshot(run):
     return run.initial_review
 
 
+def reconsider(run, frozen, first):
+    if first["decision"] != "uncertain" or frozen != run.intake["renew_target"]:
+        raise Pause("Changed original literature decision or target")
+    run.initial_review = "before-evidence-" + str(run.intake["search"])
+    if run.intake is run.stages[-1]:
+        run.replaying_selection = False
+    run.stage = "selected"
+    return run.screen_candidate(run.initial_review, frozen)
+
+
+def supplemental(run, step):
+    if step == "before":
+        return []
+    return [
+        url
+        for s in run.stages
+        if s.get("kind") == "intake"
+        or step.startswith(("refresh-evidence-", "renew-bounded-"))
+        for url in s.get("sources", [])
+    ]
+
+
 def bounded_renewal(run, frozen):
     """Replay prior renewals, then obtain any authorized new one before search."""
     for stage in run.stages:
-        if not stage.get("renew_target"):
+        if stage.get("kind") == "intake" or not stage.get("renew_target"):
             continue
         if frozen != stage["renew_target"]:
             raise Pause("Different target on clearance renewal")
+        if stage.get("kind") == "refresh":
+            run.records["refresh"] = persistence.receipt(
+                run.dir, "refresh", role="priority"
+            )
+            if restore(run, "refresh", frozen)["decision"] != "uncertain":
+                raise Pause("Expected an uncertain historical refresh")
+            run.novelty["refresh"] = json.loads(
+                (run.dir / "novelty-refresh.json").read_text()
+            )["result"]
+            run.cache_hits += 1
+            if stage is run.stages[-1]:
+                run.replaying_selection = False
+            continue
         key = "renew-bounded-" + str(stage["search"])
         if stage is run.stages[-1]:
             run.replaying_selection = False
             run.stage = "literature_refresh"
+            # On formal continuation the original final review remains part of
+            # the original proof chain. Check that exact draft again before reuse.
+            context = {}
+            if stage.get("kind") == "formal":
+                draft = json.loads((run.dir / "draft.json").read_text())
+                context = dict(
+                    claim=draft["claim"],
+                    scope=draft["boundary"],
+                    draft_sha256=digest(encode(draft)),
+                )
             result = review(
-                run, key, frozen, phase="renew for the same target before continuation"
+                run,
+                key,
+                frozen,
+                phase="renew for the same target before continuation",
+                **context,
             )
+            run.archived_refresh = bool(context) and result["decision"] == "clear"
             if result["decision"] != "clear":
                 return result
             run.stage = "cleared"
@@ -395,6 +445,12 @@ def prepare(run, step, target, report):
     if step.startswith("before") and target["identity"] in run.partial_results:
         evidence["scout_claims"] = run.partial_results[target["identity"]]
     evidence["comparison_policy"] = 3 if modern else 2
+    for url in supplemental(run, step):
+        evidence["results"].append(
+            dict(
+                id="source:" + digest(url)[:16], status="supplied_claim", statement=url
+            )
+        )
     if run.knowledge and isinstance(run.topic, str) and not run.cfg.automatic:
         used = 0
         for text in request_leads(run.topic, target):
@@ -409,6 +465,24 @@ def prepare(run, step, target, report):
                     statement=text,
                 )
             )
+    if step.startswith(("before-evidence-", "refresh-evidence-")):
+        prior = step.split("-")[0]
+        earlier = run.records[prior]
+        data = prooftrace.inputs(run.dir, prior, earlier.get("prompt_hash"))
+        # A missing previously material source cannot disappear on a fresh search.
+        old = data.get("prior_evidence", {}).get("results", [])
+        supplied = {r["id"] for r in evidence["results"]}
+        missing = [
+            r["id"]
+            for r in old
+            if r["id"] not in supplied and r.get("status") == "public_claim"
+        ]
+        evidence["omitted"] += len(missing)
+        evidence["recovery"] = dict(
+            missing_public=missing,
+            previous_limits=earlier["output"].get("limits", "")[:500],
+            task="Check the additional sources against the original and resolve access, scope and date gaps. Leave material uncertainty unresolved only with an uncertain verdict.",
+        )
     if not step.startswith("before"):
         # A disclosure first seen on renewal remains accountable at handoff.
         initial = last_snapshot(run) if modern else run.initial_review
@@ -531,6 +605,7 @@ def review(run, step, frozen, **context):
         context["public_search"] = novelty.summary(report, deduplicate=run.coordinated)
     if (
         run.knowledge
+        or supplemental(run, step)
         or passages.references(context.get("public_search", {}))
         or (run.dir / f"literature-{last_snapshot(run)}.json").exists()
         or (run.dir / f"literature-{step}.json").exists()

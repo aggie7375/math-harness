@@ -163,7 +163,24 @@ def inspect(data, *, full=False, count=None, exact=False, limit=3):
                 for x in excluded
             )
         ):
-            return reject("bad_exclusions")
+            if exact or not items:
+                return reject("bad_exclusions")
+            # Preserve every usable exclusion and keep the raw envelope on disk.
+            valid = (
+                [
+                    x
+                    for x in excluded
+                    if isinstance(x, dict)
+                    and set(x) == {"identity", "reason"}
+                    and all(isinstance(v, str) and v.strip() for v in x.values())
+                ]
+                if isinstance(excluded, list)
+                else []
+            )
+            if len(valid) > 6:
+                return reject("bad_exclusions")
+            data = dict(data, exclusions=valid)
+            errors.append(issue(None, "exclusions", "invalid_exclusions"))
     groups = {}
     claims = {}
     if not assessment:

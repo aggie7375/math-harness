@@ -85,6 +85,20 @@ The [API cost tests](../tests/test_costs.py) use recorded token totals and simul
 
 The dispatch audit measures worker launches and prompt sizes. The offline replay checks the packaged resource hashes, verifies the Brown–Mol example against its saved output, runs the strong six-cycle calculations and reapplies the screening rules. The snapshot contains 181 candidates. Eight conflict with recorded claims, leaving 173 for further review. This count says nothing about their current status. Compare [replay results](../evidence/replay.json) and [resource hashes](../evidence/inventory.json).
 
+## Phase 20 recovery comparison
+
+Run `python3 -B - < tests/recovery_benchmark.py` in this checkout. For the baseline, run the same command from Phase 18 (`36c240a`) with the input path pointing to the current script. Compare the [scripted results](../evidence/recovery.json) and [recovery tests](../tests/test_recovery.py). The comparison includes Phase 19 passage selection.
+
+| Scenario | Phase 18 | Phase 20 |
+|---|---|---|
+| Late Problem 58 passage | Missed | Surfaced for comparison |
+| Unexpected method vocabulary | Partial after 3 launches | Human review after 9 |
+| Rejected first draft | Blocked after 4 | Human review after 9 |
+| Shared obstacle with distinct reasoning | Partial after 4 | Partial after 5 |
+| Identical reasoning or withdrawal | Partial after 4 or 3 respectively | Unchanged |
+
+No scripted case repeated a paid step. Human review indicates a candidate awaiting assessment. Recovery can use more of the authorized budget even without producing a candidate. The standard dispatch audit and the 18 domain, 64 novelty and 10 retrieval cases retained their baseline results. Read-only comparison of ten historical jobs found matching ledgers and no replay changes. Two costs were incomplete and there were no independently reviewed matched pairs. These checks cannot establish a live solve rate, novelty error rate or the target of at most 2% median discovery cost growth.
+
 ## Phase 9 comparison
 
 Run `python3 -B -m tests.compare_phases` from a Git checkout containing [the frozen Phase 9 commit](https://github.com/aggie7375/math-harness/commit/34c5db0acbe7afe9913b7bacb1ca8d7fa34391f4). The [comparison](../tests/compare_phases.py) reads historical blobs as data and runs today's offline benchmarks and scripted dispatch audit. It exits with an error for any changed benchmark result, scenario, status, step set, launch or cache count, or an increase in any scenario's prompt bytes. Review any differences before updating a baseline. The regular suite works without Git history.

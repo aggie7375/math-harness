@@ -170,7 +170,7 @@ def ledger(store):
 
 def history(run):
     """Import legacy target reservations as well as current lead records."""
-    from math_harness import targets
+    from math_harness import stops, targets
 
     with run.store.db() as db:
         prior = db.execute(
@@ -181,6 +181,12 @@ def history(run):
     blocked = {}
     for row in prior:
         reason = row["reason"]
+        if (
+            run.recovery
+            and reason in stops.REVISIT
+            and time.time() - row["epoch"] >= TTL
+        ):
+            continue
         if reason in (
             "attempted",
             "human_review",
@@ -212,6 +218,12 @@ def history(run):
         ):
             continue
         key = scouting.identity(item["target"]["identity"])
+        if (
+            run.recovery
+            and item["status"] in stops.REVISIT
+            and time.time() - path.stat().st_mtime >= TTL
+        ):
+            continue
         if item["status"] not in ("uncertain", "skipped", "duplicate"):
             blocked.setdefault(key, item["status"])
     for entry in run.cfg.exclude_ids:
@@ -320,6 +332,24 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
             )
             remember(run, c, evidence["decision"])
             continue
+        if run.recovery and run.cfg.automatic and "ratings" in c and not pooled:
+            # Reassess marginal pre-ratings only with fresh mathematical evidence.
+            score = profiles.score(c["ratings"])
+            lo, hi = profiles.BANDS[run.cfg.profile]
+            if score in (lo - 1, hi + 1) and any(
+                h.get("scope_hint") == "limited" for h in evidence["hits"]
+            ):
+                c = {k: v for k, v in c.items() if k not in scouting.DETAIL}
+                run.event(
+                    "director",
+                    "assessor",
+                    "recovery",
+                    dict(
+                        reason="borderline rating",
+                        action="reassess with partial result",
+                        outcome="queued",
+                    ),
+                )
         if "ratings" in c:  # A compatible adapter may already have assessed this lead.
             ready.append(c)
             continue

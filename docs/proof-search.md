@@ -4,6 +4,14 @@
 
 New profiled investigations select their opening after literature clearance. The director plans locally and launches no extra planning worker. The selected profile and explicit limits still control the search. The [run manifest](running.md#saved-investigation-state) records the proof planner and policy versions. For historical jobs, the previous `search-v2.json` marker controls planner use and the saved plan controls scheduling and experiment selection.
 
+## Recover a stalled approach
+
+The director can give a productive branch more than four turns within the shared allowance. When several approaches hit one obstacle, distinct reasoning or checks can justify one extra nonblind probe. Identical attempts do not qualify. A failed experiment stays in the record without deduction credit. An unusable decomposition can return to direct reasoning, and a failed lemma can return control to its parent. The scheduler can choose a cheaper eligible route while protecting blind work and required review capacity.
+
+A rejected proof stays quarantined. Repeated objections become specific obligations for surviving approaches. Unverified repairs can supply leads. A materially different draft requires fresh referees and checking before handoff. No additional default reviewer is enabled.
+
+Worker recovery preserves raw responses and normalizes unambiguous fields locally. To fit the context limit the director can drop optional notes and duplicate material. It stops if essential mathematical evidence still cannot fit.
+
 ## Read a scheduling decision
 
 The [scheduler](../math_harness/scheduling.py) orders the calibrated strategies, checks dependencies, ranks eligible branches, admits each batch and rotates approaches in open-ended searches. The four families are direct proof, counterexample, algebraic reduction and computational experimentation. Domain recognition refines the worker's method within its assigned family. The planner supplies obligations and possible overlaps. The deduction register supplies screened provisional steps.
@@ -73,7 +81,7 @@ Recognition uses text and notation patterns. A cue suggests a method and confers
 
 ## Try to falsify the target
 
-Counterexample and experimentation workers must report concrete checks, a bounded exclusion or a specific obstruction. The director can quarantine vague method reports. Verify any witness against every hypothesis. A finite pass cannot establish an unbounded assertion.
+Counterexample and experimentation workers must report concrete checks, a bounded exclusion or a specific obstruction. The director records strategy drift and missing test or falsification detail as advisories. Retractions, contradictions, unsupported assertions and empty required checks still withhold credit. Verify any witness against every hypothesis. A finite pass cannot establish an unbounded assertion.
 
 The `digit_runs` recipe takes `[prime, degree]` for primes from 2 to 97 and degrees 1 to 256. It inverts the digit-sum series and measures zeros and constant nonzero runs from index zero through the supplied degree, inclusive. For primes above three it also reports the first run exceeding the bound (p+3)/2, if any. For a digit-sum compositional inverse with a run question, the initial sample uses `[7,128]`. A zero question uses `digit_inverse` with `[7,96]`. A unimodality question with the matching Gaussian quotient can trigger a 729-triple box, including when the three indices are consistently renamed. These are exploratory samples. Verify that the series, characteristic or quotient actually matches the question before using a receipt. A name alone never triggers these samples.
 

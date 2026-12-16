@@ -1,0 +1,103 @@
+{
+  "baseline": "36c240a5e9b98d2deee8cfc672d87036b42923f7",
+  "phase18": {
+    "identical": {
+      "launches": 4,
+      "quarantined": [],
+      "repeat_launches": 0,
+      "reviewer_pairs": 0,
+      "status": "partial",
+      "workers": 2
+    },
+    "late_passage": [
+      false,
+      false
+    ],
+    "rejection": {
+      "launches": 4,
+      "quarantined": [],
+      "repeat_launches": 0,
+      "reviewer_pairs": 0,
+      "status": "blocked",
+      "workers": 1
+    },
+    "shared": {
+      "launches": 4,
+      "quarantined": [],
+      "repeat_launches": 0,
+      "reviewer_pairs": 0,
+      "status": "partial",
+      "workers": 2
+    },
+    "vocabulary": {
+      "launches": 3,
+      "quarantined": [
+        "branch0-1"
+      ],
+      "repeat_launches": 0,
+      "reviewer_pairs": 0,
+      "status": "partial",
+      "workers": 1
+    },
+    "withdrawn": {
+      "launches": 3,
+      "quarantined": [
+        "branch0-1"
+      ],
+      "repeat_launches": 0,
+      "reviewer_pairs": 0,
+      "status": "partial",
+      "workers": 1
+    }
+  },
+  "phase20": {
+    "identical": {
+      "launches": 4,
+      "quarantined": [],
+      "repeat_launches": 0,
+      "reviewer_pairs": 0,
+      "status": "partial",
+      "workers": 2
+    },
+    "late_passage": [
+      true,
+      true
+    ],
+    "rejection": {
+      "launches": 9,
+      "quarantined": [
+        "branch0-1"
+      ],
+      "repeat_launches": 0,
+      "reviewer_pairs": 1,
+      "status": "human_review",
+      "workers": 2
+    },
+    "shared": {
+      "launches": 5,
+      "quarantined": [],
+      "repeat_launches": 0,
+      "reviewer_pairs": 0,
+      "status": "partial",
+      "workers": 3
+    },
+    "vocabulary": {
+      "launches": 9,
+      "quarantined": [],
+      "repeat_launches": 0,
+      "reviewer_pairs": 1,
+      "status": "human_review",
+      "workers": 1
+    },
+    "withdrawn": {
+      "launches": 3,
+      "quarantined": [
+        "branch0-1"
+      ],
+      "repeat_launches": 0,
+      "reviewer_pairs": 0,
+      "status": "partial",
+      "workers": 1
+    }
+  }
+}

@@ -355,7 +355,15 @@ def main():
         action="store_true",
         help="Authorize a fresh literature review for an expired bounded continuation, within the same caps.",
     )
+    p.add_argument(
+        "--review-source",
+        action="append",
+        default=[],
+        help="Additional public URL for an uncertain literature continuation. Repeat for separate sources.",
+    )
     args = p.parse_args()
+    if args.review_source and not args.continue_name:
+        p.error("--review-source requires --continue")
     if args.renew_clearance and not args.continue_name:
         p.error("--renew-clearance requires --continue")
     if args.lean_use and not args.lean_modules:
@@ -674,7 +682,6 @@ def main():
                     "depth",
                     "repairs",
                     "experiments",
-                    "lean_repairs",
                     "timeout",
                     "context",
                     "reserve",

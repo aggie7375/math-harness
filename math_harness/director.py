@@ -59,6 +59,8 @@ class Run:
         self.renewal_error = None
         self.open_search = None
         self.formal_receipt = {}
+        self.formal_retry = None
+        self.archived_refresh = False
         self.tree = None
         self.target = None
         self.lean = None
@@ -75,6 +77,11 @@ class Run:
         self.partial_results = {}
         self.baseline = None
         self.initial_review = "before"
+        self.intake = next((s for s in stages if s.get("kind") == "intake"), None)
+        self.formal_limit = max(
+            [cfg.lean_repairs]
+            + [s["lean_repairs"] for s in stages if "lean_repairs" in s]
+        )
         self.lead_specs = {}
         self.search_phase = None
 
@@ -224,6 +231,8 @@ class Run:
         try:
             if first is None:
                 first = self.screen_candidate(self.initial_review, frozen)
+                if self.intake:
+                    first = literature.reconsider(self, frozen, first)
                 if self.staged and first["decision"] == "clear":
                     pursuit.cleared(self)
             if first["decision"] == "clear":
@@ -311,6 +320,8 @@ class Run:
                         )
                     return self.handoff(frozen, first, **feedback)
                 if not campaign:
+                    if reviews.alternative(self, feedback):
+                        continue
                     return self.finish(result, feedback)
             else:
                 feedback = "No complete branch. See the proof tree for open obligations and failed routes."
@@ -356,6 +367,9 @@ class Run:
             raise Pause("Handoff requires two approvals on the unchanged candidate")
         write(self.dir / "draft.json", draft)
         refresh = "refresh"
+        for stage in self.stages:
+            if stage.get("kind") == "refresh":
+                refresh = "refresh-evidence-" + str(stage["search"])
         if self.open_search:
             refresh = self.open_search.final_review_step()
         self.stage = "literature_refresh"
