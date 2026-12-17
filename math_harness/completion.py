@@ -4,6 +4,7 @@ import subprocess
 from contextlib import contextmanager
 
 from math_harness import (
+    budget,
     costs,
     deductions,
     discovery,
@@ -290,15 +291,19 @@ def session(run):
         OSError,
         TimeoutError,
         subprocess.SubprocessError,
+        KeyboardInterrupt,
     ) as exc:
         state = "budget_exhausted" if isinstance(exc, BudgetExhausted) else "blocked"
-        run.discovery.update(status=state, stop_reason=str(exc))
+        reason = str(exc) or type(exc).__name__
+        if isinstance(exc, KeyboardInterrupt):
+            state = "paused"
+        run.discovery.update(status=state, stop_reason=reason)
         write(
             run.dir / "pause.json",
             dict(
                 utc=stamp(),
                 status=state,
-                reason=str(exc),
+                reason=reason,
                 stage=run.stage,
                 recoveries=[
                     dict(scope=e["recipient"], **e["body"])
@@ -327,6 +332,8 @@ def report_usage(run, session):
         cost_cap_usd=run.budget.cost_cap / costs.NANO if run.budget.cost_cap else None,
         call_limit=run.budget.cap,
     )
+    if run.adaptive:
+        report["controls"] = budget.controls(run.cfg)
     if run.cfg.automatic:
         report.update(
             discovery_limit=run.cfg.discovery_cap,

@@ -86,6 +86,30 @@ The [API cost tests](../tests/test_costs.py) use recorded token totals and simul
 
 The dispatch audit measures worker launches and prompt sizes. The offline replay checks the packaged resource hashes, verifies the Brown–Mol example against its saved output, runs the strong six-cycle calculations and reapplies the screening rules. The snapshot contains 181 candidates. Eight conflict with recorded claims, leaving 173 for further review. This count says nothing about their current status. Compare [replay results](../evidence/replay.json) and [resource hashes](../evidence/inventory.json).
 
+## Stabilization comparison
+
+[Scripted discovery results](../evidence/discovery.json) compare the same four primary statements and ratings against `4f990fd`. Run `python3 -B - < tests/discovery_benchmark.py` in each checkout using the new script as input. The [stabilization tests](../tests/test_stabilization.py) also cover conflicting leads, known difficulty, changed evidence, expiry, interruption, corruption and loss of routing credit after a prior verdict.
+
+| Observation | Before | After |
+|---|---:|---:|
+| Scout launches | 4 | 4 |
+| Assessment launches | 4 | 3 |
+| Separate lead receipts before assessment | 4 | 0 |
+| Independent intake reviews | 1 | 1 |
+| Proof workers | 2 | 2 |
+
+Both runs selected the fourth target and ended partial. The selected question still received a public screen. The number of lead receipts is not a billable search count. The comparison holds scout output fixed and cannot measure live discovery yield.
+
+Read-only evaluation of 13 historical jobs matched 13 ledgers. The evaluator reconstructed 44 rounds compared with 13 previously. One interrupted round remained unavailable. Only the round histories of two jobs changed in replay. Five costs were incomplete, four raw attempts were unavailable and there were no independently reviewed matched outcomes. The standard dispatch and recovery probes retained their baseline results.
+
+Production grew by 508 lines across the same 63 package modules with no new direct mutual imports. Shared decisions cover review rejection, progress, scope for continuation, profile routing and accounting. The historical contracts remain available for replay.
+
+### Measuring live effectiveness
+
+Keep the revision fixed across an initial sample of five to ten separately authorized investigations. Separate fresh automatic discovery, fixed topics and bounded versus open-ended searches. Match model, profile, scope, limits and pricing before comparing spend. Retain unsuccessful requests. Report discovery cost per clearance across the whole cohort, fraction reaching proof, subsequent prior verdicts, cost per supported deduction and independently verified results. Compare progress through five Economy attempts with subsequent work where available. A handoff alone is not a verification label.
+
+For comparable Economy discovery, track the proposed targets of two leads per scout, 40% eligibility, two candidates per assessment when available, at most ten recorded web actions per completed scout and at most $2 per eligible lead. These are aggregate evaluation goals. They must never force padding, early termination or weaker verification. Review repeated failures together. Investigate integrity, authorization or evidence loss immediately.
+
 ## Phase 20 recovery comparison
 
 Run `python3 -B - < tests/recovery_benchmark.py` in this checkout. For the baseline, run the same command from Phase 18 (`36c240a`) with the input path pointing to the current script. Compare the [scripted results](../evidence/recovery.json) and [recovery tests](../tests/test_recovery.py). The comparison includes Phase 19 passage selection.

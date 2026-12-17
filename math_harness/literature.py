@@ -209,6 +209,27 @@ def normalize(assessment, required, audit):
     return dict(base, comparisons=supplied, additional=findings)
 
 
+def citations(assessment, audit):
+    """Unwrap one literal URL before matching. Never mutate the original packet."""
+    if not isinstance(assessment, dict):
+        return assessment
+    out = assessment.copy()
+    for field in ("additional", "comparisons"):
+        if not isinstance(out.get(field), list):
+            continue
+        rows = []
+        for row in out[field]:
+            if isinstance(row, dict) and isinstance(row.get("source"), str):
+                raw = row["source"]
+                url = scouting.plain_url(raw)
+                if url and raw != url and raw.count("://") == 1:
+                    row = dict(row, source=url)
+                    audit.setdefault("normalized_sources", []).append(row.get("id"))
+            rows.append(row)
+        out[field] = rows
+    return out
+
+
 def gate(result, evidence, *, audit=None):
     if "source_review" in evidence and (
         type(evidence["source_review"]) is not int
@@ -237,6 +258,8 @@ def gate(result, evidence, *, audit=None):
             raise ValueError("Duplicate supplied evidence IDs")
         if "assessment" in result:
             supplied = result["assessment"]
+            if evidence.get("plain_citations") == 1:
+                supplied = citations(supplied, audit)
             if evidence["comparison_policy"] == 3:
                 supplied = passages.reconcile(
                     supplied, evidence, audit, scouting.plain_url
@@ -473,6 +496,8 @@ def prepare(run, step, target, report):
     evidence["comparison_policy"] = 3 if modern else 2
     if getattr(run, "source_review", False):
         evidence["source_review"] = 1
+        if run.adaptive:
+            evidence["plain_citations"] = 1
         if lead is not None:
             evidence["candidate_lead"] = lead
     for url in supplemental(run, step):

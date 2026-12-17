@@ -116,7 +116,7 @@ def pool_records(store):
     return out
 
 
-def shortlist(run, blocked, prior):
+def shortlist(run, blocked, prior, *, memory=None, examples=None):
     area = run.cfg.area.casefold()
     buckets = defaultdict(list)
     for item in pool_records(run.store):
@@ -129,11 +129,7 @@ def shortlist(run, blocked, prior):
             c.get("field", "").casefold(),
         ):
             continue
-        if c.get("tractability", "").strip().casefold() in (
-            "no route",
-            "none",
-            "unassessed",
-        ):
+        if scouting.no_route(c):
             continue
         buckets[key].append(c)
     ranked = []
@@ -144,6 +140,16 @@ def shortlist(run, blocked, prior):
         score = min(100, max(0, profiles.score(c["ratings"]) + prior["offset"]))
         if profiles.band(score) == run.cfg.profile:
             ranked.append((score, key, c))
+        elif memory is not None:
+            memory[key] = discovery.fingerprint(c)
+            if examples is not None and len(examples) < 2:
+                examples.append(
+                    dict(
+                        score=score,
+                        field=c.get("field", ""),
+                        rationale=c["rationale"][:150],
+                    )
+                )
     return [c for _, _, c in sorted(ranked)[: run.cfg.candidates_per_round]]
 
 

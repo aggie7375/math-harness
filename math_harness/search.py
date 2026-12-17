@@ -386,7 +386,7 @@ class Search:
         if len(n["history"]) - self.prior_steps.get(
             n["id"], 0
         ) >= self.per_node and not (
-            (self.campaign or self.r.recovery) and n["history"][-1].get("score")
+            (self.campaign or self.r.recovery) and progress.productive(self, n)
         ):
             self.settle(n, "partial", "per-node iteration limit")
             return

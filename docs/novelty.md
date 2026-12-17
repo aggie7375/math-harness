@@ -133,7 +133,9 @@ During staged initial screening, equivalent queries to the same service share a 
 
 A new pooled selection bypasses the query cache and refreshes the public screen. Prior literature clearances never transfer between jobs. Later reviewers have numbered receipt files. The final refresh uses the selected question’s citation and keywords.
 
-Broad discovery saves `lead-<hash>.json` for each distinct search plan. The winner can reuse that receipt for the initial review. The assessor gets up to two relevant abstracts per lead. It has no web access. A repair receives only the affected item and context. Standalone preflight and the independent final refresh bypass the shared query cache. Valid completed stage receipts can still be replayed on resume.
+For fresh unrated automatic leads the assessor works from the verified primary statement and scout evidence. Detailed registry retrieval follows qualification. Pooled and historically screened leads can have `lead-<hash>.json` receipts. Initial review retains the full discovery query plan including authors and keywords. Standalone preflight and final refresh bypass the shared query cache.
+
+New source reviews can unwrap a single literal HTTP(S) URL in Markdown or angle brackets before reconciling citations. Ambiguous sources remain invalid. Receipts retain the original output and `normalized_sources` in the comparison audit identifies corrected entries. Identify any unresolved source, unverified primary statement or specific mathematical overlap that could change the verdict. An inability to guarantee exhaustive coverage alone does not establish such a gap. Required comparisons, source checks and fallback searches remain mandatory.
 
 New profiled reviews merge duplicate evidence with the same URL and matching content, retaining source attribution. Different abstracts remain separate. The reviewer sees successful source coverage and required gaps. Scouts and reviewers are asked to avoid repeated queries, opens and in-page searches within their own assignments. The independent review and final refresh still run.
 

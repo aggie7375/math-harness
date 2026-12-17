@@ -92,6 +92,41 @@ def render(folder, report, parts, trace, config, *, archive=None):
         "## Discovery and retrieval",
         "",
     ]
+    if control := report.get("controls"):
+
+        def left(limit, used):
+            return "open" if limit is None else str(max(0, limit - used))
+
+        remaining = left(report.get("call_limit"), report["investigation_calls"])
+        account = control["account"]
+        if control["usage_cap_points"]:
+            account += f" at {control['usage_cap_points']} points"
+        lines.extend(
+            [
+                f"Account usage {account} · API cost {control['pricing']} · solver ceiling {control['solver_limit'] or 'open'} · review reserve {control['review_calls']} calls.",
+                f"Investigation launch headroom {remaining}. Other guards and mandatory checks still apply.",
+            ]
+        )
+        if config.get("automatic"):
+            limit = report["discovery_limit"]
+            free = left(limit, report["discovery_calls"])
+            price = report["discovery_api_cost"]
+            forecast = ""
+            if (
+                price["total_usd"] is not None
+                and report["discovery_calls"]
+                and report["reconciled"]
+            ):
+                projected = price["total_usd"] * limit / report["discovery_calls"]
+                forecast = f" At the observed mean, using all {limit} discovery calls would cost about ${projected:.2f} including spend so far."
+            lines.append(f"Discovery launch headroom {free} of {limit}." + forecast)
+    if metrics := report.get("yield_metrics"):
+        lines.append(
+            " · ".join(
+                f"{k.replace('_', ' ')} {v if v is not None else 'unknown'}"
+                for k, v in metrics.items()
+            )
+        )
     d = dict(report.get("discovery", {}))
     if isinstance(d.get("rounds"), list):
         d["rounds"] = len(d["rounds"])

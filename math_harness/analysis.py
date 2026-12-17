@@ -5,15 +5,13 @@ import time
 from datetime import datetime
 from decimal import Decimal
 
-from math_harness import costs, ledger, literature, persistence, prooftrace
+from math_harness import budget, costs, ledger, literature, persistence, prooftrace
 from math_harness.prooftrace import read
 from math_harness.runtime import digest, encode
 
 
 def discovery(row):
-    return row["role"] in ("scout", "assessor", "discovery_repair") or (
-        row["role"] == "priority" and row["step"].startswith("before")
-    )
+    return budget.discovery_call(row["role"], row["step"])
 
 
 def account(report, name, automatic):
@@ -245,6 +243,53 @@ def retrieval(folder, packets, rows, *, observed=None):
     )
 
 
+def throughput(parts, report):
+    """Observed discovery yield. Unknown charges never become zero-cost samples."""
+    rows = parts["discovery"]
+    scouts = [r for r in rows if r["role"] == "scout" and r["state"] != "unknown"]
+    batches = [
+        (r.get("telemetry") or {}).get("batch_size")
+        for r in rows
+        if r["role"] == "assessor"
+    ]
+    info = report.get("discovery") or {}
+    price = report["discovery_api_cost"]
+    known = price["known_usd"]
+    eligible = info.get("eligible", 0)
+
+    def ratio(n, d):
+        return round(n / d, 4) if n is not None and d else None
+
+    assessment = sum(batches) if all(isinstance(x, int) for x in batches) else None
+    actions = costs.summary(scouts)
+    return dict(
+        completed_scouts=len(scouts),
+        eligible_fraction=ratio(
+            sum(
+                r["eligible"]
+                for r in info.get("rounds", [])
+                if r.get("round") and "outcome" in r
+            ),
+            sum(
+                r["fresh"]
+                for r in info.get("rounds", [])
+                if r.get("round") and "outcome" in r
+            ),
+        ),
+        reused_difficulty=sum(
+            lead.get("reason") == "known_difficulty" for lead in info.get("leads", [])
+        ),
+        candidates_per_scout=ratio(info.get("submitted"), len(scouts)),
+        web_per_scout=ratio(actions["known_web_search_calls"], len(scouts))
+        if not actions["unknown_web_counts"]
+        else None,
+        candidates_per_assessment=ratio(assessment, len(batches)),
+        known_usd_per_eligible=ratio(known, eligible),
+        complete=price["total_usd"] is not None and report["reconciled"],
+        known_usd_per_clearance=known if info.get("cleared") else None,
+    )
+
+
 def analyze(folder, report=None, *, pending=None, parts=None):
     config = read(folder, "run")
     persistence.load(folder, config)
@@ -260,6 +305,8 @@ def analyze(folder, report=None, *, pending=None, parts=None):
     if not report["reconciled"]:
         for item in report["phases"].values():
             item["cost"]["total_usd"] = None
+    if config.get("automatic"):
+        report["yield_metrics"] = throughput(parts, report)
     report["review_timing"] = decisions(folder, rows, packets)
     report.pop("failure", None)
     report["observed"] = costs.observed(rows)

@@ -105,14 +105,7 @@ def alternative(run, reason):
             if identity(n["answer"]) not in t.seen_drafts:
                 options.append(n)
                 continue
-            step = n["history"][-1]["step"]
-            t.register.quarantine[step] = ["unaccepted_candidate"]
-            t.register.entries[:] = [e for e in t.register.entries if e["step"] != step]
-            progress.withhold(
-                n, n["history"][-1], ["unaccepted_candidate"], rejected=True
-            )
-            n.pop("answer", None)
-            t.settle(n, "partial", "candidate did not clear review")
+            progress.reject(t, n)
         elif (
             n["status"] == "pruned"
             and n.get("reason") == "search bound or candidate found"

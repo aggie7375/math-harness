@@ -6,6 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from math_harness import budget as admission
 from math_harness import (
     costs,
     discovery,
@@ -832,6 +833,7 @@ def main():
                     if cfg.until_solved and "workers" not in cfg.fixed_search_settings
                     else cfg.workers,
                     token_allowance=cfg.tokens,
+                    controls=admission.controls(cfg),
                     usage_cap_points=cfg.usage_cap,
                     measure_usage=bool(cfg.usage_cap or cfg.measure_usage),
                     exclude_ids=cfg.exclude_ids,

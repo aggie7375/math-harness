@@ -633,7 +633,7 @@ def screen_stage(run, stage, spec):
             run.budget.deadline,
             store=run.store,
             revision=revision,
-            historical=run.replaying_selection,
+            historical=run.replaying_selection or run.archived_round,
         )
     else:
         report = screen(

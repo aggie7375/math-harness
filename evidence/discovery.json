@@ -1,0 +1,52 @@
+{
+  "baseline": "4f990fd14ba850337709aa9d131711ee4bccf933",
+  "scripted": {
+    "before": {
+      "scouts": 4,
+      "assessments": 4,
+      "batches": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "lead_screens": 4,
+      "reviews": 1,
+      "selected": "d",
+      "workers": 2,
+      "status": "partial"
+    },
+    "after": {
+      "scouts": 4,
+      "assessments": 3,
+      "batches": [
+        1,
+        2,
+        1
+      ],
+      "lead_screens": 0,
+      "reviews": 1,
+      "selected": "d",
+      "workers": 2,
+      "status": "partial"
+    }
+  },
+  "architecture": {
+    "before": {
+      "core_lines": 19377,
+      "package_modules": 63,
+      "largest": 892,
+      "director_lines": 423,
+      "director_dependencies": 16,
+      "mutual_pairs": []
+    },
+    "after": {
+      "core_lines": 19885,
+      "package_modules": 63,
+      "largest": 894,
+      "director_lines": 424,
+      "director_dependencies": 16,
+      "mutual_pairs": []
+    }
+  }
+}

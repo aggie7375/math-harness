@@ -6,6 +6,8 @@ New profiled investigations select their opening after literature clearance. The
 
 ## Recover a stalled approach
 
+Branch continuation, rotation and open-ended wave accounting share the supported deduction check. Quarantined and duplicate steps cannot extend a productive branch. Text overlap remains a priority hint. Bounded and open-ended reviews remove a rejected candidate from the provisional register through the same operation. Each replacement draft still needs independent approval.
+
 The director can give a productive branch more than four turns within the shared allowance. When several approaches hit one obstacle, distinct reasoning or checks can justify one extra nonblind probe. Identical attempts do not qualify. A failed experiment stays in the record without deduction credit. An unusable decomposition can return to direct reasoning, and a failed lemma can return control to its parent. The scheduler can choose a cheaper eligible route while protecting blind work and required review capacity.
 
 A rejected proof stays quarantined. Repeated objections become specific obligations for surviving approaches. Unverified repairs can supply leads. A materially different draft requires fresh referees and checking before handoff. No additional default reviewer is enabled.

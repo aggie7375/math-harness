@@ -80,15 +80,73 @@ def replay_scouts(folder, rows, *, attempts=None):
     ]
 
 
+def bound_candidates(folder, i, candidates):
+    """Bind incomplete campaigns back to the paid inputs and outputs."""
+    if not i:
+        snapshot = read(folder, "discovery-history")
+        if snapshot.get("checksum") != digest(encode(snapshot.get("data"))):
+            raise ValueError("Invalid pool snapshot")
+        return all(c in snapshot["data"]["pool"] for c in candidates)
+    suffix = "" if i == 1 else f"-{i}"
+    step = "screen" + suffix
+    if not (folder / (step + ".json")).is_file():
+        return False
+    available = persistence.receipt(folder, step, role="scout")["output"]["candidates"][
+        :
+    ]
+    step = "assess" + suffix
+    if (folder / (step + ".json")).is_file():
+        packet = persistence.receipt(folder, step, role="assessor")
+        leads = inputs(folder, step, packet.get("prompt_hash"))["leads"]
+        for a in packet["output"]["assessments"]:
+            lead = leads[a["index"]]
+            available.append(
+                {k: lead[k] for k in (*scouting.BASE, *scouting.METADATA) if k in lead}
+                | {k: a[k] for k in scouting.DETAIL}
+            )
+    if not all(c in available for c in candidates):
+        raise ValueError("Round differs from original assessment")
+    return True
+
+
 def replay_rounds(folder, selection, usage):
     """Hold the recorded pools fixed. Never presume clearance for an unseen lead."""
     result = []
-    rounds = (usage.get("discovery") or {}).get("rounds", [])
+    summaries = (usage.get("discovery") or {}).get("rounds", [])
+    # A stopped retry may have reconstructed only the first round. Compare
+    # completed summaries against receipts and retain unfinished attempts.
+    known = {r["round"]: r for r in summaries}
+    for path in folder.glob("round-*.json"):
+        if not path.stem[6:].isdigit():
+            continue
+        i = int(path.stem[6:])
+        saved = read(folder, path.stem)["summary"]
+        if saved["round"] != i:
+            raise ValueError("Changed round identity")
+        if i not in known or ("outcome" not in known[i] and not selection):
+            known[i] = saved
+    rounds = [known[i] for i in sorted(known)]
+    if rounds and not selection:
+        config = read(folder, "run")
+        prior = read(folder, "calibration")
+        if config.get("automatic") and prior:
+            template = dict(profile=config["profile"], calibration=prior, exact=False)
+        else:
+            template = None
+    else:
+        template = selection
     review_index = 0
     for summary in rounds:
         i = summary["round"]
         saved = read(folder, "round-" + str(int(i)))
-        if not saved or not selection:
+        if (
+            not saved
+            or not template
+            or (
+                not selection
+                and not bound_candidates(folder, i, saved["report"]["candidates"])
+            )
+        ):
             review_index += len(summary.get("reviews", []))
             result.append(dict(round=i, missing=True))
             continue
@@ -104,9 +162,14 @@ def replay_rounds(folder, selection, usage):
                 for x in ranking
                 for k in ("ratings", "family")
             )
-            or (summary == rounds[-1] and ranking != selection["ranking"])
+            or (selection and summary == rounds[-1] and ranking != selection["ranking"])
         ):
             raise ValueError("Inconsistent discovery checkpoint")
+        if not selection and (
+            summary["scores"] != [r["score"] for r in ranking]
+            or summary["eligible"] != sum(r["eligible"] for r in ranking)
+        ):
+            raise ValueError("Changed round scores")
         reviews = summary["reviews"]
         missing = False
         for review in reviews:
@@ -144,13 +207,14 @@ def replay_rounds(folder, selection, usage):
             cleared
             and (
                 reviews[-1]["identity"] != cleared
+                or not selection
                 or cleared != (selection.get("selected") or {}).get("identity")
             )
         ):
             raise ValueError("Inconsistent review order")
         replay = replay_selection(
             dict(
-                selection,
+                template,
                 ranking=ranking,
                 selected=dict(identity=cleared) if cleared else None,
             )
@@ -354,6 +418,7 @@ def replay_job(folder, record):
         credit=review.get("credit"),
         difficulty=review.get("difficulty"),
         ignored_feedback=bool(record and not review),
+        discovery_yield=usage.get("yield_metrics"),
         replay=dict(
             scouts=replay_scouts(folder, rows, attempts=attempts),
             other_attempts=[

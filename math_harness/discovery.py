@@ -79,6 +79,16 @@ def capture(run, packet, inputs, measured):
     return record
 
 
+def historical_input(run, role):
+    # These roles supply leads only. A current registry screen and independent
+    # review are required even when an assessor can reuse an older statement.
+    return (
+        run.archived_round
+        or run.replaying_selection
+        or (run.adaptive and run.cfg.automatic and role in ROLES)
+    )
+
+
 def load_attempt(run, step, key, role):
     folder = run.dir / "attempts"
     pointer = folder / (step + ".json")
@@ -93,7 +103,7 @@ def load_attempt(run, step, key, role):
         persistence.validate(p, step, role=role, key=key, ticket=ref["ticket"])
     except ValueError as exc:
         raise Pause("Changed discovery attempt. Inspect saved evidence.") from exc
-    if not run.replaying_selection and not 0 <= time.time() - p["epoch"] <= TTL:
+    if not historical_input(run, role) and not 0 <= time.time() - p["epoch"] <= TTL:
         raise Pause("Discovery evidence expired. Start a new investigation.")
     if not record["measured"]:
         raise Pause("Attempt lacks usage telemetry. Inspect the adapter.")
@@ -131,6 +141,8 @@ def resolve(run, record, inputs):
 
 
 def remember(run, lead, reason, score=None):
+    if run.archived_round:
+        return
     key = scouting.identity(lead["identity"])
     with run.store.db() as db:
         db.execute(
@@ -183,7 +195,7 @@ def history(run):
         reason = row["reason"]
         if (
             run.recovery
-            and reason in stops.REVISIT
+            and stops.revisit(run, reason)
             and time.time() - row["epoch"] >= TTL
         ):
             continue
@@ -201,6 +213,7 @@ def history(run):
             blocked.setdefault(scouting.identity(row["identity"]), reason)
         elif (
             time.time() - row["epoch"] < TTL
+            and not (run.adaptive and run.cfg.automatic and reason == "out_of_band")
             and reason not in ("eligible", "selected", "history")
             and (reason != "out_of_band" or run.cfg.profile == row["profile"])
         ):
@@ -220,7 +233,7 @@ def history(run):
         key = scouting.identity(item["target"]["identity"])
         if (
             run.recovery
-            and item["status"] in stops.REVISIT
+            and stops.revisit(run, item["status"])
             and time.time() - path.stat().st_mtime >= TTL
         ):
             continue
@@ -265,6 +278,23 @@ def shortlist(run, scout_input):
     return assess_batch(run, report, blocked, specific=scout_input["specific_request"])
 
 
+def fingerprint(lead):
+    """Only reuse difficulty for the same statement, edition and mathematical information."""
+    return digest(
+        encode(
+            [
+                lead.get(k, "").strip()
+                for k in ("primary", "statement", "partial_results", "tractability")
+            ]
+        )
+    )
+
+
+def unchanged(run, lead):
+    key = scouting.identity(lead["identity"])
+    return getattr(run, "difficulty_memory", {}).get(key) == fingerprint(lead)
+
+
 def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=False):
     candidates = report["candidates"]
     run.discovery["valid"] = run.discovery.get("valid", 0) + (
@@ -288,11 +318,7 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
             if not run.cfg.automatic:
                 remember(run, c, "history")
             continue
-        if run.cfg.automatic and c.get("tractability", "").strip().casefold() in (
-            "none",
-            "no route",
-            "unassessed",
-        ):
+        if run.cfg.automatic and scouting.no_route(c):
             remember(run, c, "no_tractable_route")
             run.discovery["leads"].append(
                 dict(identity=c["identity"], reason="no_tractable_route")
@@ -302,6 +328,17 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
             run.partial_results[c["identity"]] = c["partial_results"]
         if specific:
             ready.append(c)
+            continue
+        # The public search is still mandatory before independent review.
+        # Unrated leads can be assessed together from their primary statements.
+        if run.adaptive and run.cfg.automatic and "ratings" not in c:
+            if unchanged(run, c):
+                run.discovery["leads"].append(
+                    dict(identity=c["identity"], reason="known_difficulty")
+                )
+                continue
+            leads.append(dict(index=len(kept), **c, abstracts=[], gaps=[]))
+            kept.append(c)
             continue
         spec = novelty.target_spec(run, c, discovery=True)
         run.lead_specs[c["identity"]] = spec
@@ -319,7 +356,7 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
                 spec,
                 run.budget.deadline,
                 store=None if pooled else run.store,
-                historical=run.replaying_selection,
+                historical=run.replaying_selection or run.archived_round,
             )
         evidence = run.lead_reports[report_key]
         if evidence["decision"] != "review":

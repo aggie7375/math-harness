@@ -30,6 +30,10 @@ Profiles control [target selection](running.md#how-target-selection-works) and s
 
 ### Automatic discovery spending
 
+The `controls` section in a new preview and usage report distinguishes guarded account usage, measurement only and no meter. `--measure-usage` observes changes. `--usage-cap N` activates the account guard. Concurrent account use and reporting lag can affect readings. API estimates enforce a spending guard only with `--cost-cap`. A null solver ceiling means open-ended search within other guards.
+
+The performance report lists remaining launch headroom and required review calls. When accounting is complete the discovery projection scales observed mean cost to the discovery ceiling. This estimate includes expenditure so far. It cannot predict clearance or reserve account points.
+
 | Profile | Fresh rounds | Leads per round | Discovery launches | Investigation launches | Combined maximum |
 |---|---:|---:|---:|---:|---:|
 | Economy | 5 | 3 | 10 | 12 | 22 |
@@ -201,7 +205,7 @@ The tracker prefers a reported model, then the configured model. If neither is a
 
 For a campaign that has never been extended with `--continue`, repeat the original command with the same name, topic, root and configuration. Raise `--cap` or `--tokens` to extend a budget. For example, use `--cap 14` to allow two additional launches after twelve. The elapsed timer restarts. Call and token counts persist.
 
-The controller validates cached inputs and output hashes. Discovery and source reviews expire after four hours. Start a new bounded campaign after expiry. Open-ended jobs with a pinned target can renew the clearance in place. To add formalization to a recent single investigation, repeat its command with `--lean` and a configured toolchain. Allow two additional launches for the formal proof and statement comparison, plus one per repair. Modular mode reserves four launches plus one per repair.
+The controller validates cached inputs and output hashes. Current source authorization expires after four hours. Checked historical discovery rounds remain usable for reconstruction. For an eligible bounded extension with expired clearance, use the [renewal preview](running.md#recovery-options). Open-ended jobs with a pinned target can renew the clearance in place. To add formalization to a recent single investigation, repeat its command with `--lean` and a configured toolchain. Allow two additional launches for the formal proof and statement comparison, plus one per repair. Modular mode reserves four launches plus one per repair.
 
 ## Continuation budgets
 

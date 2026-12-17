@@ -48,7 +48,7 @@ def rotate(t, i, count):
         if n["status"] in ("ready", "waiting") and (
             n["status"] == "waiting"
             or not n["history"]
-            or n["history"][-1].get("score")
+            or progress.productive(t, n)
             or n["history"][-1]["decision"] in ("experiment", "delegate")
         ):
             carry.append(key)
@@ -122,11 +122,7 @@ def factors(tree, n):
     if automatic and "automatic_lemma" not in detail:
         detail["automatic_lemma"] = 5
     if tree.r.recovery:
-        if (
-            last.get("score")
-            and not last.get("duplicate_of")
-            and not last.get("overlap")
-        ):
+        if progress.supported(last) and not last.get("overlap"):
             detail["supported_progress"] = 2
         if last.get("advisories"):
             detail["method_uncertainty"] = -1

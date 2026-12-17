@@ -28,6 +28,21 @@ def discovery_call(role, step):
     return role in DISCOVERY or role == "priority" and step.startswith("before")
 
 
+def controls(cfg):
+    return dict(
+        account="guarded"
+        if cfg.usage_cap
+        else "measured only"
+        if cfg.measure_usage
+        else "off",
+        usage_cap_points=cfg.usage_cap,
+        pricing="guarded" if cfg.cost_cap else "estimated only",
+        proof_path_calls=len(proof_path(cfg)),
+        review_calls=len(tail(cfg, "worker")),
+        solver_limit=None if cfg.until_solved else cfg.search + cfg.adaptive_extra,
+    )
+
+
 def formal(cfg):
     if cfg.lean_modules:
         return ("specification", "equivalence", "development", "equivalence")

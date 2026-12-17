@@ -61,6 +61,7 @@ class Run:
         self.formal_receipt = {}
         self.formal_retry = None
         self.archived_refresh = False
+        self.archived_round = False
         self.tree = None
         self.target = None
         self.lean = None

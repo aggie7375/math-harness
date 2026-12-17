@@ -99,6 +99,10 @@ For a requested five-hour measurement, use `--measure-usage` on the plan and run
 
 ## Inspect discovery failures
 
+- Read `controls` in the plan and `usage.json`. Distinguish an active account guard from measurement alone. Report incomplete charges separately. Check `yield_metrics` before suggesting a larger discovery allowance.
+- A completed rejected round can be reconstructed after source expiry. Verify the saved candidate and verdict before continuing. Fresh clearance is still required to authorize proof work. Respect stop files and unresolved launch charges. Never start a replacement campaign automatically.
+- For stabilization comparisons, retain the revision and settings across comparable authorized runs. Track changes in yield, cost and independently reviewed outcomes. Keep single-case observations separate from verified regressions.
+
 - Read `discovery.json`, `pause.json` and `attempts/<ticket>.json`. Run `python3 -B harness.py --replay-scout "$ROOT/live/$NAME/attempts/1.json"` with the actual scout ticket. Replay validates locally and cannot launch a worker. A rejected receipt is diagnostic material. Keep it private and separate from accepted evidence.
 - Check candidate index, field, error code, conflicts, corrected fields, excluded identities and source gaps. During automatic discovery a valid skip or a failed literature review may end one round. Keep monitoring the same invocation until the director finishes or pauses. Read `round-*.json`, `discovery.json` and the named initial review in `status.json`. A saved score cannot authorize proof search.
 - Allow the director one guarded, web-disabled repair on existing data. A malformed batch with no safe recovery pauses. Inspect `pause.json` for `blocked` or `budget_exhausted`. A completed `discovery_exhausted` result records stagnation or a round limit. No fresh job, cap increase, profile escalation or replacement of a specific question is implied.

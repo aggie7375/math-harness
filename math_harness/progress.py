@@ -32,6 +32,28 @@ def record(n, a, *, scoped=False):
         item["progress"] = "reformulation"
 
 
+def reject(tree, node):
+    item = node["history"][-1]
+    step = item["step"]
+    flags = ["unaccepted_candidate"]
+    tree.register.quarantine[step] = flags
+    tree.register.entries[:] = [e for e in tree.register.entries if e["step"] != step]
+    withhold(node, item, flags, rejected=True)
+    tree.settle(node, "partial", "candidate did not clear review")
+
+
+def supported(item):
+    """One signal for branch allocation, independent of wording or test count."""
+    return bool(
+        item.get("score") and not any(item.get(k) for k in ("flags", "duplicate_of"))
+    )
+
+
+def productive(tree, node):
+    last = node["history"][-1]
+    return supported(last) if tree.r.adaptive else bool(last.get("score"))
+
+
 def stop_reason(n):
     history = n["history"]
     if (
@@ -180,9 +202,15 @@ def shared_roots(tree):
 
 def wave_advances(tree, start):
     """Count surviving partial deductions and lemma candidates once per wave."""
+    entries = tree.register.entries[start:]
+    if tree.r.adaptive:
+        valid = {
+            a["step"] for n in tree.nodes.values() for a in n["history"] if supported(a)
+        }
+        entries = [e for e in entries if e["step"] in valid]
     return sum(
         1
-        for entry in tree.register.entries[start:]
+        for entry in entries
         if entry["kind"] == "lemma"
         or tree.r.records[entry["step"]]["output"]["decision"] == "partial"
     )

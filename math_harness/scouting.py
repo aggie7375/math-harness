@@ -39,6 +39,14 @@ No search, new citations, invented facts or changes to the mathematical statemen
 For a URL extract the sole literal URL already in primary. Return unresolved if unsure."""
 
 
+def no_route(lead):
+    return lead.get("tractability", "").strip().casefold() in (
+        "none",
+        "no route",
+        "unassessed",
+    )
+
+
 def plain_url(text):
     text = text.strip()
     wrapper = re.fullmatch(

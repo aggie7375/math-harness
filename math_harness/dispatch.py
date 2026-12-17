@@ -160,7 +160,7 @@ def reuse(run, request, path):
         packet = persistence.receipt(run.dir, step, role=role, key=key)
         if (
             not run.cfg.demo
-            and not run.replaying_selection
+            and not discovery.historical_input(run, role)
             and not (run.archived_refresh and step.startswith("refresh"))
             and role in (*discovery.ROLES, "priority")
             and not 0 <= time.time() - packet["epoch"] <= discovery.TTL
@@ -184,8 +184,10 @@ def reuse(run, request, path):
 def preflight(run, request):
     step, role = request.step, request.role
     cfg = run.cfg
-    if run.replaying_selection or (
-        run.archived_refresh and step.startswith(("refresh", "root"))
+    if (
+        run.archived_round
+        or run.replaying_selection
+        or (run.archived_refresh and step.startswith(("refresh", "root")))
     ):
         raise Pause("Cannot repurchase selection or historical approval during renewal")
     strict = request.special or step.startswith("renew-bounded-")

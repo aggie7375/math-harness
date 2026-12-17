@@ -103,6 +103,8 @@ def prepare(run, step, role, route, inputs):
     if run.coordinated and role == "scout" and not run.provider:
         instructions += "\nUse supplied evidence first. Avoid duplicate searches, opens and finds within this assignment. Verify the primary statement."
 
+    if run.adaptive and role == "scout" and "width" in inputs:
+        instructions += "\nCollect independent short leads together, favoring accessible multi-question sources. Check primary statements once per paper. Spend web actions on new evidence, not repeated queries or deep follow-ups. Aim for at least two viable leads when width permits. Use past obstacles as estimates, never exclusions. Compare the strongest known result with the remaining proof obligation before returning a lead. Diversify away from unsuccessful fields within scope."
     extras = prooftrace.FIELDS.get(role, ()) if run.enhanced else ()
     if run.enhanced and role in prooftrace.GUIDANCE and not screened:
         instructions += "\n" + prooftrace.GUIDANCE[role]
@@ -153,6 +155,8 @@ def prepare(run, step, role, route, inputs):
         )
     if structured and inputs["prior_evidence"].get("source_review") == 1:
         instructions += "\n" + implications.GUIDE
+        if run.adaptive:
+            instructions += "\nName the specific unresolved source or mathematical conflict that could change the verdict. Ordinary inability to prove search exhaustiveness alone is not a material gap. Preserve mandatory checks. Use one plain URL per source field."
         contract = profiles.obj(
             dict(contract["properties"], source_review=implications.SCHEMA)
         )

@@ -242,15 +242,7 @@ class Campaign:
             for key in t.current:
                 n = t.nodes[key]
                 if n["status"] == "candidate":
-                    step = n["history"][-1]["step"]
-                    t.register.quarantine[step] = ["unaccepted_candidate"]
-                    t.register.entries[:] = [
-                        e for e in t.register.entries if e["step"] != step
-                    ]
-                    progress.withhold(
-                        n, n["history"][-1], ["unaccepted_candidate"], rejected=True
-                    )
-                    t.settle(n, "partial", "candidate did not clear review")
+                    progress.reject(t, n)
         elif useful:
             self.failures = 0
         wave.update(end=t.total, advances=useful, outcome=reason)

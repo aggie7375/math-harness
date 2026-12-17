@@ -175,6 +175,7 @@ def samples(store, *, reviewed_only=False):
             assessment=n["assessment"],
             profile=n["profile"],
             strategies=sorted(archive.strategies),
+            deductions=len(archive.analysis[3]["lineage"]),
             price=archive.price,
             feedback=review,
             selected=selected,

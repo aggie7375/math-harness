@@ -92,6 +92,7 @@ def verify_history(folder, status, attempts, *, renew=False, kind="search"):
 def extension_kind(status, args, cfg, folder, stages):
     """Choose one recovery boundary. Existing authorization and checks still apply."""
     state = status["status"]
+    kind = stops.continuation(status, cfg.automatic, cfg.until_solved)
     if stops.disposition(state) != "recoverable":
         raise ValueError("Extend a completed partial search or recoverable review only")
     if state == "uncertain":
@@ -110,7 +111,7 @@ def extension_kind(status, args, cfg, folder, stages):
             args.review_source
         ):
             raise ValueError("Repeated recovery source")
-        step = "refresh" if status.get("stage") == "literature_refresh" else "before"
+        step = "refresh" if kind == "refresh" else "before"
         if step not in status["evidence"] or any(
             s.get("kind") == ("intake" if step == "before" else "refresh")
             for s in stages
@@ -125,7 +126,7 @@ def extension_kind(status, args, cfg, folder, stages):
         )
         if any(url in old for url in args.review_source):
             raise ValueError("Supply additional evidence, not a repeated URL")
-        return "refresh" if step == "refresh" else "intake"
+        return kind
     if args.review_source:
         raise ValueError(
             "Additional sources apply only to uncertain literature reviews"
@@ -158,13 +159,11 @@ def extension_kind(status, args, cfg, folder, stages):
         return "formal"
     if args.lean_repairs is not None:
         raise ValueError("Only an incomplete formalization can extend --lean-repairs")
-    if state in ("blocked", "partial", "stalled") and "referee-0" in status["evidence"]:
-        return "rejected"
-    if state != "partial":
+    if kind is None:
         raise ValueError(
             "Extend a completed partial search. Resume interruptions with their original command."
         )
-    return "search"
+    return kind
 
 
 def extend(args):

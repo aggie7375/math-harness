@@ -46,9 +46,9 @@ A profile sets the difficulty of questions the scout looks for and the size of t
 | Balanced | 36–65 | 3 | 3 | 8 | 16 | 18 |
 | Intensive | 66–100 | 4 | 4 | 14 | 24 | 32 |
 
-**Automatic discovery** uses `--profile` and optionally `--area`. It checks the local candidate pool, screens new leads in batches, ranks the survivors and reviews eligible questions in order. If none clears literature review, the next round changes strategy. The director starts proof search on the first cleared question and stays with it.
+**Automatic discovery** uses `--profile` and optionally `--area`. New runs reuse existing difficulty assessments, collect primary statements and assess plausible leads together before detailed retrieval. Eligible questions still require public screening and independent review. The director adapts its next search after unsuccessful rounds, starts proof work on the first cleared question and stays with it. See the [offline stabilization comparison](docs/verification.md#stabilization-comparison).
 
-Economy allows up to five fresh rounds of three leads. Balanced allows eight of four, and Intensive allows twelve of five. Launch and spending limits can stop discovery earlier. Add `--until-selected` to remove the round limit for one automatic investigation. The launch limits, time limit, spending guards and stop after three consecutive fresh rounds without a new assessed lead still apply. [See how discovery works](docs/running.md#persistent-discovery).
+Economy allows up to five fresh rounds of three leads. Balanced allows eight of four, and Intensive allows twelve of five. Launch and spending limits can stop discovery earlier. Add `--until-selected` to remove the round limit for one automatic investigation. The launch limits, time limit, spending guards and stop after three consecutive fresh rounds without any new assessment or pending lead still apply. [See how discovery works](docs/running.md#persistent-discovery).
 
 **Explicit inputs** such as `--topic` retain single-pass selection and the original shared launch limit of 12, 18 or 32. Use `--area` to narrow automatic discovery.
 
@@ -169,7 +169,7 @@ Use `--report` with a **job** name for an offline report from the saved receipts
 
 New profiled jobs compare integer bounds in prior claims and select experiments based on the question, including formal series over finite fields. Solvers credit shared ideas. The director orders complete candidates by estimated simplicity before synthesis. A checker’s alternative needs its own review. [Review scheduling](docs/running.md#schedule-reviews) is serial by default. Choose `--review-schedule adaptive` or `parallel` to allow concurrent reviews when resources permit.
 
-Use the same `--root` across investigations so discovery can recognize earlier attempts. Incomplete attempts can return after a four-hour cooldown. For a question tracked elsewhere, add `--exclude-id 'arXiv:1234.56789#Conjecture-2'` to a new plan and run. [Inspect a rejected scout](docs/running.md#inspect-discovery) before spending more credits.
+Use the same `--root` across investigations so discovery can recognize earlier attempts. Fresh automatic discovery avoids previously attempted targets. A temporary literature gap can be revisited after four hours. For a question tracked elsewhere, add `--exclude-id 'arXiv:1234.56789#Conjecture-2'` to a new plan and run. [Inspect a rejected scout](docs/running.md#inspect-discovery) before spending more credits.
 
 ```sh
 python3 harness.py --candidate-pool

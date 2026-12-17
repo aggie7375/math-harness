@@ -133,6 +133,13 @@ test_return_to_parent_after_failure (tests.test_harness.Tests.test_return_to_par
 test_semantic_mismatch (tests.test_harness.Tests.test_semantic_mismatch) ... ok
 test_stale (tests.test_harness.Tests.test_stale) ... ok
 test_stalls_terminate (tests.test_harness.Tests.test_stalls_terminate) ... ok
+test_application_needs_new_work_and_all_other_gates (tests.test_implications.Implications.test_application_needs_new_work_and_all_other_gates) ... ok
+test_candidate_specific_rationale (tests.test_implications.Implications.test_candidate_specific_rationale) ... ok
+test_erey_before_proof_and_replay (tests.test_implications.Implications.test_erey_before_proof_and_replay) ... ok
+test_explicit_and_implicit_answers_stay_distinct (tests.test_implications.Implications.test_explicit_and_implicit_answers_stay_distinct) ... ok
+test_incomplete_intake_and_changed_policy_stop (tests.test_implications.Implications.test_incomplete_intake_and_changed_policy_stop) ... ok
+test_independent_opening_even_with_one_slot (tests.test_implications.Implications.test_independent_opening_even_with_one_slot) ... ok
+test_missing_or_contradictory_checks_cannot_clear (tests.test_implications.Implications.test_missing_or_contradictory_checks_cannot_clear) ... ok
 test_aliases_cannot_multiply_calibration (tests.test_integrity.Integrity.test_aliases_cannot_multiply_calibration) ... ok
 test_changed_draft_cannot_receive_review (tests.test_integrity.Integrity.test_changed_draft_cannot_receive_review) ... ok
 test_changed_relation_reaches_referee (tests.test_integrity.Integrity.test_changed_relation_reaches_referee) ... ok
@@ -345,6 +352,19 @@ test_quarantine_stays_out_of_credit (tests.test_scheduling.Scheduling.test_quara
 test_unfinished_batch_rechecks_review_capacity (tests.test_scheduling.Scheduling.test_unfinished_batch_rechecks_review_capacity) ... ok
 test_unknown_policy_stops_before_search (tests.test_scheduling.Scheduling.test_unknown_policy_stops_before_search) ... ok
 test_unoffered_method_never_executes (tests.test_scheduling.Scheduling.test_unoffered_method_never_executes) ... ok
+test_citations_do_not_change_historical_policy (tests.test_stabilization.Stabilization.test_citations_do_not_change_historical_policy) ... ok
+test_collect_and_replay (tests.test_stabilization.Stabilization.test_collect_and_replay) ... ok
+test_conflicting_carryover_keeps_valid_sibling (tests.test_stabilization.Stabilization.test_conflicting_carryover_keeps_valid_sibling) ... ok
+test_difficulty_before_retrieval_and_no_repurchase (tests.test_stabilization.Stabilization.test_difficulty_before_retrieval_and_no_repurchase) ... ok
+test_expired_rejected_round_reuses_history_only (tests.test_stabilization.Stabilization.test_expired_rejected_round_reuses_history_only) ... ok
+test_guard_preview (tests.test_stabilization.Stabilization.test_guard_preview) ... ok
+test_history_cannot_rewrite_unselected_assessment (tests.test_stabilization.Stabilization.test_history_cannot_rewrite_unselected_assessment) ... ok
+test_interrupted_launch (tests.test_stabilization.Stabilization.test_interrupted_launch) ... ok
+test_limited_round_assesses_singleton_without_waiting (tests.test_stabilization.Stabilization.test_limited_round_assesses_singleton_without_waiting) ... ok
+test_no_credit_for_final_prior (tests.test_stabilization.Stabilization.test_no_credit_for_final_prior) ... ok
+test_no_extra_public_lookup_on_rejected_history (tests.test_stabilization.Stabilization.test_no_extra_public_lookup_on_rejected_history) ... ok
+test_reserve_attempted_not_uncertain (tests.test_stabilization.Stabilization.test_reserve_attempted_not_uncertain) ... ok
+test_unknown_public_evidence_never_authorizes_work (tests.test_stabilization.Stabilization.test_unknown_public_evidence_never_authorizes_work) ... ok
 test_automatic_exact_and_cap (tests.test_structures.Domains.test_automatic_exact_and_cap) ... ok
 test_benchmark_and_revision_guard (tests.test_structures.Domains.test_benchmark_and_revision_guard) ... ok
 test_blind_has_no_seed (tests.test_structures.Domains.test_blind_has_no_seed) ... ok
@@ -390,6 +410,6 @@ test_reviewer_uncertainty_is_not_a_format_error (tests.test_verification.Verific
 test_source_must_address_same_question_before_review (tests.test_verification.Verification.test_source_must_address_same_question_before_review) ... ok
 
 ----------------------------------------------------------------------
-Ran 389 tests in 43.248s
+Ran 409 tests in 39.885s
 
 OK

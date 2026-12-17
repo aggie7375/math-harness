@@ -34,6 +34,10 @@ Each report contains `data` and a SHA-256 of its canonical JSON. This catches ac
 
 ## Read the historical replay
 
+An unfinished automatic investigation can have completed `round-N.json` receipts without a final selection. Replay checks saved round order, assessment inputs and outputs, frozen calibration, identities and review decisions. It can recover rounds omitted by an interrupted retry. Missing receipts and incomplete attempts stay visible. Replay never grants clearance.
+
+`history[].discovery_yield` reports fresh eligibility, submitted candidates and recorded web actions per completed scout, mean assessor batch size, repeated assessments avoided and known discovery cost per eligible or cleared candidate. A null ratio has no usable denominator or missing inputs. `complete` distinguishes complete cost data from a known subtotal. Historical yield uses the original summary, which can cover fewer rounds than the reconstructed history. Use matched fresh requests to measure changes in actual spend.
+
 | Section under `data` | Interpretation |
 |---|---|
 | `history` | One row per usable job, with original outcome, costs, strategy contributions, review and replay results |

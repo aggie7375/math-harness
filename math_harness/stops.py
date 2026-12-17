@@ -10,6 +10,14 @@ ADVISORY = {"strategy_drift", "missing_falsification_detail", "missing_test"}
 REVISIT = {"attempted", "partial", "stalled", "blocked", "hold", "uncertain"}
 
 
+def revisit(run, reason):
+    # Fresh automatic requests reserve previously attempted targets. A temporary
+    # literature gap is distinct from a completed attempt on the same target.
+    return reason in REVISIT and not (
+        run.adaptive and run.cfg.automatic and reason != "uncertain"
+    )
+
+
 def disposition(state):
     if state in ADVISORY:
         return "advisory"
@@ -21,6 +29,21 @@ def disposition(state):
     }:
         return "recoverable"
     return "terminal"
+
+
+def continuation(status, automatic, open_search):
+    """Describe the boundary only. Extension still verifies evidence and budgets."""
+    if open_search:
+        return None
+    state = status.get("status")
+    evidence = status.get("evidence") or {}
+    if state == "uncertain" and not automatic:
+        return "refresh" if status.get("stage") == "literature_refresh" else "intake"
+    if state == "lean_blocked":
+        return "formal"
+    if state in ("blocked", "partial", "stalled") and "referee-0" in evidence:
+        return "rejected"
+    return "search" if state == "partial" else None
 
 
 def classify(flags, recovery):
@@ -49,8 +72,20 @@ def diagnose(archive):
         step = next(
             (r["step"] for r in reversed(parts["job"]) if r["role"] == "priority"), None
         )
+    last = parts["job"][-1] if parts["job"] else {}
+    interrupted = (last.get("telemetry") or {}).get(
+        "failure"
+    ) == "KeyboardInterrupt" and (archive.paused or state in ("paused", "unfinished"))
+    if interrupted:
+        step = last["step"]
+        if last["role"] in ("scout", "assessor", "discovery_repair"):
+            stage = "discovery"
+        elif not stage:
+            stage = (last.get("telemetry", {}).get("purpose") or {}).get(
+                "purpose"
+            ) or last["role"]
     gate = reviews.get(step, {})
-    if gate.get("decision") != state:
+    if not interrupted and gate.get("decision") != state:
         gate, step = {}, None
     blocker = gate.get("blocker")
     workers = sum(r["role"] == "worker" for r in parts["job"])
@@ -122,19 +157,18 @@ def diagnose(archive):
         action = "Inspect open obligations locally. Further worker search requires authorization."
     elif state == "lean_blocked":
         action = "Check the local Lean environment and replay the saved verification inputs if available."
-    if (
-        state == "uncertain"
-        and step
-        and usage["reconciled"]
-        and not config.get("automatic")
-    ):
+    boundary = continuation(
+        archive.status, config.get("automatic"), config.get("until_solved")
+    )
+    if boundary in ("intake", "refresh") and step and usage["reconciled"]:
         action = "Inspect the unresolved evidence. For a fixed target with a new public source, preview --continue with --renew-clearance and --review-source."
-    if (
-        state == "lean_blocked"
-        and usage["reconciled"]
-        and not config.get("until_solved")
-    ):
+    if boundary == "rejected" and usage["reconciled"]:
+        action = "Inspect surviving independent branches before previewing a bounded continuation."
+    if boundary == "formal" and usage["reconciled"]:
         action = "Inspect Lean diagnostics locally. A repair beyond the saved limit requires an explicit cumulative --lean-repairs extension."
+    if interrupted:
+        category = "operational"
+        action = "Respect any manual stop. Reconcile the interrupted launch and inspect saved evidence before retrying the original command. Never repeat an unresolved charge."
     if archive.synthetic:
         paid = False
     # prooftrace excludes quarantined packets before constructing lineage.
@@ -142,9 +176,11 @@ def diagnose(archive):
     return dict(
         stage=stage,
         inferred=not bool(archive.status.get("stage")),
-        reason=archive.reason or "No reason recorded",
+        reason="KeyboardInterrupt during " + step
+        if interrupted
+        else archive.reason or "No reason recorded",
         category=category,
-        disposition=disposition("paused" if archive.paused else state),
+        disposition=disposition("paused" if archive.paused or interrupted else state),
         recoveries=archive.status.get("recoveries", []),
         solver_limit=limit if at_limit else None,
         step=step,

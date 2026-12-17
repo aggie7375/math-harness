@@ -60,6 +60,7 @@ def load(folder, config, *, fresh=False):
                 "source_review" in manifest
                 and type(manifest["source_review"]) is not int
             )
+            or ("adaptive" in manifest and type(manifest["adaptive"]) is not int)
             or ("recovery" in manifest and type(manifest["recovery"]) is not int)
         ):
             raise ValueError("Unknown investigation capability version")
@@ -75,6 +76,7 @@ def load(folder, config, *, fresh=False):
             != seal(
                 {k: v for k, v in config.items() if k != "capabilities"},
                 flags,
+                adaptive=manifest.get("adaptive") == 1,
                 recovery=manifest.get("recovery") == 1,
                 source_review=manifest.get("source_review") == 1,
             )
@@ -113,8 +115,10 @@ def load(folder, config, *, fresh=False):
     return flags, contract
 
 
-def seal(config, flags, *, recovery=False, source_review=False):
+def seal(config, flags, *, adaptive=False, recovery=False, source_review=False):
     body = dict(version=1, features=flags, policies=defaults(flags))
+    if adaptive:
+        body["adaptive"] = 1
     if source_review:
         body["source_review"] = 1
     if recovery:
@@ -156,6 +160,7 @@ def initialize(run):
         if fresh
         else config.get("capabilities", {}).get("source_review") == 1
     )
+    run.adaptive = fresh or config.get("capabilities", {}).get("adaptive") == 1
     run.recovery = fresh or config.get("capabilities", {}).get("recovery") == 1
     run.versioned = fresh or "capabilities" in config
     for name, enabled in flags.items():
@@ -178,6 +183,7 @@ def freeze(run, config):
             or run.versioned != ("capabilities" in saved)
             or run.source_review
             != (saved.get("capabilities", {}).get("source_review") == 1)
+            or run.adaptive != (saved.get("capabilities", {}).get("adaptive") == 1)
             or run.recovery != (saved.get("capabilities", {}).get("recovery") == 1)
         ):
             raise Pause("Changed investigation capabilities")
@@ -192,7 +198,11 @@ def freeze(run, config):
         except ValueError as exc:
             raise Pause(str(exc)) from exc
         config["capabilities"] = seal(
-            config, flags, recovery=run.recovery, source_review=run.source_review
+            config,
+            flags,
+            adaptive=run.adaptive,
+            recovery=run.recovery,
+            source_review=run.source_review,
         )
     elif saved is not None and "raw_tokens" not in saved and not config["raw_tokens"]:
         config.pop("raw_tokens")
