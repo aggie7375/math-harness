@@ -8,6 +8,7 @@ import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from itertools import groupby
 
 POLL_SECONDS = 5
 
@@ -55,6 +56,14 @@ def proof(answer):
         k: answer[k]
         for k in ("decision", "claim", "proof", "checks", "boundary", "next_step")
     }
+
+
+def repeated(values):
+    """Lossless adjacent runs, including multiplicity, order and JSON types."""
+    return [
+        [sum(1 for _ in group), json.loads(value)]
+        for value, group in groupby(values, encode)
+    ]
 
 
 def compact(items, limit):

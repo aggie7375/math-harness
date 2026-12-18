@@ -122,7 +122,7 @@ def shortlist(run, blocked, prior, *, memory=None, examples=None):
     for item in pool_records(run.store):
         c = item["lead"]
         key = sources.identity(c["identity"])
-        if item["job"] == run.name or key in blocked:
+        if item["job"] == run.name or (key in blocked and examples is None):
             continue
         if area != "general" and area not in (
             item["area"].casefold(),
@@ -134,22 +134,56 @@ def shortlist(run, blocked, prior, *, memory=None, examples=None):
         buckets[key].append(c)
     ranked = []
     for key, group in buckets.items():
-        if len({(c["statement"], c["primary"]) for c in group}) > 1:
-            continue
         c = group[0]
-        score = min(100, max(0, profiles.score(c["ratings"]) + prior["offset"]))
-        if profiles.band(score) == run.cfg.profile:
-            ranked.append((score, key, c))
-        elif memory is not None:
-            memory[key] = discovery.fingerprint(c)
-            if examples is not None and len(examples) < 2:
-                examples.append(
-                    dict(
-                        score=score,
-                        field=c.get("field", ""),
-                        rationale=c["rationale"][:150],
-                    )
+        scores = [
+            min(100, max(0, profiles.score(x["ratings"]) + prior["offset"]))
+            for x in group
+        ]
+        fits = [profiles.band(score) == run.cfg.profile for score in scores]
+        if (
+            examples is not None
+            and fits[0]
+            and not examples
+            and len(c.get("tractability") or c["attack"]) <= 240
+        ):
+            examples.append(
+                dict(
+                    score=scores[0],
+                    field=c.get("field", "")[:60],
+                    in_band_route=c.get("tractability") or c["attack"],
                 )
+            )
+        if key in blocked:
+            continue
+        if fits[0]:
+            # Never promote a conflicting target from history.
+            if len({(x["statement"], x["primary"]) for x in group}) == 1:
+                ranked.append((scores[0], key, c))
+        elif memory is not None and not any(fits):
+            # Wording variants are useful for guidance, never proof of equivalence.
+            # A change of edition, route or partial result warrants a fresh rating.
+            latest = discovery.difficulty_evidence(c)
+            memory[key] = dict(
+                matches=sorted(
+                    {
+                        discovery.assessment_key(x)
+                        for x in group
+                        if discovery.difficulty_evidence(x) == latest
+                    }
+                ),
+                scores=scores[:3],
+                obstacle=max(profiles.WEIGHTS, key=c["ratings"].get),
+            )
+    if examples is not None and memory:
+        key = max(memory, key=lambda k: len(memory[k]["scores"]))
+        item = memory[key]
+        examples.append(
+            dict(
+                score=item["scores"][0],
+                field=buckets[key][0].get("field", "")[:60],
+                factor=item["obstacle"],
+            )
+        )
     return [c for _, _, c in sorted(ranked)[: run.cfg.candidates_per_round]]
 
 

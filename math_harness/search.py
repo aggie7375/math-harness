@@ -16,12 +16,32 @@ from math_harness import (
     structures,
 )
 from math_harness.common import compact as compact
+from math_harness.common import encode, repeated
 from math_harness.common import parallel as parallel
 from math_harness.common import proof as proof
 from math_harness.lab import experiment
 from math_harness.legacy_experiments import relevant_tools as relevant_tools
 from math_harness.roles import STRATEGIES, VARIANTS
 from math_harness.runtime import BudgetExhausted, Pause, digest, write
+
+
+def focused_notes(notes, query):
+    """Rank whole safe notes for this branch before packing the existing budget."""
+    terms = deductions.terms(query)
+    distinct = {encode(note): note for note in notes}
+    return sorted(
+        distinct.values(), key=lambda n: -len(terms & deductions.terms(n["body"]))
+    )
+
+
+def compact_output(value):
+    if isinstance(value, dict):
+        return {k: compact_output(v) for k, v in value.items()}
+    if isinstance(value, list) and len(value) > 1:
+        packed = {"ordered_runs_count_value": repeated(value)}
+        if len(encode(packed)) < len(encode(value)):
+            return packed
+    return value
 
 
 def identity(task):
@@ -201,6 +221,17 @@ class Search:
                 " Pursue the unresolved case or try a different construction."
                 " Give a concrete new deduction or report stalled. Do not repeat prior work."
             )
+        if self.plan.get("focused_context"):
+            if "notes" in context:
+                context["notes"] = focused_notes(
+                    context["notes"], n["task"] + " " + " ".join(n["obstacles"])
+                )
+            context["experiments"] = [
+                dict(test, output=compact_output(test["output"]))
+                if "output" in test
+                else test
+                for test in context["experiments"]
+            ]
         if self.active:
             context["method"] = deductions.METHODS[strategy]
             if not key.startswith("blind") and not n["parent"] and n["history"]:

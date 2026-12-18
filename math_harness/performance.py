@@ -78,6 +78,17 @@ def render(folder, report, parts, trace, config, *, archive=None):
         f"Launches with unknown web counts — {report['job_api_cost']['unknown_web_counts']}. Missing reasoning counters — {obs['unknown_reasoning_launches']}.",
         f"Known job tokens — {sum(r.get('input') or 0 for r in job)} input including {sum(r.get('cached') or 0 for r in job)} cached and {sum(r.get('output') or 0 for r in job)} output. {obs['known_reasoning_tokens']} observed reasoning tokens within output.",
         "",
+        "## Input tokens by role",
+        "",
+        "Only launches with measured counters contribute. Cache writes are separate. Token counts cannot establish subscription savings.",
+        "",
+        "| Role | Measured / launches | Uncached | Cached | Mean uncached per measured launch |",
+        "|---|---:|---:|---:|---:|",
+        *[
+            f"| {role} | {data['measured']} / {data['launches']} | {data['uncached']} | {data['cached']} | {data['uncached_per_launch'] if data['measured'] else 'unknown'} |"
+            for role, data in sorted(report.get("context_by_role", {}).items())
+        ],
+        "",
         "## Time by phase",
         "",
         "Active seconds count overlapping worker intervals once per phase. Both columns exclude local work between launches.",

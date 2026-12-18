@@ -243,6 +243,33 @@ def retrieval(folder, packets, rows, *, observed=None):
     )
 
 
+def context_usage(rows):
+    """Only compare launches with complete input and cache counters."""
+    results = {}
+    for row in rows:
+        item = results.setdefault(
+            row["role"], dict(launches=0, measured=0, uncached=0, cached=0)
+        )
+        item["launches"] += 1
+        telemetry = row.get("telemetry") or {}
+        uncached = telemetry.get("uncached_input_tokens")
+        cached = row.get("cached")
+        if (
+            costs.valid(uncached)
+            and costs.valid(cached)
+            and not telemetry.get("partial_stream")
+        ):
+            item["measured"] += 1
+            item["uncached"] += uncached
+            item["cached"] += cached
+    for item in results.values():
+        count = item["measured"]
+        item["uncached_per_launch"] = (
+            round(item["uncached"] / count, 1) if count else None
+        )
+    return results
+
+
 def throughput(parts, report):
     """Observed discovery yield. Unknown charges never become zero-cost samples."""
     rows = parts["discovery"]
@@ -302,6 +329,7 @@ def analyze(folder, report=None, *, pending=None, parts=None):
     ledger.reconcile(folder, report, rows)
     trace, packets = prooftrace.build(folder, rows, pending=pending)
     report["phases"] = phases(rows)
+    report["context_by_role"] = context_usage(rows)
     if not report["reconciled"]:
         for item in report["phases"].values():
             item["cost"]["total_usd"] = None

@@ -1,6 +1,7 @@
 """Staged discovery, durable evidence and bounded, offline recovery."""
 
 import json
+import re
 import time
 from collections import Counter
 
@@ -290,9 +291,34 @@ def fingerprint(lead):
     )
 
 
+def source_location(url):
+    """Unify arXiv navigation links. Keep editions and mathematical anchors distinct."""
+    match = re.fullmatch(
+        r"https?://(?:www\.)?arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5}v\d+)"
+        r"(?:\.pdf)?(?:#(?:page=\d+|S\d+(?:\.SS\d+)*))?",
+        url.strip(),
+    )
+    return "arxiv:" + match[1] if match else url.strip()
+
+
+def difficulty_evidence(lead):
+    return (
+        source_location(lead["primary"]),
+        lead.get("partial_results", "").strip(),
+        lead.get("tractability", "").strip(),
+    )
+
+
+def assessment_key(lead):
+    return digest(encode([lead["statement"].strip(), *difficulty_evidence(lead)]))
+
+
 def unchanged(run, lead):
     key = scouting.identity(lead["identity"])
-    return getattr(run, "difficulty_memory", {}).get(key) == fingerprint(lead)
+    saved = getattr(run, "difficulty_memory", {}).get(key)
+    if isinstance(saved, dict):
+        return assessment_key(lead) in saved["matches"]
+    return saved == fingerprint(lead)  # Frozen pre-update discovery histories.
 
 
 def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=False):
@@ -337,7 +363,11 @@ def assess_batch(run, report, blocked, *, specific=False, suffix="", pooled=Fals
                     dict(identity=c["identity"], reason="known_difficulty")
                 )
                 continue
-            leads.append(dict(index=len(kept), **c, abstracts=[], gaps=[]))
+            history = getattr(run, "difficulty_memory", {}).get(key)
+            item = dict(index=len(kept), **c, abstracts=[], gaps=[])
+            if isinstance(history, dict):
+                item["previous_obstacle_to_recheck"] = history["obstacle"]
+            leads.append(item)
             kept.append(c)
             continue
         spec = novelty.target_spec(run, c, discovery=True)

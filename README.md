@@ -50,6 +50,8 @@ A profile sets the difficulty of questions the scout looks for and the size of t
 
 Economy allows up to five fresh rounds of three leads. Balanced allows eight of four, and Intensive allows twelve of five. Launch and spending limits can stop discovery earlier. Add `--until-selected` to remove the round limit for one automatic investigation. The launch limits, time limit, spending guards and stop after three consecutive fresh rounds without any new assessment or pending lead still apply. [See how discovery works](docs/running.md#persistent-discovery).
 
+Automatic discovery uses [past difficulty estimates](docs/running.md#persistent-discovery) to guide scouts and avoid repeating unchanged assessments. Proof workers receive branch-relevant notes and compact repeated outputs. The [performance report](docs/credits.md) shows measured input tokens by worker role. These features use existing local records and add no worker calls or services.
+
 **Explicit inputs** such as `--topic` retain single-pass selection and the original shared launch limit of 12, 18 or 32. Use `--area` to narrow automatic discovery.
 
 For a recognized specific conjecture, the scout assesses that question alone. Put the subpart next to the number, as in `Erdős Problem #1082(i)`. [Subpart screening](docs/novelty.md#numbered-subparts) keeps sibling results available for comparison without treating them as solutions to the requested part. The [literature validator](docs/knowledge.md#literature-comparisons) checks supplied claims and new reviewer findings together and records local corrections. A difficulty mismatch is reported without changing the target. Difficulty scores are estimates of obstacles.

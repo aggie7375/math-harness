@@ -129,9 +129,13 @@ def snapshot(run, prior):
             ),
         )
         if memory is not None:
-            data["examples"] = examples[:2]
+            data["difficulty_examples"] = examples[:2]
             data["difficulty"] = memory
-            data["avoid"].extend(list(memory)[:12])
+            data["past_scores"] = {
+                k: memory[k]["scores"]
+                for k in sorted(memory, key=lambda k: -len(memory[k]["scores"]))[:8]
+                if len(k) <= 140
+            }
         write(path, dict(data=data, checksum=digest(encode(data))))
     packet = discovery.read(path)
     if packet["checksum"] != digest(encode(packet["data"])):
@@ -321,6 +325,10 @@ def reroute(frozen, rounds, steer):
             + [r["barrier"] for r in rounds if r.get("barrier")]
         )[-2:],
     )
+    if frozen.get("difficulty_examples"):
+        steer["difficulty_examples"] = frozen["difficulty_examples"]
+    if frozen.get("past_scores"):
+        steer["deprioritize_unless_new_route"] = frozen["past_scores"]
     if steer["diversify_from"]:
         steer["adjustment"] = (
             steer.get("adjustment", "")

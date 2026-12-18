@@ -121,6 +121,7 @@ class CompileError(ValueError):
 
 class Build:
     def __init__(self, run, tmp):
+        self.focused = getattr(run, "plan", {}).get("focused_context")
         self.tool = run.lean
         self.remaining = run.budget.remaining
         self.tmp = tmp
@@ -159,7 +160,9 @@ class Build:
                 and code > 0
                 and not any(x in log for x in ("sandbox", "bwrap:", "unknown module"))
             ):
-                raise CompileError(phase[8:], log)
+                raise CompileError(
+                    phase[8:], formal.diagnostic(log[-2500:]) if self.focused else log
+                )
             raise Pause(phase + " infrastructure failure: " + log[-1000:])
         check_log(phase, log)
         self.steps[phase] = dict(exit=0, log_sha256=digest(log))

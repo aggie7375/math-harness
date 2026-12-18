@@ -9,12 +9,22 @@ import sys
 import tempfile
 from pathlib import Path
 
+from math_harness.common import repeated
 from math_harness.runtime import BudgetExhausted, Pause, digest, process, write
 
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 DENIED = re.compile(
     r"\b(sorry\w*|admit|axiom|unsafe|native_decide|ofReduceBool|ofReduceNat|run_tac|run_cmd|set_option|elab|syntax|macro|import|initialize|opaque|theorem|def|example|namespace|instance|attribute|where|command|implemented_by|partial|extern|IO|Lean|meta|open|section|end|deriving|inductive|class|structure|abbrev|notation|export|builtin_initialize)\b|#|\x60|/-|--|[\x00-\x09\x0b-\x1f]"
 )
+
+
+def diagnostic(text):
+    """Shorten adjacent identical lines only. The compiler log stays intact."""
+    packed = "".join(
+        (f"[{count} identical lines] " if count > 1 else "") + line
+        for count, line in repeated(text.splitlines(keepends=True))
+    )
+    return packed if len(packed) < len(text) else text
 
 
 def source(prop, body, library="Std"):
@@ -231,7 +241,9 @@ def formalize(run, target, draft):
             target=target,
             draft=draft,
             previous=old,
-            diagnostics=feedback,
+            diagnostics=diagnostic(feedback)
+            if feedback and getattr(run, "plan", {}).get("focused_context")
+            else feedback,
             environment=[tool.version, tool.lib],
         )
         if result["decision"] != "submit":

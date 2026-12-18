@@ -67,6 +67,7 @@ def build_plan(run, frozen):
         plan["search_policy"] = run.policies["search_policy"]
         plan["structure"] = structures.recognize(frozen["statement"], tools)
     if run.versioned:
+        plan["focused_context"] = True
         plan["target"] = frozen
         plan["sha256"] = digest(encode(plan))
     return plan

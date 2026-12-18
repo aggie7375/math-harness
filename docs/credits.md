@@ -32,6 +32,8 @@ Profiles control [target selection](running.md#how-target-selection-works) and s
 
 The `controls` section in a new preview and usage report distinguishes guarded account usage, measurement only and no meter. `--measure-usage` observes changes. `--usage-cap N` activates the account guard. Concurrent account use and reporting lag can affect readings. API estimates enforce a spending guard only with `--cost-cap`. A null solver ceiling means open-ended search within other guards.
 
+The **Input tokens by role** table in `performance.md` and `context_by_role` in regenerated usage data show job-level measured launches, total launches, measured uncached and cached input and mean uncached tokens per measured launch. The mean excludes partial streams and missing counters. Zero measured launches means unknown usage. Cache writes are excluded from both columns. Compare like roles, models, batch sizes and tasks alongside `yield_metrics.reused_difficulty`, eligibility and clearance. A skipped lead in a batch may save input while the batch still needs an assessor. Neither token reductions nor replay decisions establish account savings.
+
 The performance report lists remaining launch headroom and required review calls. When accounting is complete the discovery projection scales observed mean cost to the discovery ceiling. This estimate includes expenditure so far. It cannot predict clearance or reserve account points.
 
 | Profile | Fresh rounds | Leads per round | Discovery launches | Investigation launches | Combined maximum |

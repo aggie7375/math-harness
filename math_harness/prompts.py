@@ -203,6 +203,14 @@ def prepare(run, step, role, route, inputs):
         + "\nUse 'none' for inapplicable text fields. Keep responses concise. Input data\n"
         + encode(inputs)
     )
+    if len(message) > cfg.context and role in ("assessor", "scout"):
+        # Historical hints never crowd out the actual problem.
+        for lead in inputs.get("leads", []):
+            lead.pop("previous_obstacle_to_recheck", None)
+        routing = inputs.get("routing", {})
+        routing.pop("deprioritize_unless_new_route", None)
+        routing.pop("difficulty_examples", None)
+        message = message.rsplit("Input data\n", 1)[0] + "Input data\n" + encode(inputs)
     if run.recovery and len(message) > cfg.context:
         # Only advisory memory and exact duplicate lists may be compressed.
         for field in (
