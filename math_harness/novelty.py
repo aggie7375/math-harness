@@ -42,6 +42,7 @@ DOMAINS = {
     "OpenAlex": "openalex.org",
     "Zenodo": "zenodo.org",
     "DataCite": "datacite.org",
+    "Hexagon": "hexagonmath.org",
     "GitHub issues": "github.com",
     "GitHub repositories": "github.com",
 }
@@ -99,7 +100,39 @@ def zenodo_hit(row):
     )
 
 
+def hexagon_queries(spec):
+    """Hexagon q matches a substring, not a conjunction of quoted terms."""
+    for group in spec["queries"][:3]:
+        # Prefer a distinctive name over a generic numbered locator.
+        candidates = [t for t in group if t != spec.get("tag")] or group
+        if candidates:
+            phrase = " ".join(max(candidates, key=len).split())
+            # Allow for wrapping % wildcards in the 50-byte LIKE pattern.
+            phrase = phrase.encode()[:48].decode(errors="ignore").strip()
+            if phrase:
+                yield [phrase]
+
+
+def hexagon_hit(row):
+    identifier = row["id"]
+    if not re.fullmatch(r"hexagon:[0-9]{4}\.[0-9]{4,5}v[1-9][0-9]*", identifier):
+        raise ValueError("Invalid Hexagon work identifier")
+    return hit(
+        row["title"],
+        "https://hexagonmath.org/abs/" + identifier.removeprefix("hexagon:"),
+        row["abstract"],
+        row["publishedAt"],
+    )
+
+
 def search(source, terms):
+    if source == "Hexagon":
+        data = json.loads(
+            fetch("https://hexagonmath.org/api/v1/works", dict(q=terms[0], limit=15))
+        )
+        if not isinstance(data["works"], list):
+            raise ValueError("Invalid Hexagon results")
+        return [hexagon_hit(row) for row in data["works"][:15]]
     words = ['"' + s + '"' for s in terms]
     query = " ".join(words)
     if source == "OpenAlex":
@@ -404,7 +437,12 @@ def scan(spec, deadline=None, *, store=None, replay=None, revision=None):
         log = []
         hits = []
         seen = set()
-        for terms in spec["queries"][: (2 if source.startswith("GitHub") else 3)]:
+        queries = (
+            hexagon_queries(spec)
+            if source == "Hexagon"
+            else spec["queries"][: (2 if source.startswith("GitHub") else 3)]
+        )
+        for terms in queries:
             if deadline and time.monotonic() + 8 >= deadline:
                 log.append(dict(error="time budget"))
                 break
@@ -541,6 +579,13 @@ def rank(spec, responses):
             if not log or any("error" in item for item in log)
         }
     )
+    # Supplemental coverage cannot replace a core index or require a fallback.
+    optional = DOMAINS["Hexagon"]
+    supplemental = {}
+    if "Hexagon" in logs:
+        supplemental["hexagon"] = "incomplete" if optional in gaps else "searched"
+        if optional in gaps:
+            gaps.remove(optional)
     scholarly = sum(
         any("count" in item and "terms" in item for item in logs[s])
         for s in ("OpenAlex", "Zenodo", "DataCite")
@@ -565,6 +610,7 @@ def rank(spec, responses):
         spec=spec,
         decision=decision,
         queries=logs,
+        **supplemental,
         gaps=gaps,
         hits=ranked[:20],
         inline_policy=4,
@@ -743,6 +789,8 @@ def summary(report, *, scout=False, deduplicate=False):
             if not deduplicate or paper not in papers:
                 papers.append(paper)
     coverage = {}
+    if "hexagon" in report:
+        coverage["hexagon"] = report["hexagon"]
     if report.get("inline_policy") == 4:
         required = [
             h["passage"]["id"]

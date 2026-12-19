@@ -179,6 +179,8 @@ def prepare(run, step, role, route, inputs):
 
         if "public_search" in inputs:
             instr += "\n" + (RETRIEVAL if screened else novelty.REVIEW)
+            if "hexagon" in inputs["public_search"]:
+                instr += "\nCheck relevant Hexagon (hexagonmath.org) preprints for recent claims. Incomplete Hexagon coverage alone does not require fallback or block clearance."
             if run.coordinated and not screened:
                 instr += "\n" + novelty.EFFICIENCY
         instr += "\n" + (

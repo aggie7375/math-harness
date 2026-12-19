@@ -24,7 +24,7 @@ Search public sources without using model credits.
 python3 harness.py --preflight --topic "Brown and Cameron, Conjecture 4.4, arXiv:1812.09775"
 ```
 
-The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, and public GitHub repositories, issues and pull requests. Live investigations automatically check recognized targets before the scout and screen the selected statement before proof search. A likely prior claim blocks that question from proof search. An empty search cannot establish novelty. Initial reviews, renewals, final checks and offline replay use the [same clearance rules](docs/novelty.md#clearance-and-replay) with the policy saved for that review.
+The [novelty check](docs/novelty.md) searches OpenAlex, Zenodo, DataCite, [Hexagon](https://hexagonmath.org/) and public GitHub repositories, issues and pull requests. Live investigations automatically check recognized targets before the scout and screen the selected statement before proof search. A likely prior claim blocks that question from proof search. An empty search cannot establish novelty. Initial reviews, renewals, final checks and offline replay use the [same clearance rules](docs/novelty.md#clearance-and-replay) with the policy saved for that review.
 
 Use public topics only. Short search terms go to external services. The reviewer compares [targeted passages](docs/novelty.md#targeted-passages) from abstracts and research logs. Material public evidence gets a stable ID for scope comparison at intake and final review. A claim covering the full conjecture stops solver spending. A result restricted to some cases can guide further work. When the scope is unclear, the optional `pypdf` package can supply text from public Zenodo papers.
 

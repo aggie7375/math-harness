@@ -74,11 +74,11 @@ class Clearance(unittest.TestCase):
             result = scan(["graph", "root"], "v1")
             self.assertEqual(
                 {k for k, v in result["queries"].items() if v[0]["cached"]},
-                {"Zenodo", "DataCite"},
+                {"Zenodo", "DataCite", "Hexagon"},
             )
-            self.assertEqual(search.call_count, 8)
+            self.assertEqual(search.call_count, 9)
             scan(["graph", "root"], "v2")
-            self.assertEqual(search.call_count, 13)
+            self.assertEqual(search.call_count, 15)
 
     def test_reclassified_collision_survives_failed_retry(self):
         row = novelty.hit(

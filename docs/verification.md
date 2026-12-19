@@ -76,7 +76,7 @@ The [automatic discovery tests](../tests/test_pursuit.py) exercise strategy rota
 
 The [discovery tests](../tests/test_discovery.py) use simulated scout, assessor, repair and reviewer responses. They cover local replay, field diagnostics, duplicate conflicts, partial histories, explicit exclusions, query redaction and budgeted recovery. Compare matched live runs by profile and scope before estimating savings. Record invalid acceptances against independently checked cases, include all missed targets in costs and report the fraction of interpretable meter readings.
 
-The [novelty tests](../tests/test_novelty.py) simulate scholarly and GitHub responses. They cover worker permissions, statement identifiers, abstract delivery, restricted results, version history, local document extraction and access failures. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).
+The [novelty tests](../tests/test_novelty.py) simulate scholarly and GitHub responses, including versioned Hexagon claims, bounded UTF-8 queries and incomplete supplemental coverage. They cover worker permissions, statement identifiers, abstract delivery, restricted results, version history, local document extraction and access failures. They check that a likely prior claim can stop a live investigation before any model launch, missing coverage receives explicit review and later discoveries block handoff. See [screening for earlier solutions](novelty.md).
 
 The [profile tests](../tests/test_profiles.py) use local substitutes for models, account readings and public indexes. They verify the decision rules. Predictive accuracy and the savings from early stopping require independently reviewed research data.
 
@@ -128,7 +128,7 @@ No scripted case repeated a paid step. Human review indicates a candidate awaiti
 
 ## Phase 9 comparison
 
-Run `python3 -B -m tests.compare_phases` from a Git checkout containing [the frozen Phase 9 commit](https://github.com/aggie7375/math-harness/commit/34c5db0acbe7afe9913b7bacb1ca8d7fa34391f4). The [comparison](../tests/compare_phases.py) reads historical blobs as data and runs today's offline benchmarks and scripted dispatch audit. It exits with an error for any changed benchmark result, scenario, status, step set, launch or cache count, or an increase in any scenario's prompt bytes. Review any differences before updating a baseline. The regular suite works without Git history.
+Run `python3 -B -m tests.compare_phases` from a Git checkout containing [the frozen Phase 9 commit](https://github.com/aggie7375/math-harness/commit/34c5db0acbe7afe9913b7bacb1ca8d7fa34391f4). The [comparison](../tests/compare_phases.py) reads historical blobs as data and runs today's offline benchmarks and scripted dispatch audit. It exits with an error for any changed benchmark result, scenario, status, step set, launch or cache count, or an increase in any scenario's prompt bytes. For retrieval it checks the full current snapshot, then separates the added Hexagon query counts to check the original per-case counts and every outcome against Phase 9. Review any differences before updating a baseline. The regular suite works without Git history.
 
 ### Phase 18 results
 

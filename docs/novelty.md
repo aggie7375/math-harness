@@ -90,7 +90,7 @@ For example, the historical #1082(i) reviewer recommended `clear`, but additiona
 | Decision | Meaning | Live behavior |
 |---|---|---|
 | `possible_prior` | A public claim appears to address this target. | Block the candidate. A specific request stops with `uncertain`. |
-| `insufficient` | Fewer than two scholarly services returned usable search responses, or there were no usable terms. | Block the candidate. Inspect service coverage and identifiers. |
+| `insufficient` | Fewer than two of OpenAlex, Zenodo and DataCite returned usable search responses, or there were no usable terms. | Block the candidate. Inspect service coverage and identifiers. |
 | `review` | The automated search found no direct conflict that warrants an immediate stop. | Require the literature reviewer to check the target before any solver starts. |
 
 When the reviewer proposes clearance, inspect the [comparison audit](knowledge.md#local-recovery) for required IDs and supplementary sources. Treat an unresolved small-case classification as an outstanding obligation. A corrected response format alone cannot establish a new lower bound for proof search.
@@ -150,9 +150,16 @@ Query receipts include the service, normalized query hash, result count, size of
 | [OpenAlex](https://openalex.org/) | Up to 20 works with titles, identifiers and available abstracts |
 | [Zenodo](https://zenodo.org/) | Up to 15 recent records, plus direct checks of up to three related deposits per pass |
 | [DataCite](https://commons.datacite.org/) | Up to 15 DOI registrations and descriptions |
+| [Hexagon](https://hexagonmath.org/api/v1) | Up to 15 works per phrase with versioned links, titles, abstracts and publication dates |
 | [GitHub](https://docs.github.com/en/rest/search/search) | Up to 10 public repository matches including README search and 10 issues or pull requests |
 
 Scholarly services get up to three queries per pass. GitHub gets up to two per endpoint. The report retains the top 20 leads and groups publication aliases. Up to five relevant leads go to the scout or reviewer. The scout receives up to 500 characters per abstract and the reviewer receives up to 1,800, centering focused excerpts near the match and otherwise retaining both ends of longer abstracts. Truncated abstracts are marked. The searches can miss recent, private or unindexed results.
+
+### Hexagon preprints
+
+Preflight, initial screening, renewals and the independent final refresh include the [public works API](https://hexagonmath.org/api/v1/openapi.json). Its `q` filter searches for a substring. For each of up to three public query groups, the harness chooses the longest term, preferring names or topic phrases over a numbered locator. It limits the phrase to 48 UTF-8 bytes and skips repeated queries. Only the first page is searched. Reviewers should check relevant recent preprints and compare the precise claim. A deposit does not establish correctness.
+
+Inspect `queries.Hexagon` for actual phrases, errors and counts. The summary marks coverage as `searched` or `incomplete`. Hexagon is supplemental. An outage alone requires no site fallback and cannot block clearance. A successful lookup cannot replace a required core index. Relevant claims still undergo the usual scope checks and can stop proof spending. Earlier receipts retain their original coverage. Versioned links share the existing ranking and deduplication rules. Separate deposits on other sites can remain distinct.
 
 ### Zenodo papers
 

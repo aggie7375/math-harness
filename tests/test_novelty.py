@@ -26,6 +26,8 @@ PR = "https://github.com/aliromman/math/pull/25"
 
 
 def response(base, params, token=None):
+    if base == "https://hexagonmath.org/api/v1/works":
+        return b'{"works":[]}'
     if "openalex.org" in base:
         index = {w: [i] for i, w in enumerate(BODY.split())}
         obj = {
@@ -108,7 +110,7 @@ class NoveltyTests(unittest.TestCase):
         self.assertFalse(r["gaps"])
         self.assertEqual(
             set(r["queries"]),
-            {"OpenAlex", "Zenodo", "DataCite", "GitHub repositories", "GitHub issues"},
+            set(novelty.DOMAINS),
         )
         self.assertIn(["maximum modulus", "independence roots"], self.spec["queries"])
         self.assertEqual(
@@ -120,6 +122,82 @@ class NoveltyTests(unittest.TestCase):
         article = next(h for h in flagged if "Zenodo" in h["sources"])
         self.assertEqual(article["sources"], ["DataCite", "OpenAlex", "Zenodo"])
         self.assertEqual(article["url"], "https://zenodo.org/records/25035834")
+
+    def test_hexagon_versioned_claim_and_query_limits(self):
+        work = dict(
+            id="hexagon:2612.01234v2",
+            title=TITLE,
+            abstract=BODY,
+            publishedAt="2026-12-19T03:23:10Z",
+        )
+        self.fetch.side_effect = None
+        self.fetch.return_value = json.dumps(dict(works=[work])).encode()
+
+        def lookup(source, terms):
+            return novelty.search(source, terms) if source == "Hexagon" else []
+
+        report = novelty.scan(self.spec, replay=lookup)
+        self.assertEqual(report["decision"], "possible_prior")
+        self.assertEqual(report["hexagon"], "searched")
+        (article,) = report["hits"]
+        self.assertEqual(article["url"], "https://hexagonmath.org/abs/2612.01234v2")
+        self.assertEqual(article["date"], "2026-12-19")
+        self.assertEqual(article["sources"], ["Hexagon"])
+        self.assertEqual(
+            [c.args[1]["q"] for c in self.fetch.call_args_list],
+            ["Cameron", "independence roots", "1812.09775"],
+        )
+        self.assertTrue(
+            all(c.args[1]["limit"] == 15 for c in self.fetch.call_args_list)
+        )
+        self.assertEqual(
+            list(novelty.hexagon_queries(dict(queries=[["a" + "é" * 30]]))),
+            [["a" + "é" * 23]],
+        )
+
+    def test_hexagon_refresh_and_independent_identifier(self):
+        job = Run(Config(root=self.root, profile="economy"), "hexrefresh", TOPIC)
+        row = novelty.hit(TITLE, "https://hexagonmath.org/abs/2612.01234v1", BODY, "")
+        spec = dict(self.spec, followups=["2612.01234"])
+        self.assertEqual(
+            novelty.classify(row, spec)["score"],
+            novelty.classify(row, self.spec)["score"],
+        )
+        with patch.object(novelty, "search", return_value=[]) as search:
+            self.assertEqual(
+                novelty.screen_stage(job, "before", spec)["decision"], "review"
+            )
+            search.side_effect = lambda source, terms: (
+                [row] if source == "Hexagon" else []
+            )
+            final = novelty.screen_stage(job, "refresh", spec)
+        self.assertEqual(final["decision"], "possible_prior")
+        self.assertEqual(final["hits"][0]["sources"], ["Hexagon"])
+
+    def test_hexagon_supplemental_coverage(self):
+        for payload in (b'{"works":{}}', b'{"works":[{"id":"invalid"}]}'):
+            self.fetch.side_effect = None
+            self.fetch.return_value = payload
+
+            def lookup(source, terms):
+                return novelty.search(source, terms) if source == "Hexagon" else []
+
+            report = novelty.scan(self.spec, replay=lookup)
+            self.assertEqual(report["decision"], "review")
+            self.assertEqual(novelty.summary(report)["hexagon"], "incomplete")
+            self.assertFalse(novelty.fallback_queries(report))
+            self.assertEqual(report["queries"]["Hexagon"][0]["failure_kind"], "format")
+
+        def outage(source, terms):
+            if source in ("Zenodo", "DataCite"):
+                raise TimeoutError()
+            return []
+
+        self.assertEqual(
+            novelty.scan(self.spec, replay=outage)["decision"], "insufficient"
+        )
+        del report["hexagon"]
+        self.assertNotIn("hexagon", novelty.summary(report))
 
     def test_exact_claim_and_neighbors(self):
         for text in [
@@ -298,9 +376,11 @@ class NoveltyTests(unittest.TestCase):
         )
         r = novelty.scan(self.spec)
         self.assertEqual(r["decision"], "insufficient")
-        self.assertEqual(set(r["gaps"]), set(novelty.DOMAINS.values()))
+        self.assertEqual(
+            set(r["gaps"]), set(novelty.DOMAINS.values()) - {"hexagonmath.org"}
+        )
         self.assertNotIn("secret", json.dumps(r))
-        self.assertEqual(self.fetch.call_count, 5)
+        self.assertEqual(self.fetch.call_count, len(novelty.DOMAINS))
         self.fetch.reset_mock()
         self.assertEqual(
             novelty.scan(self.spec, time.monotonic())["decision"], "insufficient"
@@ -341,6 +421,7 @@ class NoveltyTests(unittest.TestCase):
                 return selected
             if step == "before":
                 self.assertIn("public_search", message)
+                self.assertIn("hexagonmath.org", message)
             return fixture.respond(
                 step, job.store.report("late")["records"][-1]["role"]
             )

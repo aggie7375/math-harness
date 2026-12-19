@@ -91,13 +91,27 @@ def compare():
         ("retrieval", retrieval.benchmark),
     ):
         expected = json.loads(blob(f"evidence/{name}.json"))
-        if json.loads(json.dumps(run())) != expected:
+        actual = json.loads(json.dumps(run()))
+        if name == "retrieval":
+            # Check today's full receipts before comparing the original endpoints.
+            if actual != json.loads((ROOT / "evidence/retrieval.json").read_text()):
+                raise ValueError("Changed current retrieval benchmark")
+            extra = 0
+            for case in actual["cases"]:
+                added = case.pop("hexagon_queries")
+                extra += added
+                case["queries"] -= added
+        if actual != expected:
             raise ValueError(f"Changed {name} benchmark. Inspect individual cases.")
     return dict(
         baseline=BASE,
         before=old,
         after=current(),
-        identical_benchmarks=["domains", "novelty", "retrieval"],
+        identical_benchmarks=["domains", "novelty"],
+        retrieval=dict(
+            original_queries_and_outcomes_identical=True,
+            additional_hexagon_queries=extra,
+        ),
         dispatch=dispatch(
             json.loads(blob("evidence/dispatch.json")), audit_costs.measure()
         ),

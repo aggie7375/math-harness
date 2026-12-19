@@ -100,6 +100,7 @@ def score(case):
             (i for i, url in enumerate(hits, 1) if url in expected), default=None
         ),
         queries=sum(map(len, report["queries"].values())),
+        hexagon_queries=len(report["queries"]["Hexagon"]),
         decision=decision,
         wanted=wanted,
         missed=[url for url in expected if url not in inline],

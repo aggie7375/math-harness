@@ -550,7 +550,10 @@ def classify(row, spec):
     overlap = sum(matches(t, normalized) for t in topic)
     title = fold(row["title"])
     title_overlap = sum(matches(t, title) for t in topic)
-    followup = any(n in row["url"] for n in spec.get("followups", []))
+    # Hexagon and arXiv assign independent identifiers of the same shape.
+    followup = not row["url"].startswith("https://hexagonmath.org/") and any(
+        n in row["url"] for n in spec.get("followups", [])
+    )
     focused = bool(topic) and overlap >= min(2, len(topic))
     anchored = bool(authors or cited or related or focused or (ref and spec["named"]))
     score = (
