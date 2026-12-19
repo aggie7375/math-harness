@@ -52,6 +52,7 @@ The suite uses scripted model responses to exercise the director and scheduler w
 | Query reuse | Expired or altered entries are bypassed, failed searches can be retried and the final screen fetches independently. | `test_query_cache_expiry_integrity_and_independent_refresh`, `test_no_cache_for_unavailable_services` |
 | Metering | Saturation is reported as unknown. Discovery cost per clearance includes skips. | `test_skip_included_in_clearance_cost_and_meter` |
 | Progress monitoring | Branches with common obstacles stop while an independent productive branch continues. | `test_productive_sibling_survives` |
+| Five-hour guard | Reset jitter across resumes, bounded confirmation, rejected samples, expired windows, concurrent reservations and active-worker stops | [Meter tests](../tests/test_budgets.py) |
 | Spending controls | Parallel attempts share dollar reservations, count search charges and retain guard settings on resume. | `test_concurrent_cost_reservations_and_missing_charges`, `test_tight_cost_guard_then_explicit_increase` |
 | Outcome learning | Independent labels calibrate new work in the same field. Replaying an old run preserves its ranking. | `test_only_human_labels_change_calibration` |
 | Strategy calibration | A labeled benchmark changes the strategy and prompt used in the next investigation in the same area. | `test_calibration_changes_next_investigation` |

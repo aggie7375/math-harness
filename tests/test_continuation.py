@@ -182,7 +182,7 @@ class ContinuationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "completed partial"):
             self.extend(10)
         self.used = 60
-        with self.assertRaisesRegex(Pause, "changed or decreased"):
+        with self.assertRaisesRegex(Pause, "five-hour usage decreased"):
             self.extend()
         self.assertEqual(self.read("continuations/6/window.json")["baseline"], 99)
         self.assertFalse(self.requests)

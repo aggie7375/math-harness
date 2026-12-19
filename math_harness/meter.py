@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import math
 import os
 import select
 import subprocess
@@ -18,6 +19,8 @@ from math_harness.common import (
     stamp,
     write,
 )
+
+RESET_JITTER_SECONDS = 2
 
 
 def _read(method, params):
@@ -203,34 +206,75 @@ class Window:
             ],
         )
 
-    def _sample(self, event):
-        if self.error:
-            raise Pause(self.error)
-        try:
+    def _reading(self, event, required):
+        """Confirm one inconsistent reading without moving the saved window."""
+        d = self.data
+        for attempt in range(2):
             r = read_window()
-            used, reset = r["usedPercent"], r["resetsAt"]
+            used, reset, minutes = (
+                r.get("usedPercent"),
+                r.get("resetsAt"),
+                r.get("windowDurationMins"),
+            )
+            now = time.time()
+            retry = False
             if (
-                r["windowDurationMins"] != 300
+                minutes != 300
                 or type(used) not in (int, float)
                 or not 0 <= used <= 100
                 or type(reset) is not int
-                or reset <= time.time()
             ):
-                raise Pause("Invalid or expired five-hour window")
+                reason = "Invalid Codex five-hour meter reading"
+            elif reset <= now or (d["samples"] and d["resets_at"] <= now):
+                reason = "Expired Codex five-hour window"
+            elif not d["samples"]:
+                return used, reset
+            elif abs(reset - d["resets_at"]) > RESET_JITTER_SECONDS:
+                reason = "Codex five-hour reset timestamp changed"
+                retry = True
+            elif used < d["latest"]:
+                reason = "Codex five-hour usage decreased"
+                retry = True
+            else:
+                return used, reset
+
+            # Never store the account response or mix rejected data into usage.
+            rejection = dict(utc=stamp(), event=event, reason=reason)
+            for key, value in (("used", used), ("reset", reset), ("minutes", minutes)):
+                if type(value) is int or (
+                    type(value) is float and math.isfinite(value)
+                ):
+                    rejection[key] = value
+            d.setdefault("rejected", []).append(rejection)
+            write(self.path, d)
+            if (
+                attempt
+                or not retry
+                or max(used, d["latest"]) >= d["ceiling"] - 1
+                or (d["ceiling"] - max(used, d["latest"]) < required)
+            ):
+                raise Pause(
+                    reason
+                    + ". Preserve the saved baseline and check the campaign's resume instructions."
+                )
+
+    def _sample(self, event, required=0):
+        if self.error:
+            raise Pause(self.error)
+        try:
+            used, reset = self._reading(event, required)
             d = self.data
             if not d["samples"]:
                 d.update(
                     baseline=used, resets_at=reset, ceiling=min(100, used + d["cap"])
                 )
-            if reset != d["resets_at"] or used < d.get("latest", used):
-                raise Pause(
-                    "Codex usage window changed or decreased. Preserve the saved baseline and check the campaign's resume instructions."
-                )
             d.update(
                 latest=used,
                 used_points=None if used == 100 else round(used - d["baseline"], 4),
             )
-            d["samples"].append(dict(utc=stamp(), event=event, used=used))
+            d["samples"].append(
+                dict(utc=stamp(), event=event, used=used, observed_reset=reset)
+            )
             write(self.path, d)
             self.last = time.monotonic()
         except (
@@ -252,9 +296,9 @@ class Window:
 
     def start(self, step):
         with self.lock:
-            remaining = self._sample("before " + step)
             # Leave one point for reporting lag and a point for each concurrent call.
-            if remaining < 2 + len(self.active):
+            required = 2 + len(self.active)
+            if self._sample("before " + step, required) < required:
                 raise BudgetExhausted("Five-hour usage cap has insufficient headroom")
             self.active.add(step)
 

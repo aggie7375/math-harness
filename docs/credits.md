@@ -105,6 +105,12 @@ python3 harness.py --live --name graph01 --area graphs \
 
 The controller reads the Codex account meter through the local app server before and after each launch and polls roughly every five seconds during execution. It leaves one point for reporting delays and requires another point for each active or proposed worker. At one point below the ceiling it stops active worker processes. A delayed meter update or a request already in progress can still exceed the target. A stopped worker may have consumed usage even if its token report is missing.
 
+With `--usage-cap`, reset times may vary by up to two seconds in either direction from the **original** reset time. Both timestamps must still be in the future. The accepted usage must stay level or rise. This tolerance never moves the baseline, reset deadline or ceiling, including after a restart.
+
+For a larger reset discrepancy or a drop in usage, the guard makes at most one immediate local meter reread. It checks the same saved window and last accepted usage again. It skips the reread if either reading leaves too little headroom for the proposed launch or reaches the active stop threshold. A confirmed reading still goes through the normal spending checks. Expired, malformed or unavailable readings and persistent inconsistencies pause work. No worker is launched to confirm a reading.
+
+For diagnosis, inspect the private campaign `*.window.json` file. New accepted samples include `observed_reset`. The optional `rejected` list records the event, time, reason and available finite numeric readings separately from accepted samples. Rejected readings never count as measured usage. A failed meter check can leave the last saved percentage stale. Keep the original file when resuming. A new window still requires expiry and explicit authorization.
+
 For observation alone, use `--measure-usage`. It samples immediately before the first uncached launch attempt and at the end of that invocation. An unavailable reading leaves the measurement unknown and does not stop the investigation. The option adds no launch or spending limit. With `--usage-cap` the guard's own samples take precedence.
 
 Read `meter.used_points` in `usage.json`. The value is `null` when the window changes, readings decrease, a sample is unavailable or usage reaches 100%. Check `meter.reason`. A change from 100% to 100% cannot establish zero consumption. Compare benchmarks only when there is headroom.
