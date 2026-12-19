@@ -32,7 +32,7 @@ Use public topics only. Short search terms go to external services. The reviewer
 
 For new profiled investigations, the initial reviewer checks the assessor’s proposed solution against earlier results in the original paper. The [source review](docs/novelty.md#checking-a-proposed-solution) distinguishes an explicit answer, an immediate consequence and an application requiring new work. At least one opening solver works without the proposal if proof search starts.
 
-New profiled jobs bring relevant earlier results to both literature reviews and the proof team. Reviewers separate covered cases from the remaining obligations. The final check repeats the search and highlights changed sources. [Register a result or inspect the evidence](docs/knowledge.md). The [Merta 2.15 example](docs/examples/merta-215.json) is optional.
+New profiled jobs bring relevant earlier results to both literature reviews and the proof team. Reviewers separate covered cases from the remaining obligations. The final check repeats the search and highlights changed sources. Reviewers receive available titles for earlier citations even when the fresh search ranks them below the inline results. [Register a result or inspect the evidence](docs/knowledge.md). The [Merta 2.15 example](docs/examples/merta-215.json) is optional.
 
 Use [independent reviews](docs/running.md#record-independent-reviews) to record an external assessment. The harness checks the saved statement, proof, prompts, outputs and applicable Lean receipts before using a verdict. A disputed or unbound handoff stays available for investigation and is withheld from candidate export and formal reuse. Check `independent_review` in [the summary](docs/supervision.md).
 

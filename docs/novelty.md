@@ -198,6 +198,10 @@ A matching full-scope resolution claim can stop discovery as `possible_prior`. T
 
 ## Compare implications and refresh the evidence
 
+For new reviews under inline policy 4, `prior_evidence.changes.initial_sources` identifies up to five sources from the previous screen. The reviewer sees each available title alongside its URL or in the current inline leads. When a title changes, the earlier title stays visible and the new title appears in the fresh leads or as `current_title`. A missing source can retain its old title. Earlier scope judgments, conclusions and reviewer comments stay out of this citation list.
+
+If a current work has no inline lead and its title is missing, has at most four words or occurs on multiple current works, the harness includes up to 240 characters of available public text in `current_excerpt`. It prefers the focused passage over the abstract. Matching uses the same publication and version rules as the change report, including Zenodo DOI aliases. Titles alone never link different records. These details use existing search results and add no retrieval requests or required comparisons. Saved review packets replay unchanged.
+
 New profiled reviews and standalone preflight add local hints for existential and universal wording, necessary and sufficient conditions, exceptional cases, restricted families, equivalence and stronger claims. A failed instance may refute a universal statement. It need not refute the existence of a witness. Check quantifier order, including mixed quantifiers. A proposed equivalence needs both directions.
 
 The screen highlights potentially complementary integer ranges and even/odd cases among the retained hits. The `joint_checks` indices are one-based. Reviewers receive source URLs and must compare hypotheses, endpoints and conclusions before combining any claims. Matching ranges alone never establish coverage. Reordered variables, nested conditions and unrecognized wording can defeat these heuristics.

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from math_harness import literature, novelty, performance, sources
+from math_harness import literature, novelty, performance, prompts, sources
 from math_harness.common import digest, encode, write
 from math_harness.config import Config
 from math_harness.director import Run
@@ -161,6 +161,96 @@ class Clearance(unittest.TestCase):
             )["decision"],
             "clear",
         )
+
+    def test_refresh_delivers_unranked_titles_and_replays_saved_evidence(self):
+        job = self.job
+        titles = [
+            "A cone multiplier conjecture in every dimension",
+            "Core-shell inversion by a generalized quotient",
+        ]
+        hits = [
+            dict(
+                url=f"https://doi.org/10.5281/zenodo.{i}",
+                title=title,
+                score=0,
+                abstract="Not needed " * 200,
+                scope_hint="private classification",
+            )
+            for i, title in enumerate(titles, 1)
+        ]
+        report = dict(
+            inline_policy=4, decision="review", hits=hits, gaps=[], spec=self.spec
+        )
+        public = novelty.summary(report)
+        self.assertFalse(public["leads"])
+        job.initial_review = "before"
+        literature.prepare(job, "before", self.target, report)
+        job.records["before"] = dict(
+            output=dict(closest="earlier judgment", limits="earlier limits")
+        )
+        with (
+            patch.object(job, "screen_sources", return_value=report),
+            patch.object(job, "ask", return_value=rerun()) as ask,
+        ):
+            job.literature_review("refresh", self.target)
+        data = ask.call_args.kwargs
+        request = prompts.prepare(job, "refresh", "priority", None, data)
+        evidence = data["prior_evidence"]
+        self.assertEqual(evidence["results"], [])
+        self.assertEqual(
+            evidence["changes"]["initial_sources"],
+            [dict(url=h["url"], title=h["title"]) for h in hits],
+        )
+        for title in titles:
+            self.assertIn(title, request.message)
+        for private in (
+            "earlier judgment",
+            "earlier limits",
+            "private classification",
+            "Not needed",
+        ):
+            self.assertNotIn(private, request.message)
+        with patch.object(literature, "refresh_citations", side_effect=AssertionError):
+            self.assertEqual(
+                literature.prepare(job, "refresh", self.target, report), evidence
+            )
+
+    def test_refresh_excerpts_respect_aliases_versions_and_inline_context(self):
+        doi = "https://doi.org/10.5281/zenodo.17"
+        url = "https://zenodo.org/records/17"
+        paper = "https://arxiv.org/abs/2501.12345"
+        old = [
+            dict(url=doi, title="Notes"),
+            dict(url=paper + "v1", title="Notes"),
+            dict(url="https://example.org/a", title="Previous title"),
+            dict(url="https://example.org/b", title="Full title"),
+            dict(url="https://example.org/c"),
+            dict(url="https://example.org/d"),
+        ]
+        fresh = [
+            dict(url=url, title="Notes", abstract="Public text " * 100),
+            dict(url=paper + "v2", title="Notes", abstract="Wrong version"),
+            dict(url=old[2]["url"], title="Revised title", abstract="Revised abstract"),
+            dict(old[3], abstract="Already supplied"),
+        ]
+        rows = literature.refresh_citations(
+            old, dict(hits=fresh), dict(leads=[fresh[-1]])
+        )
+        self.assertEqual(len(rows), 5)
+        self.assertEqual(rows[0]["url"], doi)
+        self.assertTrue(rows[0]["current_excerpt"].startswith("Public text"))
+        self.assertLessEqual(len(rows[0]["current_excerpt"]), 240)
+        self.assertEqual(rows[1], old[1])
+        self.assertEqual(
+            rows[2],
+            dict(
+                old[2],
+                current_title="Revised title",
+                current_excerpt="Revised abstract",
+            ),
+        )
+        self.assertEqual(rows[3], dict(url=old[3]["url"]))
+        self.assertEqual(rows[4], old[4])
 
     def test_local_screen_veto_precedes_review(self):
         report = dict(

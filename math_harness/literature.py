@@ -461,6 +461,36 @@ def review_binding(step, target, report, lead):
     return digest(encode(fields))
 
 
+def refresh_citations(previous, report, public):
+    """Identify earlier public links without importing the earlier assessment."""
+    current = {source_key(r): r for r in report["hits"] if r.get("url")}
+    inline = {source_key(r): r for r in public["leads"] if r.get("url")}
+    titles = Counter(r.get("title") for r in current.values())
+    citations = []
+    for row in previous[:5]:
+        if not row.get("url"):
+            continue
+        key = source_key(row)
+        lead = inline.get(key, {})
+        fresh = current.get(key, {})
+        citation = dict(url=row["url"])
+        title = row.get("title") or ""
+        if title and title != lead.get("title"):
+            citation["title"] = title
+        latest = fresh.get("title")
+        if latest and latest != title and latest != lead.get("title"):
+            citation["current_title"] = latest
+        # A short or shared title may not identify the subject. Use only
+        # current public text for the same publication and version.
+        name = latest or title
+        if not lead and (len(name.split()) <= 4 or titles[name] > 1):
+            body = fresh.get("passage", {}).get("review") or fresh.get("abstract")
+            if body:
+                citation["current_excerpt"] = novelty.excerpt(body, 240)
+        citations.append(citation)
+    return citations
+
+
 def prepare(run, step, target, report):
     path = run.dir / f"literature-{step}.json"
     lead = None
@@ -561,7 +591,9 @@ def prepare(run, step, target, report):
             initial_gaps=old["gaps"],
             current_gaps=report.get("gaps", []),
             initial_limits=previous.get("limits", "")[:500],
-            initial_sources=[
+            initial_sources=refresh_citations(old["sources"], report, public)
+            if modern
+            else [
                 dict(url=s["url"], scope=s.get("scope_hint", "compare"))
                 for s in old["sources"][:5]
                 if s.get("url")
@@ -586,9 +618,6 @@ def prepare(run, step, target, report):
             changes.pop("earlier_comparison")
             changes.pop("initial_limits")
             changes["persistent_gaps"] = sorted(set(old["gaps"]) & set(report["gaps"]))
-            changes["initial_sources"] = [
-                dict(url=r["url"]) for r in changes["initial_sources"]
-            ]
         if report.get("inline_policy") == 3 and "reference" in old:
             changes = evidence["changes"]
             changes["persistent_gaps"] = sorted(set(old["gaps"]) & set(report["gaps"]))
